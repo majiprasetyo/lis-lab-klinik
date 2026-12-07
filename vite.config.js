@@ -25,7 +25,11 @@ function platformDevServer() {
     async configureServer(server) {
       const { getRequestListener } = await import("@hono/node-server");
       const { handlePlatform } = await import("lis-platform/http");
-      const listener = getRequestListener(async (request) => (await handlePlatform(request)) ?? new Response(null, { status: 404 }));
+      // overrideGlobalObjects: false — lihat server/index.mjs (Response.json di route server).
+      const listener = getRequestListener(
+        async (request) => (await handlePlatform(request)) ?? new Response(null, { status: 404 }),
+        { overrideGlobalObjects: false },
+      );
       server.middlewares.use((req, res, next) => {
         if (req.url?.startsWith("/api/_platform/") || req.url?.startsWith("/api/apps/")) return listener(req, res);
         next();

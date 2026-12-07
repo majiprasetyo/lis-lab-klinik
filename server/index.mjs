@@ -67,7 +67,10 @@ async function handle(request, env) {
 }
 
 await ensureInit();
-const server = serve({ fetch: handle, port, hostname: host }, (info) => {
+// overrideGlobalObjects: false — tanpa ini @hono/node-server mengganti Request/Response global dengan kelas
+// versinya sendiri; `Response.json()` lalu menghasilkan objek yang gagal `instanceof Response`, sehingga
+// TanStack menganggap route server (mis. /api/wilayah) tidak mengembalikan respons → 500.
+const server = serve({ fetch: handle, port, hostname: host, overrideGlobalObjects: false }, (info) => {
   console.log(`LIS Lab Klinik berjalan di http://${host}:${info.port}`);
 });
 
