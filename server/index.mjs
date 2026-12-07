@@ -4,14 +4,14 @@
 //   3. aplikasi TanStack Start (halaman + fungsi server) dari dist/server/server.js.
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { serve } from "@hono/node-server";
 import { closeDb, mimeOf } from "lis-platform/core";
 import { ensureInit, handlePlatform } from "lis-platform/http";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const clientDir = path.join(root, "dist", "client");
-const { default: app } = await import(path.join(root, "dist", "server", "server.js"));
+const { default: app } = await import(pathToFileURL(path.join(root, "dist", "server", "server.js")).href);
 
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || "0.0.0.0";
