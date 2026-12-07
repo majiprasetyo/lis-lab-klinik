@@ -1,0 +1,8 @@
+# Berkas yang dijalankan/dibaca di server Linux harus tetap LF, walau repo
+# di-checkout di Windows (core.autocrlf=true). Skrip bash ber-CRLF gagal
+# dengan "$'\r': command not found".
+*.sh            text eol=lf
+Dockerfile      text eol=lf
+.dockerignore   text eol=lf
+deploy/Caddyfile text eol=lf
+.env.example    text eol=lf
