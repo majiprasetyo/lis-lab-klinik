@@ -1,0 +1,286 @@
+{
+  "name": "Setting",
+  "type": "object",
+  "properties": {
+    "kunci": {
+      "type": "string",
+      "title": "Kunci pengaturan"
+    },
+    "kop_1": {
+      "type": "string",
+      "title": "Kop baris 1"
+    },
+    "kop_2": {
+      "type": "string",
+      "title": "Kop baris 2"
+    },
+    "kop_3": {
+      "type": "string",
+      "title": "Kop baris 3"
+    },
+    "alamat": {
+      "type": "string",
+      "title": "Alamat laboratorium"
+    },
+    "telepon": {
+      "type": "string",
+      "title": "Telepon / email"
+    },
+    "logo": {
+      "type": "string",
+      "title": "Logo (file_uri)"
+    },
+    "blokir_hasil_tanpa_qc": {
+      "type": "boolean",
+      "default": false,
+      "title": "Blokir input hasil bila QC belum diterima"
+    },
+    "lokasi_suhu": {
+      "type": "array",
+      "title": "Lokasi pemantauan suhu",
+      "items": {
+        "type": "object",
+        "properties": {
+          "nama": {
+            "type": "string"
+          },
+          "suhu_min": {
+            "type": "number"
+          },
+          "suhu_max": {
+            "type": "number"
+          },
+          "kelembaban_min": {
+            "type": "number"
+          },
+          "kelembaban_max": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "satusehat_lingkungan": {
+      "type": "string",
+      "title": "Lingkungan SATUSEHAT",
+      "enum": [
+        "sandbox",
+        "production"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "sandbox"
+    },
+    "satusehat_auth_url": {
+      "type": "string",
+      "title": "URL auth SATUSEHAT"
+    },
+    "satusehat_fhir_url": {
+      "type": "string",
+      "title": "URL FHIR SATUSEHAT"
+    },
+    "satusehat_location_id": {
+      "type": "string",
+      "title": "ID Location SATUSEHAT (opsional)"
+    },
+    "satusehat_location_nama": {
+      "type": "string",
+      "title": "Nama Location SATUSEHAT"
+    },
+    "satusehat_izin_production": {
+      "type": "boolean",
+      "default": false,
+      "title": "Izinkan kirim data pasien ke Production"
+    },
+    "nama_laboratorium": {
+      "type": "string",
+      "title": "Nama laboratorium (dokumen klaim BPJS)"
+    },
+    "kode_faskes_bpjs": {
+      "type": "string",
+      "title": "Kode faskes BPJS"
+    },
+    "kd_poli_pcare": {
+      "type": "string",
+      "title": "Kode poli PCare"
+    },
+    "kd_tkp_pcare": {
+      "type": "string",
+      "title": "Kode TKP PCare",
+      "default": "10"
+    },
+    "pcare_mode": {
+      "type": "string",
+      "title": "Mode server PCare",
+      "enum": [
+        "development",
+        "production"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "development"
+    },
+    "kd_dokter_pcare": {
+      "type": "string",
+      "title": "Kode dokter PCare"
+    },
+    "nama_dokter_pcare": {
+      "type": "string",
+      "title": "Nama tenaga medis default PCare"
+    },
+    "kota_ttd": {
+      "type": "string",
+      "title": "Kota tanda tangan",
+      "default": "Purwakarta"
+    },
+    "nama_pimpinan": {
+      "type": "string",
+      "title": "Nama pimpinan"
+    },
+    "jabatan_pimpinan": {
+      "type": "string",
+      "title": "Jabatan pimpinan",
+      "default": "Pimpinan Laboratorium"
+    },
+    "bank_nama": {
+      "type": "string",
+      "title": "Nama bank"
+    },
+    "bank_no_rekening": {
+      "type": "string",
+      "title": "Nomor rekening"
+    },
+    "bank_atas_nama": {
+      "type": "string",
+      "title": "Rekening atas nama"
+    },
+    "format_nomor_surat": {
+      "type": "string",
+      "title": "Format nomor surat",
+      "default": "{urut}/LAB/{bulan_romawi}/{tahun}"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "kunci"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "dokter"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

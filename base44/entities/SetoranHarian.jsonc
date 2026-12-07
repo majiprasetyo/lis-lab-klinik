@@ -1,0 +1,171 @@
+{
+  "name": "SetoranHarian",
+  "type": "object",
+  "properties": {
+    "tanggal": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal kas"
+    },
+    "kasir_email": {
+      "type": "string",
+      "title": "Kasir (email)"
+    },
+    "rincian": {
+      "type": "object",
+      "title": "Rincian per metode",
+      "properties": {
+        "tunai": {
+          "type": "number"
+        },
+        "qris": {
+          "type": "number"
+        },
+        "transfer": {
+          "type": "number"
+        },
+        "pembebasan_nilai": {
+          "type": "number"
+        },
+        "tagihan_instansi": {
+          "type": "number"
+        },
+        "pembatalan": {
+          "type": "number"
+        },
+        "jumlah_transaksi": {
+          "type": "number"
+        }
+      }
+    },
+    "total": {
+      "type": "number",
+      "title": "Total penerimaan"
+    },
+    "total_setor_tunai": {
+      "type": "number",
+      "title": "Total setor tunai"
+    },
+    "no_sts": {
+      "type": "string",
+      "title": "No. STS / bukti setor"
+    },
+    "bukti_setor": {
+      "type": "string",
+      "title": "Bukti setor (file_uri)"
+    },
+    "bukti_setor_nama": {
+      "type": "string",
+      "title": "Nama berkas bukti setor"
+    },
+    "waktu_tutup": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu tutup kas"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "tanggal",
+    "kasir_email",
+    "total",
+    "total_setor_tunai",
+    "waktu_tutup"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

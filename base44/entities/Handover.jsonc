@@ -1,0 +1,181 @@
+{
+  "name": "Handover",
+  "type": "object",
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "title": "ID order"
+    },
+    "no_lab": {
+      "type": "string",
+      "title": "Nomor laboratorium"
+    },
+    "diserahkan_ke": {
+      "type": "string",
+      "title": "Diserahkan kepada"
+    },
+    "hubungan": {
+      "type": "string",
+      "title": "Hubungan",
+      "enum": [
+        "pasien_sendiri",
+        "keluarga",
+        "pengirim",
+        "instansi"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple",
+        "yellow"
+      ]
+    },
+    "identitas_dicek": {
+      "type": "array",
+      "title": "Identitas yang dicocokkan",
+      "items": {
+        "type": "string"
+      }
+    },
+    "media": {
+      "type": "string",
+      "title": "Media penyerahan",
+      "enum": [
+        "cetak_langsung",
+        "whatsapp",
+        "email",
+        "kurir"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple",
+        "yellow"
+      ]
+    },
+    "penyerah_email": {
+      "type": "string",
+      "title": "Penyerah (email)"
+    },
+    "waktu_serah": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu serah"
+    },
+    "catatan": {
+      "type": "string",
+      "title": "Catatan"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "order_id",
+    "no_lab",
+    "diserahkan_ke",
+    "hubungan",
+    "identitas_dicek",
+    "media",
+    "waktu_serah"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

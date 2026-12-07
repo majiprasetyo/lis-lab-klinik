@@ -1,0 +1,134 @@
+{
+  "name": "QuickText",
+  "type": "object",
+  "properties": {
+    "kategori": {
+      "type": "string",
+      "title": "Kunci field (merujuk QuickTextField.kunci)"
+    },
+    "teks": {
+      "type": "string",
+      "title": "Teks cepat"
+    },
+    "urutan": {
+      "type": "number",
+      "title": "Urutan tampil"
+    },
+    "aktif": {
+      "type": "boolean",
+      "default": true,
+      "title": "Aktif"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "kategori",
+    "teks"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "dokter"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

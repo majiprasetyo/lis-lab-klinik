@@ -1,0 +1,100 @@
+{
+  "name": "AuditLog",
+  "type": "object",
+  "properties": {
+    "tabel": {
+      "type": "string",
+      "title": "Tabel / entity"
+    },
+    "record_id": {
+      "type": "string",
+      "title": "ID record"
+    },
+    "aksi": {
+      "type": "string",
+      "title": "Aksi",
+      "enum": [
+        "create",
+        "update",
+        "delete"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ]
+    },
+    "data_lama": {
+      "type": "string",
+      "title": "Data lama (JSON)"
+    },
+    "data_baru": {
+      "type": "string",
+      "title": "Data baru (JSON)"
+    },
+    "user_email": {
+      "type": "string",
+      "title": "Pengguna"
+    },
+    "waktu": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu"
+    }
+  },
+  "required": [
+    "tabel",
+    "aksi",
+    "waktu"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

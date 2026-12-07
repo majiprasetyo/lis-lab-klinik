@@ -1,0 +1,185 @@
+{
+  "name": "ControlledDocument",
+  "type": "object",
+  "properties": {
+    "jenis": {
+      "type": "string",
+      "title": "Jenis dokumen",
+      "enum": [
+        "kebijakan",
+        "pedoman",
+        "panduan",
+        "spo",
+        "formulir",
+        "program_kerja"
+      ],
+      "enumColors": [
+        "purple",
+        "blue",
+        "teal",
+        "green",
+        "yellow",
+        "gray"
+      ]
+    },
+    "judul": {
+      "type": "string",
+      "title": "Judul dokumen"
+    },
+    "nomor_dokumen": {
+      "type": "string",
+      "title": "Nomor dokumen"
+    },
+    "revisi_ke": {
+      "type": "string",
+      "title": "Revisi ke"
+    },
+    "tanggal_terbit": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal terbit"
+    },
+    "tanggal_berlaku": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal berlaku"
+    },
+    "tanggal_review_berikut": {
+      "type": "string",
+      "format": "date",
+      "title": "Review berikutnya"
+    },
+    "disahkan_oleh": {
+      "type": "string",
+      "title": "Disahkan oleh"
+    },
+    "unit": {
+      "type": "string",
+      "title": "Unit"
+    },
+    "berkas": {
+      "type": "string",
+      "title": "Berkas PDF (file_uri)"
+    },
+    "berkas_nama": {
+      "type": "string",
+      "title": "Nama berkas"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status dokumen",
+      "enum": [
+        "draf",
+        "berlaku",
+        "kedaluwarsa",
+        "dicabut"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "yellow",
+        "red"
+      ]
+    },
+    "dokumen_pengganti": {
+      "type": "string",
+      "title": "Diganti oleh dokumen"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "jenis",
+    "judul",
+    "nomor_dokumen",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.status": "berlaku"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,770 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { PageHeader } from "@/components/common/PageHeader";
+import { Panel } from "@/components/common/Panel";
+import { PatientPicker } from "@/components/pendaftaran/PatientPicker";
+import { CariPasienKunci } from "@/components/pendaftaran/CariPasienKunci";
+import { FormPasienBaru } from "@/components/pendaftaran/FormPasienBaru";
+import { DataKlinisForm } from "@/components/pendaftaran/DataKlinisForm";
+import { SumberPermintaanField } from "@/components/pendaftaran/SumberPermintaanField";
+import { PilihPemeriksaan } from "@/components/pendaftaran/PilihPemeriksaan";
+import { PanelTerpilih } from "@/components/pendaftaran/PanelTerpilih";
+import { OrderSummary } from "@/components/pendaftaran/OrderSummary";
+import { PenjaminBpjsField } from "@/components/pendaftaran/PenjaminBpjsField";
+import { PeringatanBpjs } from "@/components/pendaftaran/PeringatanBpjs";
+import { PatientSheet } from "@/components/pasien/PatientSheet";
+import { daftarAktif } from "@/lib/lab-api";
+import { daftarDokter } from "@/lib/dokter";
+import { labelAsalPerujuk } from "@/lib/konsul";
+import { LOKASI_DEFAULT, LOKASI_SAMPEL_KIRIMAN } from "@/lib/quicktext";
+import { WILAYAH_DEFAULT } from "@/lib/wilayah";
+import { tanggalJakarta } from "@/lib/waktu";
+import {
+  buatOrderFn,
+  riwayatBpjsFn,
+  saranAsalRuangFn,
+  simpanData,
+} from "@/lib/server-fns";
+import { seringDipakaiFn } from "@/lib/sering-fns";
+import { periksaFrekuensiBpjs } from "@/lib/frekuensi-bpjs";
+import { useAuth } from "@/lib/AuthContext";
+import { canCekPcare, canRegister } from "@/lib/roles";
+
+export const Route = createFileRoute("/_authed/pendaftaran")({
+  component: PendaftaranPage,
+  head: () => ({ meta: [{ title: "Pendaftaran & Order · LIS Labkes Purwakarta" }] }),
+});
+
+const KLINIS_KOSONG = {
+  sumber_permintaan: "",
+  penjamin: "umum",
+  no_kartu_bpjs: "",
+  jenis_layanan_bpjs: "",
+  asal_perujuk: "",
+  nama_faskes_perujuk: "",
+  dokter_pengirim: "",
+  nomor_surat: "",
+  tanggal_surat: "",
+  surat_pengantar: "",
+  surat_pengantar_nama: "",
+  pengantar_klarifikasi: false,
+  catatan_klarifikasi: "",
+  diagnosis_klinis: "",
+  diagnosis_icd10_kode: "",
+  diagnosis_icd10_display: "",
+  diagnosis_disetujui_oleh: "",
+  obat_dikonsumsi: "",
+  lama_konsumsi_obat: "",
+  pengirim_nama: "",
+  pengirim_telp: "",
+  asal_ruang: "",
+  lokasi_pengambilan: LOKASI_DEFAULT,
+  waktu_ambil_luar: "",
+  pengambil_luar: "",
+  prioritas: "rutin",
+  dokter_pj_staff_id: "",
+  info_tambahan: "",
+};
+
+/** Data awal pasien baru — dibuat di database LIS saat order disimpan. */
+const KOSONG_PASIEN_BARU = {
+  nama: "",
+  tgl_lahir: "",
+  jenis_kelamin: "",
+  nik: "",
+  no_kartu_bpjs: "",
+  status_perkawinan: "",
+  alamat: "",
+  alamat_jalan: "",
+  rt: "",
+  rw: "",
+  ...WILAYAH_DEFAULT,
+  kecamatan_kode: "",
+  kecamatan: "",
+  desa_kode: "",
+  desa: "",
+  no_hp: "",
+};
+
+/** Isian wajib jalur bawa surat pengantar. */
+const WAJIB_PENGANTAR = [
+  ["asal_perujuk", "asal perujuk"],
+  ["nama_faskes_perujuk", "nama faskes perujuk"],
+  ["dokter_pengirim", "nama dokter pengirim"],
+  ["pengirim_telp", "telepon pengirim"],
+  ["tanggal_surat", "tanggal surat"],
+  ["diagnosis_klinis", "diagnosis"],
+  ["diagnosis_icd10_kode", "kode ICD-10"],
+  ["diagnosis_icd10_display", "nama diagnosis ICD-10"],
+  ["asal_ruang", "asal ruang"],
+  ["lokasi_pengambilan", "lokasi pengambilan"],
+];
+
+function PendaftaranPage() {
+  const { user } = useAuth();
+  const boleh = canRegister(user);
+  const navigate = useNavigate();
+  const buatOrder = useServerFn(buatOrderFn);
+  const saranAsal = useServerFn(saranAsalRuangFn);
+  const muatRiwayatBpjs = useServerFn(riwayatBpjsFn);
+  const muatSering = useServerFn(seringDipakaiFn);
+  const simpanPasien = useServerFn(simpanData);
+
+  const [pasienList, setPasienList] = useState([]);
+  const [tests, setTests] = useState([]);
+  const [paketMaster, setPaketMaster] = useState([]);
+  const [seringKode, setSeringKode] = useState([]);
+  const [seringPaketKode, setSeringPaketKode] = useState([]);
+  const [dokter, setDokter] = useState([]);
+  const [saranRuang, setSaranRuang] = useState({ instansi: [], faskes: [] });
+  const [loading, setLoading] = useState(true);
+  const [patient, setPatient] = useState(null);
+  const [pasienBaru, setPasienBaru] = useState(null);
+  // Tanggal surat default hari ini (Asia/Jakarta), tetap bisa diubah.
+  const [form, setForm] = useState(() => ({
+    ...KLINIS_KOSONG,
+    tanggal_surat: tanggalJakarta(),
+  }));
+  const [selected, setSelected] = useState({});
+  const [paketDipilih, setPaketDipilih] = useState({});
+  const [volume, setVolume] = useState({});
+  const [sheetPasien, setSheetPasien] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [riwayatBpjs, setRiwayatBpjs] = useState([]);
+  const [pcare, setPcare] = useState({
+    memuat: false,
+    status: "belum_dicek",
+    waktu: "",
+    faskes: "",
+    hasil: null,
+    pesan: "",
+  });
+
+  const muat = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [p, t, pk, d, saran] = await Promise.all([
+        daftarAktif("Patient", {}, { sort: "nama", limit: 500 }),
+        daftarAktif("Test", {}, { sort: "urutan", limit: 500 }),
+        daftarAktif("Paket", { aktif: { $ne: false } }, { sort: "nama", limit: 300 }),
+        daftarDokter(),
+        saranAsal().catch(() => ({ instansi: [], faskes: [] })),
+      ]);
+      setPasienList(p);
+      setTests(t);
+      setPaketMaster(pk);
+      setDokter(d);
+      setSaranRuang(saran || { instansi: [], faskes: [] });
+    } finally {
+      setLoading(false);
+    }
+  }, [saranAsal]);
+
+  useEffect(() => {
+    muat();
+  }, [muat]);
+
+  // Riwayat BPJS pasien hanya dimuat bila order memakai penjamin BPJS.
+  useEffect(() => {
+    if (form.penjamin !== "bpjs" || !patient?.id) {
+      setRiwayatBpjs([]);
+      return;
+    }
+    let batal = false;
+    muatRiwayatBpjs({ data: { patient_id: patient.id } })
+      .then((rows) => {
+        if (!batal) setRiwayatBpjs(rows || []);
+      })
+      .catch(() => {
+        if (!batal) setRiwayatBpjs([]);
+      });
+    return () => {
+      batal = true;
+    };
+  }, [form.penjamin, patient?.id, muatRiwayatBpjs]);
+
+  function set(key, value) {
+    setForm((f) => ({ ...f, [key]: value }));
+    // Nomor kartu berubah → status cek peserta lama tidak berlaku.
+    if (key === "no_kartu_bpjs") {
+      setPcare({
+        memuat: false,
+        status: "belum_dicek",
+        waktu: "",
+        faskes: "",
+        hasil: null,
+        pesan: "",
+      });
+    }
+  }
+
+  /** Terapkan data hasil cek PCare ke data pasien (satu atau beberapa field). */
+  const terapkanPcare = useCallback(
+    async (patch, otomatis) => {
+      if (!patient?.id || !Object.keys(patch || {}).length) return;
+      try {
+        const res = await simpanPasien({
+          data: {
+            tabel: "Patient",
+            aksi: "update",
+            id: patient.id,
+            data: { ...patient, ...patch },
+          },
+        });
+        const rec = res?.record || { ...patient, ...patch };
+        setPatient(rec);
+        setPasienList((list) => list.map((p) => (p.id === rec.id ? rec : p)));
+        toast.success(
+          otomatis ? "Data pasien dilengkapi dari PCare" : "Data pasien diperbarui dari PCare"
+        );
+      } catch (err) {
+        toast.error(err?.message || "Gagal memperbarui data pasien");
+      }
+    },
+    [patient, simpanPasien]
+  );
+
+  // Chip cepat: tes satuan & paket terbanyak dipakai 90 hari terakhir.
+  useEffect(() => {
+    let batal = false;
+    muatSering()
+      .then((hasil) => {
+        if (batal) return;
+        setSeringKode((hasil?.tes || []).map((r) => r.test_kode).filter(Boolean));
+        setSeringPaketKode((hasil?.paket || []).map((r) => r.paket_kode).filter(Boolean));
+      })
+      .catch(() => {});
+    return () => {
+      batal = true;
+    };
+  }, [muatSering]);
+
+  /** Pasien baru (belum terdaftar di LIS) — dibuat saat order disimpan. */
+  function isiPasienBaru(patch) {
+    if (patch === null) {
+      setPasienBaru(null);
+      return;
+    }
+    setPasienBaru((lama) => ({ ...KOSONG_PASIEN_BARU, ...(lama || {}), ...patch }));
+  }
+
+  function pilihPasien(p) {
+    const kartu = p?.no_kartu_bpjs || "";
+    setPatient(p);
+    setPasienBaru(null);
+    setForm((f) => ({ ...f, no_kartu_bpjs: kartu }));
+    // Status cek peserta milik pasien sebelumnya tidak berlaku untuk pasien baru.
+    setPcare((lama) =>
+      kartu && lama?.hasil?.no_kartu === kartu
+        ? lama
+        : { memuat: false, status: "belum_dicek", waktu: "", faskes: "", hasil: null, pesan: "" }
+    );
+  }
+
+  /** Hasil cek peserta dari kolom NIK / no. kartu: isi kartu BPJS + status cek. */
+  const terapkanHasilPcare = useCallback((res) => {
+    if (!res?.ok) {
+      setPcare({
+        memuat: false,
+        status: "gagal",
+        waktu: "",
+        faskes: "",
+        hasil: null,
+        pesan: res?.message || "Peserta tidak ditemukan.",
+        dari_cache: false,
+      });
+      return;
+    }
+    const isi = res.data || {};
+    setForm((f) => ({ ...f, no_kartu_bpjs: isi.no_kartu || f.no_kartu_bpjs }));
+    setPcare({
+      memuat: false,
+      status: isi.aktif ? "aktif" : "tidak_aktif",
+      waktu: res.waktu || new Date().toISOString(),
+      faskes: isi.faskes_terdaftar || "",
+      hasil: isi,
+      pesan: "",
+      dari_cache: !!res.dari_cache,
+    });
+  }, []);
+
+  /** Gulir & fokus ke bagian form berikutnya setelah data pasien terisi. */
+  function fokusKe(id) {
+    setTimeout(() => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      const target = el.querySelector("input, select, button");
+      if (target) target.focus({ preventScroll: true });
+    }, 250);
+  }
+
+  /** Asal ruang otomatis dari asal perujuk + nama faskes, mis. "Puskesmas Munjuljaya". */
+  const asalOtomatis = useMemo(() => {
+    if (form.sumber_permintaan !== "pengantar_luar") return "";
+    const label = form.asal_perujuk ? labelAsalPerujuk(form.asal_perujuk) : "";
+    const faskes = String(form.nama_faskes_perujuk || "").trim();
+    if (label && faskes) {
+      return faskes.toLowerCase().startsWith(label.toLowerCase())
+        ? faskes
+        : `${label} ${faskes}`;
+    }
+    return label || faskes;
+  }, [form.sumber_permintaan, form.asal_perujuk, form.nama_faskes_perujuk]);
+
+  // Isi otomatis hanya bila petugas belum mengubah nilainya sendiri.
+  const asalOtomatisRef = useRef("");
+  useEffect(() => {
+    setForm((f) => {
+      if (f.asal_ruang && f.asal_ruang !== asalOtomatisRef.current) return f;
+      if (!asalOtomatis) {
+        return f.asal_ruang === asalOtomatisRef.current ? f : { ...f, asal_ruang: "" };
+      }
+      return { ...f, asal_ruang: asalOtomatis };
+    });
+    asalOtomatisRef.current = asalOtomatis;
+  }, [asalOtomatis]);
+
+  const saranAsalRuang = useMemo(
+    () => [...saranRuang.faskes, ...saranRuang.instansi],
+    [saranRuang]
+  );
+
+  function toggleTest(t) {
+    setSelected((prev) => {
+      const next = { ...prev };
+      if (next[t.kode]) delete next[t.kode];
+      else next[t.kode] = t;
+      return next;
+    });
+  }
+
+  function togglePaket(p) {
+    const kunci = p.kode || p.id;
+    setPaketDipilih((prev) => {
+      const next = { ...prev };
+      if (next[kunci]) delete next[kunci];
+      else next[kunci] = p;
+      return next;
+    });
+  }
+
+  /** Hapus satu tes dari panel Terpilih — tes paket ikut melepas paketnya. */
+  function hapusTes(t) {
+    Object.values(paketDipilih)
+      .filter((p) => (Array.isArray(p.test_kode) ? p.test_kode : []).includes(t.kode))
+      .forEach((p) => togglePaket(p));
+    if (selected[t.kode]) toggleTest(t);
+  }
+
+  function kosongkanPemeriksaan() {
+    setSelected({});
+    setPaketDipilih({});
+  }
+
+  const petaTest = useMemo(() => new Map(tests.map((t) => [t.kode, t])), [tests]);
+
+  /** Tes yang masuk order lewat paket, beserta nama paketnya. */
+  const dariPaket = useMemo(() => {
+    const map = new Map();
+    Object.values(paketDipilih).forEach((p) => {
+      (Array.isArray(p.test_kode) ? p.test_kode : []).forEach((kode) => {
+        if (!petaTest.has(kode)) return;
+        if (!map.has(kode)) map.set(kode, []);
+        map.get(kode).push(p.nama);
+      });
+    });
+    return map;
+  }, [paketDipilih, petaTest]);
+
+  /** Kode tes → paket asal, dipakai kasir agar memakai tarif paket. */
+  const paketPerKode = useMemo(() => {
+    const map = new Map();
+    Object.values(paketDipilih).forEach((p) => {
+      (Array.isArray(p.test_kode) ? p.test_kode : []).forEach((kode) => {
+        if (!petaTest.has(kode) || map.has(kode)) return;
+        map.set(kode, p);
+      });
+    });
+    return map;
+  }, [paketDipilih, petaTest]);
+
+  /** Seluruh tes order: tes dari paket lebih dahulu, lalu tes satuan tanpa duplikat. */
+  const tes = useMemo(() => {
+    const map = new Map();
+    [...dariPaket.keys()].forEach((kode) => {
+      const t = petaTest.get(kode);
+      if (t) map.set(kode, t);
+    });
+    Object.values(selected).forEach((t) => {
+      if (!map.has(t.kode)) map.set(t.kode, t);
+    });
+    return [...map.values()];
+  }, [dariPaket, petaTest, selected]);
+
+  /** Total tarif: paket memakai tarif paket, tes satuan di luar paket memakai tarif tes. */
+  const biaya = useMemo(() => {
+    const daftarPaket = Object.values(paketDipilih).map((p) => ({
+      nama: p.nama,
+      tarif: Number(p.tarif) || 0,
+    }));
+    const tesSatuan = Object.values(selected).filter((t) => !dariPaket.has(t.kode));
+    const totalSatuan = tesSatuan.reduce((n, t) => n + (Number(t.tarif) || 0), 0);
+    return {
+      total: daftarPaket.reduce((n, p) => n + p.tarif, 0) + totalSatuan,
+      paket: daftarPaket,
+      satuan: { jumlah: tesSatuan.length, total: totalSatuan },
+    };
+  }, [paketDipilih, selected, dariPaket]);
+
+  const konsul = form.sumber_permintaan === "konsul_dokter_jaga";
+
+  /** Peringatan frekuensi klaim non kapitasi (hanya informasi). */
+  const peringatanBpjs = useMemo(
+    () =>
+      form.penjamin === "bpjs" && form.jenis_layanan_bpjs
+        ? periksaFrekuensiBpjs({
+            tes,
+            jenis_layanan: form.jenis_layanan_bpjs,
+            riwayat: riwayatBpjs,
+          })
+        : [],
+    [form.penjamin, form.jenis_layanan_bpjs, tes, riwayatBpjs]
+  );
+
+  const kurang = useMemo(() => {
+    const arr = [];
+    if (!patient) {
+      if (!pasienBaru) {
+        arr.push("pasien");
+      } else {
+        if (!String(pasienBaru.nama || "").trim()) arr.push("nama pasien baru");
+        if (!pasienBaru.tgl_lahir) arr.push("tgl lahir pasien baru");
+        if (!pasienBaru.jenis_kelamin) arr.push("jenis kelamin pasien baru");
+        if (
+          !String(pasienBaru.alamat_jalan || "").trim() &&
+          !String(pasienBaru.alamat || "").trim()
+        ) {
+          arr.push("alamat pasien baru");
+        }
+        if (!String(pasienBaru.no_hp || "").trim()) arr.push("no. HP pasien baru");
+      }
+    }
+    if (!form.sumber_permintaan) arr.push("sumber permintaan");
+    if (form.penjamin === "bpjs") {
+      if (!String(form.no_kartu_bpjs || "").trim()) arr.push("nomor kartu BPJS");
+      if (!form.jenis_layanan_bpjs) arr.push("jenis layanan BPJS");
+    }
+    if (form.sumber_permintaan === "pengantar_luar") {
+      WAJIB_PENGANTAR.forEach(([k, label]) => {
+        if (!String(form[k] || "").trim()) arr.push(label);
+      });
+      if (!form.surat_pengantar) arr.push("foto surat pengantar");
+      if (!tes.length) arr.push("pemeriksaan");
+      if (form.lokasi_pengambilan === LOKASI_SAMPEL_KIRIMAN) {
+        if (!form.waktu_ambil_luar) arr.push("waktu pengambilan sampel");
+        if (!String(form.pengambil_luar || "").trim()) arr.push("nama pengambil di faskes perujuk");
+      }
+    }
+    return arr;
+  }, [patient, pasienBaru, form, tes]);
+
+  async function simpan() {
+    if (kurang.length) {
+      toast.error(`Lengkapi: ${kurang.join(", ")}`);
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await buatOrder({
+        data: {
+          order: {
+            patient_id: patient?.id || "",
+            no_rm: patient?.no_rm || "",
+            nama_pasien: patient?.nama || "",
+            tgl_lahir: patient?.tgl_lahir || "",
+            jenis_kelamin: patient?.jenis_kelamin || undefined,
+            status_perkawinan: patient?.status_perkawinan || "",
+            sumber_permintaan: form.sumber_permintaan,
+            penjamin: form.penjamin,
+            no_kartu_bpjs: form.penjamin === "bpjs" ? form.no_kartu_bpjs : "",
+            jenis_layanan_bpjs:
+              form.penjamin === "bpjs" ? form.jenis_layanan_bpjs : "",
+            pcare_cek_status:
+              form.penjamin === "bpjs" ? pcare.status : "belum_dicek",
+            pcare_cek_waktu: form.penjamin === "bpjs" ? pcare.waktu : "",
+            pcare_faskes_terdaftar:
+              form.penjamin === "bpjs" ? pcare.faskes : "",
+            asal_perujuk: form.asal_perujuk,
+            nama_faskes_perujuk: form.nama_faskes_perujuk,
+            dokter_pengirim: form.dokter_pengirim,
+            nomor_surat: form.nomor_surat,
+            tanggal_surat: form.tanggal_surat,
+            surat_pengantar: form.surat_pengantar,
+            surat_pengantar_nama: form.surat_pengantar_nama,
+            pengantar_klarifikasi: !!form.pengantar_klarifikasi,
+            catatan_klarifikasi: form.catatan_klarifikasi,
+            diagnosis_klinis: form.diagnosis_klinis,
+            diagnosis_icd10_kode: form.diagnosis_icd10_kode.trim(),
+            diagnosis_icd10_display: form.diagnosis_icd10_display.trim(),
+            diagnosis_disetujui_oleh: form.diagnosis_disetujui_oleh.trim(),
+            obat_dikonsumsi: form.obat_dikonsumsi,
+            lama_konsumsi_obat: form.lama_konsumsi_obat,
+            pengirim_nama: form.dokter_pengirim,
+            pengirim_telp: form.pengirim_telp,
+            dokter_pj_staff_id: form.dokter_pj_staff_id || "",
+            asal_ruang: form.asal_ruang,
+            lokasi_pengambilan: form.lokasi_pengambilan,
+            prioritas: form.prioritas,
+            info_tambahan: form.info_tambahan,
+          },
+          pasien_baru:
+            patient || !pasienBaru
+              ? undefined
+              : {
+                  ...pasienBaru,
+                  no_kartu_bpjs: pasienBaru.no_kartu_bpjs || form.no_kartu_bpjs,
+                },
+          items: konsul
+            ? []
+            : tes.map((t) => ({
+                test_kode: t.kode,
+                test_nama: t.nama,
+                paket_kode: paketPerKode.get(t.kode)?.kode || "",
+                paket_id: paketPerKode.get(t.kode)?.id || "",
+                paket_nama: paketPerKode.get(t.kode)?.nama || "",
+                bagian: t.bagian || "",
+                jenis_spesimen: t.jenis_spesimen || "",
+                volume_spesimen: volume[t.kode] || "",
+              })),
+          sampel_luar:
+            form.lokasi_pengambilan === LOKASI_SAMPEL_KIRIMAN
+              ? {
+                  waktu_ambil: form.waktu_ambil_luar
+                    ? new Date(form.waktu_ambil_luar).toISOString()
+                    : "",
+                  pengambil_nama: String(form.pengambil_luar || "").trim(),
+                }
+              : undefined,
+        },
+      });
+      toast.success(
+        konsul
+          ? `Order ${res.no_lab} masuk antrean konsul dokter jaga`
+          : `Order ${res.no_lab} tersimpan`
+      );
+      if (res?.pcare?.pesan) {
+        if (res.pcare.ok) toast.success(res.pcare.pesan);
+        else if (!res.pcare.dilewati) toast.warning(`PCare: ${res.pcare.pesan}`);
+      }
+      navigate({
+        to: "/order/$orderId",
+        params: { orderId: res.id },
+        search: konsul ? {} : { konsen: 1 },
+      });
+    } catch (err) {
+      toast.error(err?.message || "Gagal menyimpan order");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!boleh) {
+    return (
+      <div>
+        <PageHeader title="Pendaftaran & Order" />
+        <p className="rounded border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
+          Halaman ini hanya untuk petugas pendaftaran dan admin laboratorium.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="Pendaftaran & Order"
+        description="Formulir permintaan pemeriksaan (MI 2) · cari pasien, isi data klinis, pilih pemeriksaan"
+      />
+
+      <div className="grid gap-3 pb-16 xl:grid-cols-[minmax(0,1fr)_320px] xl:pb-0">
+        <div className="space-y-3">
+          <Panel
+            step="1"
+            title="Pasien"
+            description="Cari dengan NIK / No. Kartu BPJS, atau nama dan no. RM"
+          >
+            <div className="space-y-2.5">
+              <CariPasienKunci
+                penjamin={form.penjamin}
+                patient={patient}
+                bolehCek={canCekPcare(user)}
+                onPilihPasien={pilihPasien}
+                onPasienBaru={isiPasienBaru}
+                onPcare={terapkanHasilPcare}
+                onTerapkan={terapkanPcare}
+                onSaranBpjs={() => set("penjamin", "bpjs")}
+                onFokus={(target) =>
+                  fokusKe(target === "nama" ? "pasien-baru-nama" : "sumber-permintaan")
+                }
+              />
+              {pasienBaru ? (
+                <FormPasienBaru
+                  data={pasienBaru}
+                  set={(k, v) =>
+                    setPasienBaru((p) => ({ ...(p || KOSONG_PASIEN_BARU), [k]: v }))
+                  }
+                  setPatch={(patch) =>
+                    setPasienBaru((p) => ({ ...(p || KOSONG_PASIEN_BARU), ...patch }))
+                  }
+                />
+              ) : null}
+              <PatientPicker
+                patients={pasienList}
+                loading={loading}
+                selected={patient}
+                onSelect={pilihPasien}
+                onClear={() => setPatient(null)}
+                onNew={() => setSheetPasien(true)}
+              />
+            </div>
+          </Panel>
+
+          <Panel
+            step="2"
+            title="Sumber permintaan"
+            description="Wajib — menentukan alur order"
+          >
+            <div id="sumber-permintaan">
+              <SumberPermintaanField
+                value={form.sumber_permintaan}
+                onChange={(v) => set("sumber_permintaan", v)}
+              />
+            </div>
+          </Panel>
+
+          <Panel
+            step="3"
+            title="Penjamin"
+            description="Umum atau BPJS Kesehatan — menentukan tarif dan aturan frekuensi klaim"
+          >
+            <PenjaminBpjsField
+              form={form}
+              set={set}
+              patient={patient}
+              pcare={pcare}
+              setPcare={setPcare}
+              onTerapkan={terapkanPcare}
+              bolehCek={canCekPcare(user)}
+            />
+          </Panel>
+
+          {!form.sumber_permintaan ? (
+            <Panel
+              step="4"
+              title="Data klinis & pemeriksaan"
+              description="Jawab pertanyaan sumber permintaan terlebih dahulu"
+            >
+              <p className="text-[12px] text-muted-foreground">
+                Isian berikutnya menyesuaikan apakah pasien membawa surat pengantar atau
+                dikonsulkan ke dokter jaga.
+              </p>
+            </Panel>
+          ) : konsul ? (
+            <Panel
+              step="4"
+              title="Konsul dokter jaga"
+              description="Petugas hanya menyimpan identitas pasien"
+            >
+              <p className="text-[12px] text-muted-foreground">
+                Order disimpan dengan status <strong>Menunggu konsul</strong>. Dokter jaga mengisi
+                anamnesis, keterangan klinis/diagnosis, dan memilih pemeriksaan sebelum order
+                diteruskan ke pendaftaran.
+              </p>
+            </Panel>
+          ) : (
+            <>
+              <Panel
+                step="4"
+                title="Data klinis & surat pengantar"
+                description="Salin sesuai surat pengantar — petugas tidak menentukan diagnosis"
+              >
+                <DataKlinisForm form={form} set={set} dokter={dokter} saranAsal={saranAsalRuang} />
+              </Panel>
+
+              <Panel
+                step="5"
+                title="Pemeriksaan"
+                description="Centang paket atau pemeriksaan seperti formulir permintaan kertas — pencarian tetap tersedia"
+              >
+                <div className="space-y-3">
+                  <PilihPemeriksaan
+                    tests={tests}
+                    paket={paketMaster}
+                    loading={loading}
+                    selected={selected}
+                    paketDipilih={paketDipilih}
+                    dariPaket={dariPaket}
+                    peringatan={peringatanBpjs}
+                    penjamin={form.penjamin}
+                    seringKode={seringKode}
+                    seringPaketKode={seringPaketKode}
+                    onToggleTest={toggleTest}
+                    onTogglePaket={togglePaket}
+                  />
+                  {form.penjamin === "bpjs" ? (
+                    <PeringatanBpjs peringatan={peringatanBpjs} />
+                  ) : null}
+                </div>
+              </Panel>
+            </>
+          )}
+        </div>
+
+        <div className="space-y-2.5 xl:sticky xl:top-3 xl:max-h-[calc(100vh-1.5rem)] xl:overflow-y-auto">
+          {!konsul ? (
+            <PanelTerpilih
+              tes={tes}
+              paketDipilih={paketDipilih}
+              dariPaket={dariPaket}
+              penjamin={form.penjamin}
+              biaya={biaya}
+              onHapusTes={hapusTes}
+              onHapusPaket={togglePaket}
+              onKosongkan={kosongkanPemeriksaan}
+            />
+          ) : null}
+          <OrderSummary
+            patient={patient}
+            pasienBaru={pasienBaru}
+            form={form}
+            tes={tes}
+            biaya={biaya}
+            volume={volume}
+            onVolume={(kode, v) => setVolume((prev) => ({ ...prev, [kode]: v }))}
+            kurang={kurang}
+            onSave={simpan}
+            saving={saving}
+            pcare={pcare}
+          />
+        </div>
+      </div>
+
+      <PatientSheet
+        open={sheetPasien}
+        onOpenChange={setSheetPasien}
+        patient={null}
+        onSaved={(rec) => {
+          if (rec?.id) {
+            setPatient(rec);
+            setPasienBaru(null);
+          }
+          muat();
+        }}
+        onPick={(d) => setPatient(pasienList.find((p) => p.id === d.id) || d)}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,207 @@
+{
+  "name": "CorrectiveAction",
+  "type": "object",
+  "properties": {
+    "sumber": {
+      "type": "string",
+      "title": "Sumber",
+      "enum": [
+        "qc",
+        "pme",
+        "keluhan",
+        "insiden",
+        "lainnya"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "yellow",
+        "red",
+        "gray"
+      ]
+    },
+    "sumber_id": {
+      "type": "string",
+      "title": "ID sumber (run QC / parameter PME)"
+    },
+    "tanggal": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal"
+    },
+    "masalah": {
+      "type": "string",
+      "title": "Masalah"
+    },
+    "analisis_penyebab": {
+      "type": "string",
+      "title": "Analisis penyebab"
+    },
+    "tindakan": {
+      "type": "string",
+      "title": "Tindakan perbaikan"
+    },
+    "hasil_verifikasi": {
+      "type": "string",
+      "title": "Hasil verifikasi"
+    },
+    "petugas_email": {
+      "type": "string",
+      "title": "Petugas (email)"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "terbuka",
+        "selesai"
+      ],
+      "enumColors": [
+        "red",
+        "green"
+      ]
+    },
+    "disetujui_oleh": {
+      "type": "string",
+      "title": "Disetujui oleh"
+    },
+    "waktu_selesai": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu selesai"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "sumber",
+    "tanggal",
+    "masalah",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    }
+  }
+}

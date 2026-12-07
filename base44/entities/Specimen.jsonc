@@ -1,0 +1,248 @@
+{
+  "name": "Specimen",
+  "type": "object",
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "title": "ID order"
+    },
+    "no_lab": {
+      "type": "string",
+      "title": "Nomor laboratorium"
+    },
+    "barcode": {
+      "type": "string",
+      "title": "Barcode spesimen"
+    },
+    "jenis_spesimen": {
+      "type": "string",
+      "title": "Jenis spesimen"
+    },
+    "volume": {
+      "type": "string",
+      "title": "Volume"
+    },
+    "lokasi_ambil": {
+      "type": "string",
+      "title": "Lokasi pengambilan"
+    },
+    "waktu_ambil": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu pengambilan"
+    },
+    "pengambil_email": {
+      "type": "string",
+      "title": "Pengambil (email)"
+    },
+    "pengambil_nama": {
+      "type": "string",
+      "title": "Nama pengambil di faskes perujuk"
+    },
+    "identitas_dicek": {
+      "type": "array",
+      "title": "Identitas yang dicocokkan",
+      "items": {
+        "type": "string"
+      }
+    },
+    "waktu_terima": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu diterima"
+    },
+    "penerima_email": {
+      "type": "string",
+      "title": "Penerima (email)"
+    },
+    "kondisi": {
+      "type": "string",
+      "title": "Kondisi spesimen",
+      "enum": [
+        "baik",
+        "tidak_baik"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ]
+    },
+    "catatan_kondisi": {
+      "type": "string",
+      "title": "Catatan kondisi"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status spesimen",
+      "enum": [
+        "menunggu_sampling",
+        "sudah_diambil",
+        "diterima",
+        "ditolak",
+        "dibuang"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green",
+        "red",
+        "gray"
+      ]
+    },
+    "alasan_tolak": {
+      "type": "string",
+      "title": "Alasan penolakan"
+    },
+    "catatan_tolak": {
+      "type": "string",
+      "title": "Catatan penolakan"
+    },
+    "waktu_tolak": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu ditolak"
+    },
+    "lokasi_simpan": {
+      "type": "string",
+      "title": "Lokasi penyimpanan"
+    },
+    "rencana_buang": {
+      "type": "string",
+      "format": "date",
+      "title": "Rencana dibuang"
+    },
+    "waktu_buang": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dibuang"
+    },
+    "pembuang_email": {
+      "type": "string",
+      "title": "Petugas pembuang (email)"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "order_id",
+    "no_lab",
+    "barcode",
+    "jenis_spesimen",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

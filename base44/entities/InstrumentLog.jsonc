@@ -1,0 +1,209 @@
+{
+  "name": "InstrumentLog",
+  "type": "object",
+  "properties": {
+    "instrument_id": {
+      "type": "string",
+      "title": "ID alat"
+    },
+    "nama_alat": {
+      "type": "string",
+      "title": "Nama alat"
+    },
+    "jenis": {
+      "type": "string",
+      "title": "Jenis kegiatan",
+      "enum": [
+        "uji_fungsi_harian",
+        "pemeliharaan_harian",
+        "pemeliharaan_berkala",
+        "kalibrasi",
+        "perbaikan",
+        "validasi",
+        "penarikan_vendor"
+      ],
+      "enumColors": [
+        "blue",
+        "blue",
+        "teal",
+        "purple",
+        "red",
+        "yellow",
+        "gray"
+      ]
+    },
+    "tanggal": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal"
+    },
+    "uraian": {
+      "type": "string",
+      "title": "Uraian kegiatan"
+    },
+    "hasil": {
+      "type": "string",
+      "title": "Hasil",
+      "enum": [
+        "baik",
+        "tidak_baik"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ]
+    },
+    "petugas_email": {
+      "type": "string",
+      "title": "Petugas (email)"
+    },
+    "pihak_luar": {
+      "type": "string",
+      "title": "Pihak luar (nama)"
+    },
+    "pihak_luar_kontak": {
+      "type": "string",
+      "title": "Kontak pihak luar"
+    },
+    "sertifikat": {
+      "type": "string",
+      "title": "Sertifikat / bukti (file_uri)"
+    },
+    "sertifikat_nama": {
+      "type": "string",
+      "title": "Nama berkas sertifikat"
+    },
+    "jadwal_berikutnya": {
+      "type": "string",
+      "format": "date",
+      "title": "Jadwal berikutnya"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "instrument_id",
+    "jenis",
+    "tanggal"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    }
+  }
+}

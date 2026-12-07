@@ -1,0 +1,111 @@
+// Aturan spesimen: kode & barcode, pengelompokan, status, dan status order.
+// Dipakai bersama oleh server (pembuatan spesimen) dan klien (label & tampilan).
+
+export const SPECIMEN_STATUS = [
+  { value: "menunggu_sampling", label: "Menunggu sampling", tone: "gray" },
+  { value: "sudah_diambil", label: "Sudah diambil", tone: "blue" },
+  { value: "diterima", label: "Diterima", tone: "green" },
+  { value: "ditolak", label: "Ditolak", tone: "red" },
+  { value: "dibuang", label: "Dibuang", tone: "gray" },
+];
+
+export function metaSpesimen(status) {
+  return (
+    SPECIMEN_STATUS.find((s) => s.value === status) || {
+      value: status,
+      label: status || "—",
+      tone: "gray",
+    }
+  );
+}
+
+/** Dua identitas yang wajib dicocokkan petugas sebelum sampling. */
+export const IDENTITAS_DICEK = [
+  { value: "nama", label: "Nama pasien" },
+  { value: "tgl_lahir", label: "Tanggal lahir" },
+  { value: "no_registrasi", label: "No. registrasi (no. lab)" },
+  { value: "nik", label: "NIK" },
+];
+
+export function labelIdentitas(nilai) {
+  return IDENTITAS_DICEK.find((i) => i.value === nilai)?.label || nilai;
+}
+
+function dasarKode(jenis) {
+  const teks = String(jenis || "Lainnya")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+  return teks.slice(0, 3) || "LN";
+}
+
+/** Kode pendek jenis spesimen, unik dalam satu order (mis. DAR, SER, URI). */
+export function kodeSpesimen(jenis, dipakai = new Set()) {
+  const dasar = dasarKode(jenis);
+  let kode = dasar;
+  let i = 2;
+  while (dipakai.has(kode)) {
+    kode = `${dasar}${i}`;
+    i += 1;
+  }
+  dipakai.add(kode);
+  return kode;
+}
+
+export function barcodeSpesimen(noLab, kode) {
+  return `${noLab}-${kode}`;
+}
+
+/** Kelompokkan item pemeriksaan per jenis spesimen — sama dengan pengelompokan label. */
+export function kelompokSpesimen(items = []) {
+  const map = new Map();
+  items.forEach((it) => {
+    const jenis = it.jenis_spesimen || "Lainnya";
+    if (!map.has(jenis)) map.set(jenis, []);
+    map.get(jenis).push(it);
+  });
+  return [...map.entries()].map(([jenis, daftar]) => ({
+    jenis,
+    jumlah: daftar.length,
+    volume: daftar.find((d) => d.volume_spesimen)?.volume_spesimen || "",
+  }));
+}
+
+/** Rencana spesimen sebuah order: satu per jenis spesimen, barcode unik. */
+export function rencanaSpesimen(noLab, items = []) {
+  const dipakai = new Set();
+  return kelompokSpesimen(items).map((g) => {
+    const kode = kodeSpesimen(g.jenis, dipakai);
+    return {
+      jenis_spesimen: g.jenis,
+      kode,
+      barcode: barcodeSpesimen(noLab, kode),
+      volume: g.volume,
+      jumlah: g.jumlah,
+    };
+  });
+}
+
+/**
+ * Status order mengikuti spesimen terbaru per jenis spesimen:
+ * ada yang ditolak → perlu sampel ulang; semua selesai → diterima.
+ */
+export function statusOrderDariSpesimen(spesimen = []) {
+  if (!spesimen.length) return null;
+  const terbaru = new Map();
+  [...spesimen]
+    .sort((a, b) => String(a.created_date || "").localeCompare(String(b.created_date || "")))
+    .forEach((s) => terbaru.set(s.jenis_spesimen, s));
+  const daftar = [...terbaru.values()];
+  if (daftar.some((s) => s.status === "ditolak")) return "perlu_sampel_ulang";
+  if (daftar.every((s) => s.status === "diterima" || s.status === "dibuang")) return "diterima";
+  return null;
+}
+
+export function urutSpesimen(a, b) {
+  return String(a.created_date || "").localeCompare(String(b.created_date || ""));
+}
+
+/** Spesimen yang labelnya masih perlu dicetak (bukan riwayat ditolak/dibuang). */
+export function spesimenBerlabel(spesimen = []) {
+  return spesimen.filter((s) => s.status !== "ditolak" && s.status !== "dibuang");
+}

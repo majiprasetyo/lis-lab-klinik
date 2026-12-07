@@ -1,0 +1,202 @@
+{
+  "name": "Complaint",
+  "type": "object",
+  "properties": {
+    "tanggal": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal keluhan"
+    },
+    "sumber": {
+      "type": "string",
+      "title": "Sumber keluhan",
+      "enum": [
+        "pasien",
+        "pengirim",
+        "instansi",
+        "petugas"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple",
+        "gray"
+      ]
+    },
+    "saluran": {
+      "type": "string",
+      "title": "Saluran",
+      "enum": [
+        "langsung",
+        "telepon",
+        "wa",
+        "kotak_saran",
+        "skm"
+      ],
+      "enumColors": [
+        "blue",
+        "teal",
+        "green",
+        "yellow",
+        "purple"
+      ]
+    },
+    "isi_keluhan": {
+      "type": "string",
+      "title": "Isi keluhan"
+    },
+    "kategori": {
+      "type": "string",
+      "title": "Kategori"
+    },
+    "ditangani_oleh": {
+      "type": "string",
+      "title": "Ditangani oleh"
+    },
+    "tindak_lanjut": {
+      "type": "string",
+      "title": "Tindak lanjut"
+    },
+    "tanggal_selesai": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal selesai"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "baru",
+        "diproses",
+        "selesai"
+      ],
+      "enumColors": [
+        "red",
+        "yellow",
+        "green"
+      ]
+    },
+    "corrective_action_id": {
+      "type": "string",
+      "title": "ID tindakan perbaikan terkait"
+    },
+    "corrective_action_judul": {
+      "type": "string",
+      "title": "Tindakan perbaikan terkait"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "tanggal",
+    "sumber",
+    "saluran",
+    "isi_keluhan",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

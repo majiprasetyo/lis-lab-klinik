@@ -1,0 +1,319 @@
+{
+  "name": "SatusehatSubmission",
+  "type": "object",
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "title": "ID order"
+    },
+    "no_lab": {
+      "type": "string",
+      "title": "Nomor laboratorium"
+    },
+    "lingkungan": {
+      "type": "string",
+      "title": "Lingkungan",
+      "enum": [
+        "sandbox",
+        "production"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "title": "Status pengiriman",
+      "enum": [
+        "terkirim",
+        "sebagian",
+        "gagal",
+        "dikoreksi"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red",
+        "gray"
+      ]
+    },
+    "encounter_id": {
+      "type": "string",
+      "title": "ID Encounter SATUSEHAT"
+    },
+    "encounter_status": {
+      "type": "string",
+      "title": "Status Encounter SATUSEHAT",
+      "enum": [
+        "arrived",
+        "finished"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ]
+    },
+    "encounter_waktu_datang": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu datang (pendaftaran order)"
+    },
+    "encounter_waktu_mulai": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu mulai dilayani (spesimen diambil)"
+    },
+    "encounter_waktu_selesai": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu selesai (validasi hasil terakhir)"
+    },
+    "encounter_finished_waktu": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu Encounter ditandai finished"
+    },
+    "condition_id": {
+      "type": "string",
+      "title": "ID Condition SATUSEHAT (diagnosis ICD-10)"
+    },
+    "servicerequest_ids": {
+      "type": "array",
+      "title": "ID ServiceRequest SATUSEHAT",
+      "items": {
+        "type": "string"
+      }
+    },
+    "servicerequest_peta": {
+      "type": "array",
+      "title": "Peta ServiceRequest per item pemeriksaan",
+      "items": {
+        "type": "object",
+        "properties": {
+          "order_item_id": {
+            "type": "string"
+          },
+          "test_kode": {
+            "type": "string"
+          },
+          "test_nama": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "specimen_id": {
+      "type": "string",
+      "title": "ID Specimen SATUSEHAT"
+    },
+    "specimen_ids": {
+      "type": "array",
+      "title": "ID Specimen SATUSEHAT",
+      "items": {
+        "type": "string"
+      }
+    },
+    "specimen_peta": {
+      "type": "array",
+      "title": "Peta Specimen per jenis spesimen",
+      "items": {
+        "type": "object",
+        "properties": {
+          "specimen_id": {
+            "type": "string"
+          },
+          "jenis_spesimen": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "observation_ids": {
+      "type": "array",
+      "title": "ID Observation SATUSEHAT",
+      "items": {
+        "type": "string"
+      }
+    },
+    "observation_peta": {
+      "type": "array",
+      "title": "Peta Observation per hasil",
+      "items": {
+        "type": "object",
+        "properties": {
+          "result_id": {
+            "type": "string"
+          },
+          "test_kode": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "diagnosticreport_id": {
+      "type": "string",
+      "title": "ID DiagnosticReport SATUSEHAT"
+    },
+    "diagnosticreport_obs_ids": {
+      "type": "array",
+      "title": "ID Observation yang tercakup di DiagnosticReport terakhir",
+      "items": {
+        "type": "string"
+      }
+    },
+    "diagnosticreport_cek_waktu": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu cek DiagnosticReport terakhir"
+    },
+    "diagnosticreport_cek_status": {
+      "type": "string",
+      "title": "Status DiagnosticReport saat dicek"
+    },
+    "peta": {
+      "type": "array",
+      "title": "Peta resource tersimpan",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kunci": {
+            "type": "string"
+          },
+          "tipe": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "gagal_resources": {
+      "type": "array",
+      "title": "Resource yang gagal dikirim",
+      "items": {
+        "type": "string"
+      }
+    },
+    "pesan_error": {
+      "type": "string",
+      "title": "Pesan error ringkas"
+    },
+    "alasan_koreksi": {
+      "type": "string",
+      "title": "Alasan tandai salah kirim"
+    },
+    "waktu_koreksi": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu ditandai salah kirim"
+    },
+    "waktu_koreksi_hasil": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu kirim koreksi hasil"
+    },
+    "versi": {
+      "type": "number",
+      "title": "Versi pengiriman"
+    },
+    "waktu": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu kirim (server)"
+    },
+    "petugas_email": {
+      "type": "string",
+      "title": "Petugas (email)"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "order_id",
+    "no_lab",
+    "lingkungan",
+    "status",
+    "waktu"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

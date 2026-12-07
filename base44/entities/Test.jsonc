@@ -1,0 +1,329 @@
+{
+  "name": "Test",
+  "type": "object",
+  "properties": {
+    "kode": {
+      "type": "string",
+      "title": "Kode pemeriksaan"
+    },
+    "nama": {
+      "type": "string",
+      "title": "Nama pemeriksaan"
+    },
+    "bagian": {
+      "type": "string",
+      "title": "Bagian",
+      "enum": [
+        "Hematologi",
+        "Kimia Klinik",
+        "Urinalisis",
+        "Feses",
+        "Imunoserologi",
+        "Molekuler",
+        "Mikrobiologi"
+      ],
+      "enumColors": [
+        "red",
+        "blue",
+        "green",
+        "yellow",
+        "purple",
+        "pink",
+        "gray"
+      ]
+    },
+    "jenis_spesimen": {
+      "type": "string",
+      "title": "Jenis spesimen"
+    },
+    "metode": {
+      "type": "string",
+      "title": "Metode"
+    },
+    "alat": {
+      "type": "string",
+      "title": "Alat"
+    },
+    "satuan": {
+      "type": "string",
+      "title": "Satuan"
+    },
+    "desimal": {
+      "type": "number",
+      "title": "Jumlah desimal"
+    },
+    "tipe_hasil": {
+      "type": "string",
+      "title": "Tipe hasil",
+      "enum": [
+        "numerik",
+        "kualitatif"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ]
+    },
+    "opsi_hasil": {
+      "type": "array",
+      "title": "Opsi isian hasil",
+      "items": {
+        "type": "string"
+      }
+    },
+    "nilai_normal_teks": {
+      "type": "string",
+      "title": "Nilai normal (teks)"
+    },
+    "tarif": {
+      "type": "number",
+      "title": "Tarif (Rp)"
+    },
+    "tarif_bpjs": {
+      "type": "number",
+      "title": "Tarif BPJS non kapitasi (Rp)"
+    },
+    "dijamin_bpjs": {
+      "type": "boolean",
+      "default": false,
+      "title": "Dijamin BPJS non kapitasi"
+    },
+    "grup_frekuensi_bpjs": {
+      "type": "string",
+      "title": "Grup frekuensi BPJS (tes bergrup sama dihitung bersama)"
+    },
+    "frekuensi_prolanis": {
+      "type": "string",
+      "title": "Aturan frekuensi Prolanis / PRB",
+      "enum": [
+        "per_bulan_1x",
+        "per_tahun_2x",
+        "jarak_min_hari",
+        "sesuai_indikasi"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "yellow",
+        "gray"
+      ]
+    },
+    "frekuensi_skrining": {
+      "type": "string",
+      "title": "Aturan frekuensi Skrining",
+      "enum": [
+        "per_tahun_1x",
+        "seumur_hidup_1x"
+      ],
+      "enumColors": [
+        "blue",
+        "green"
+      ]
+    },
+    "jarak_min_hari": {
+      "type": "number",
+      "title": "Jarak minimal antar pemeriksaan (hari)"
+    },
+    "kd_tindakan_pcare": {
+      "type": "string",
+      "title": "Kode tindakan PCare"
+    },
+    "mode_kirim_pcare": {
+      "type": "string",
+      "title": "Mode kirim ke PCare",
+      "enum": [
+        "tindakan",
+        "mcu",
+        "manual"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "gray"
+      ],
+      "default": "manual"
+    },
+    "field_mcu_pcare": {
+      "type": "string",
+      "title": "Nama field MCU PCare"
+    },
+    "kode_elabkesda": {
+      "type": "string",
+      "title": "Kode pemeriksaan e-Labkesda"
+    },
+    "kode_loinc": {
+      "type": "string",
+      "title": "Kode LOINC"
+    },
+    "loinc_code": {
+      "type": "string",
+      "title": "Kode LOINC"
+    },
+    "loinc_display": {
+      "type": "string",
+      "title": "Nama LOINC"
+    },
+    "ucum_unit": {
+      "type": "string",
+      "title": "Satuan UCUM (SATUSEHAT)"
+    },
+    "faktor_ke_ucum": {
+      "type": "number",
+      "title": "Faktor konversi ke satuan UCUM"
+    },
+    "batas_linearitas_bawah": {
+      "type": "number",
+      "title": "Batas linearitas bawah"
+    },
+    "batas_linearitas_atas": {
+      "type": "number",
+      "title": "Batas linearitas atas"
+    },
+    "specimen_snomed_code": {
+      "type": "string",
+      "title": "Kode SNOMED jenis spesimen"
+    },
+    "specimen_snomed_display": {
+      "type": "string",
+      "title": "Nama SNOMED jenis spesimen"
+    },
+    "persiapan_pasien": {
+      "type": "string",
+      "title": "Persiapan pasien"
+    },
+    "target_tat_menit": {
+      "type": "number",
+      "title": "Target TAT (menit)"
+    },
+    "urutan": {
+      "type": "number",
+      "title": "Urutan tampil"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "kode",
+    "nama"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "dokter"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    }
+  }
+}

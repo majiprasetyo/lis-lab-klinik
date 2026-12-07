@@ -1,0 +1,241 @@
+{
+  "name": "Reagent",
+  "type": "object",
+  "properties": {
+    "nama": {
+      "type": "string",
+      "title": "Nama bahan"
+    },
+    "jenis": {
+      "type": "string",
+      "title": "Jenis",
+      "enum": [
+        "reagen",
+        "kontrol",
+        "kalibrator",
+        "kit",
+        "larutan"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "teal",
+        "green",
+        "gray"
+      ]
+    },
+    "test_kode": {
+      "type": "array",
+      "title": "Pemeriksaan terkait",
+      "items": {
+        "type": "string"
+      }
+    },
+    "produsen": {
+      "type": "string",
+      "title": "Produsen"
+    },
+    "no_lot": {
+      "type": "string",
+      "title": "Nomor lot"
+    },
+    "kadar": {
+      "type": "string",
+      "title": "Kadar / konsentrasi"
+    },
+    "syarat_simpan": {
+      "type": "string",
+      "title": "Syarat penyimpanan"
+    },
+    "peringatan": {
+      "type": "string",
+      "title": "Peringatan (mis. toksik, mudah terbakar)"
+    },
+    "tgl_terima": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal diterima"
+    },
+    "tgl_buka": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal dibuka"
+    },
+    "tgl_buka_oleh": {
+      "type": "string",
+      "title": "Dibuka oleh"
+    },
+    "tgl_kedaluwarsa": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal kedaluwarsa"
+    },
+    "stok": {
+      "type": "number",
+      "title": "Stok"
+    },
+    "satuan_stok": {
+      "type": "string",
+      "title": "Satuan stok"
+    },
+    "verifikasi_lot": {
+      "type": "string",
+      "title": "Verifikasi lot",
+      "enum": [
+        "belum",
+        "lulus",
+        "gagal"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "red"
+      ]
+    },
+    "catatan_verifikasi": {
+      "type": "string",
+      "title": "Catatan verifikasi"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "tersedia",
+        "habis",
+        "kedaluwarsa"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ]
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "nama",
+    "jenis",
+    "no_lot"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    }
+  }
+}

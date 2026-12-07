@@ -1,0 +1,160 @@
+{
+  "name": "ManagementReview",
+  "type": "object",
+  "properties": {
+    "tanggal": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal rapat"
+    },
+    "periode": {
+      "type": "string",
+      "title": "Periode data (YYYY-MM)"
+    },
+    "peserta": {
+      "type": "string",
+      "title": "Peserta"
+    },
+    "dipimpin_oleh": {
+      "type": "string",
+      "title": "Dipimpin oleh"
+    },
+    "agenda": {
+      "type": "array",
+      "title": "Agenda dan ringkasan",
+      "items": {
+        "type": "object",
+        "properties": {
+          "topik": {
+            "type": "string"
+          },
+          "ringkasan": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "keputusan": {
+      "type": "string",
+      "title": "Keputusan rapat"
+    },
+    "rencana_tindak_lanjut": {
+      "type": "string",
+      "title": "Rencana tindak lanjut"
+    },
+    "notulen": {
+      "type": "string",
+      "title": "Notulen (file_uri)"
+    },
+    "notulen_nama": {
+      "type": "string",
+      "title": "Nama berkas notulen"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "tanggal",
+    "periode"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

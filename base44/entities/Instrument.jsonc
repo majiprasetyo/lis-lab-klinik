@@ -1,0 +1,207 @@
+{
+  "name": "Instrument",
+  "type": "object",
+  "properties": {
+    "nama_alat": {
+      "type": "string",
+      "title": "Nama alat"
+    },
+    "merek": {
+      "type": "string",
+      "title": "Merek"
+    },
+    "tipe": {
+      "type": "string",
+      "title": "Tipe / model"
+    },
+    "no_seri": {
+      "type": "string",
+      "title": "Nomor seri"
+    },
+    "perusahaan_vendor": {
+      "type": "string",
+      "title": "Perusahaan vendor"
+    },
+    "kontak_vendor_teknisi": {
+      "type": "string",
+      "title": "Kontak vendor / teknisi"
+    },
+    "lokasi": {
+      "type": "string",
+      "title": "Lokasi penempatan"
+    },
+    "bagian": {
+      "type": "string",
+      "title": "Bagian"
+    },
+    "tgl_diterima": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal diterima"
+    },
+    "tgl_mulai_pakai": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal mulai dipakai"
+    },
+    "tgl_berhenti": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal berhenti dipakai"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status alat",
+      "enum": [
+        "aktif",
+        "rusak",
+        "kalibrasi",
+        "tidak_dipakai"
+      ],
+      "enumColors": [
+        "green",
+        "red",
+        "yellow",
+        "gray"
+      ]
+    },
+    "penanggung_jawab_email": {
+      "type": "string",
+      "title": "Penanggung jawab (email)"
+    },
+    "foto": {
+      "type": "string",
+      "title": "Foto alat (file_uri)"
+    },
+    "foto_nama": {
+      "type": "string",
+      "title": "Nama berkas foto"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "nama_alat",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,225 @@
+{
+  "name": "OrderItem",
+  "type": "object",
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "title": "ID order"
+    },
+    "no_lab": {
+      "type": "string",
+      "title": "Nomor laboratorium"
+    },
+    "test_kode": {
+      "type": "string",
+      "title": "Kode pemeriksaan"
+    },
+    "test_nama": {
+      "type": "string",
+      "title": "Nama pemeriksaan"
+    },
+    "paket_kode": {
+      "type": "string",
+      "title": "Kode paket (bila berasal dari paket)"
+    },
+    "paket_id": {
+      "type": "string",
+      "title": "ID paket (bila berasal dari paket)"
+    },
+    "paket_nama": {
+      "type": "string",
+      "title": "Nama paket/varian (bila berasal dari paket)"
+    },
+    "bagian": {
+      "type": "string",
+      "title": "Bagian"
+    },
+    "jenis_spesimen": {
+      "type": "string",
+      "title": "Jenis spesimen"
+    },
+    "volume_spesimen": {
+      "type": "string",
+      "title": "Volume spesimen"
+    },
+    "lab_rujukan": {
+      "type": "string",
+      "title": "Laboratorium rujukan (opsional)"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status pemeriksaan",
+      "enum": [
+        "menunggu",
+        "diperiksa",
+        "diverifikasi",
+        "divalidasi"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "blue",
+        "green"
+      ]
+    },
+    "pcare_item_status": {
+      "type": "string",
+      "title": "Status kirim item ke PCare",
+      "enum": [
+        "belum",
+        "ok",
+        "gagal",
+        "manual"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "red",
+        "purple"
+      ],
+      "default": "belum"
+    },
+    "pcare_kd_tindakan_sk": {
+      "type": "string",
+      "title": "ID tindakan PCare (respons)"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "order_id",
+    "no_lab",
+    "test_kode",
+    "test_nama"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "dokter"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "dokter"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

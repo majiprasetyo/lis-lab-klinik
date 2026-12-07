@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+.git
+.tmp-test
+data
+backup
+*.log
+.tanstack

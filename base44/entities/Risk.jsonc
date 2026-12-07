@@ -1,0 +1,214 @@
+{
+  "name": "Risk",
+  "type": "object",
+  "properties": {
+    "proses": {
+      "type": "string",
+      "title": "Proses",
+      "enum": [
+        "pra_analitik",
+        "analitik",
+        "pasca_analitik",
+        "k3",
+        "fasilitas",
+        "lainnya"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "teal",
+        "red",
+        "purple",
+        "gray"
+      ]
+    },
+    "risiko": {
+      "type": "string",
+      "title": "Risiko"
+    },
+    "penyebab": {
+      "type": "string",
+      "title": "Penyebab"
+    },
+    "dampak": {
+      "type": "number",
+      "title": "Dampak (1-5)"
+    },
+    "kemungkinan": {
+      "type": "number",
+      "title": "Kemungkinan (1-5)"
+    },
+    "skor": {
+      "type": "number",
+      "title": "Skor risiko (otomatis)"
+    },
+    "tingkat": {
+      "type": "string",
+      "title": "Tingkat risiko",
+      "enum": [
+        "rendah",
+        "sedang",
+        "tinggi",
+        "ekstrem"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red",
+        "purple"
+      ]
+    },
+    "pengendalian_saat_ini": {
+      "type": "string",
+      "title": "Pengendalian saat ini"
+    },
+    "rencana_pengendalian": {
+      "type": "string",
+      "title": "Rencana pengendalian"
+    },
+    "pemilik_risiko": {
+      "type": "string",
+      "title": "Pemilik risiko"
+    },
+    "tenggat": {
+      "type": "string",
+      "format": "date",
+      "title": "Tenggat"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "terbuka",
+        "dalam_proses",
+        "terpantau",
+        "ditutup"
+      ],
+      "enumColors": [
+        "red",
+        "yellow",
+        "blue",
+        "green"
+      ]
+    },
+    "tanggal_review": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal review berikutnya"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "proses",
+    "risiko",
+    "dampak",
+    "kemungkinan",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

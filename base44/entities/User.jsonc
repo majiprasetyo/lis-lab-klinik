@@ -1,0 +1,38 @@
+{
+  "name": "User",
+  "type": "object",
+  "properties": {
+    "lab_role": {
+      "type": "string",
+      "title": "Peran laboratorium",
+      "enum": [
+        "admin",
+        "pendaftaran",
+        "dokter",
+        "kasir",
+        "analis",
+        "validator",
+        "mutu",
+        "pimpinan"
+      ],
+      "enumColors": [
+        "purple",
+        "blue",
+        "orange",
+        "teal",
+        "green",
+        "yellow",
+        "pink",
+        "gray"
+      ],
+      "description": "Peran di laboratorium; hanya admin yang boleh mengubah.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    }
+  }
+}

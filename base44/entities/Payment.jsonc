@@ -1,0 +1,306 @@
+{
+  "name": "Payment",
+  "type": "object",
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "title": "ID order"
+    },
+    "no_lab": {
+      "type": "string",
+      "title": "Nomor laboratorium"
+    },
+    "patient_id": {
+      "type": "string",
+      "title": "ID pasien"
+    },
+    "nama_pasien": {
+      "type": "string",
+      "title": "Nama pasien"
+    },
+    "rincian": {
+      "type": "array",
+      "title": "Rincian tagihan",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kode": {
+            "type": "string"
+          },
+          "nama": {
+            "type": "string"
+          },
+          "tarif": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "order_item_ids": {
+      "type": "array",
+      "title": "ID item order yang ditagih",
+      "items": {
+        "type": "string"
+      }
+    },
+    "subtotal": {
+      "type": "number",
+      "title": "Subtotal"
+    },
+    "total": {
+      "type": "number",
+      "title": "Total tagihan"
+    },
+    "jenis_bayar": {
+      "type": "string",
+      "title": "Jenis bayar",
+      "enum": [
+        "bayar_langsung",
+        "dibebaskan",
+        "tagihan_instansi"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple"
+      ]
+    },
+    "metode": {
+      "type": "string",
+      "title": "Metode bayar",
+      "enum": [
+        "tunai",
+        "qris",
+        "transfer"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "purple"
+      ]
+    },
+    "jumlah_diterima": {
+      "type": "number",
+      "title": "Jumlah diterima"
+    },
+    "kembalian": {
+      "type": "number",
+      "title": "Kembalian (tunai)"
+    },
+    "no_referensi": {
+      "type": "string",
+      "title": "No. referensi QRIS/transfer"
+    },
+    "bukti_bayar": {
+      "type": "string",
+      "title": "Bukti bayar (file_uri)"
+    },
+    "bukti_bayar_nama": {
+      "type": "string",
+      "title": "Nama berkas bukti bayar"
+    },
+    "no_kwitansi": {
+      "type": "string",
+      "title": "Nomor kwitansi"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status pembayaran",
+      "enum": [
+        "belum_bayar",
+        "lunas",
+        "dibebaskan",
+        "ditagihkan",
+        "dibatalkan"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "blue",
+        "purple",
+        "red"
+      ]
+    },
+    "kasir_email": {
+      "type": "string",
+      "title": "Kasir (email)"
+    },
+    "waktu_bayar": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu bayar (server)"
+    },
+    "alasan_pembebasan_id": {
+      "type": "string",
+      "title": "ID alasan pembebasan"
+    },
+    "alasan_pembebasan_nama": {
+      "type": "string",
+      "title": "Alasan pembebasan"
+    },
+    "keterangan_bebas": {
+      "type": "string",
+      "title": "Keterangan pembebasan"
+    },
+    "pemberi_persetujuan": {
+      "type": "string",
+      "title": "Nama pemberi persetujuan"
+    },
+    "instansi_id": {
+      "type": "string",
+      "title": "ID instansi"
+    },
+    "instansi_nama": {
+      "type": "string",
+      "title": "Nama instansi"
+    },
+    "tagihan_instansi_id": {
+      "type": "string",
+      "title": "ID dokumen tagihan instansi"
+    },
+    "batal_status": {
+      "type": "string",
+      "title": "Status pembatalan",
+      "enum": [
+        "diajukan",
+        "disetujui",
+        "ditolak"
+      ],
+      "enumColors": [
+        "yellow",
+        "red",
+        "gray"
+      ]
+    },
+    "batal_alasan": {
+      "type": "string",
+      "title": "Alasan pembatalan"
+    },
+    "batal_diajukan_oleh": {
+      "type": "string",
+      "title": "Diajukan oleh"
+    },
+    "batal_diajukan_waktu": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu pengajuan batal"
+    },
+    "batal_disetujui_oleh": {
+      "type": "string",
+      "title": "Disetujui oleh"
+    },
+    "batal_disetujui_waktu": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu persetujuan batal"
+    },
+    "refund": {
+      "type": "number",
+      "title": "Jumlah refund"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "order_id",
+    "no_lab",
+    "jenis_bayar",
+    "status",
+    "total"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

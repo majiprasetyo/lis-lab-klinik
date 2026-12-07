@@ -1,0 +1,284 @@
+import { nomorLab, nomorRm } from "@/lib/nomor.server";
+import { bolehSelesaikan } from "@/lib/selesai.server";
+import { rapikanAlamat } from "@/lib/jalan";
+import { rapikanNama } from "@/lib/pasien";
+import { rapikanWilayah } from "@/lib/wilayah";
+
+// Penulisan data master/transaksi dengan jejak audit.
+// Setiap create/update/hapus (soft delete) menulis satu baris AuditLog.
+const IZIN_TULIS = {
+  Patient: ["admin", "pendaftaran"],
+  Order: ["admin", "pendaftaran", "dokter", "kasir"],
+  OrderItem: ["admin", "pendaftaran", "analis", "validator", "dokter"],
+  Consent: ["admin", "pendaftaran"],
+  Specimen: ["admin", "pendaftaran", "analis"],
+  Result: ["admin", "analis", "validator"],
+  ResultRevision: ["admin", "validator"],
+  CriticalReport: ["admin", "analis", "validator"],
+  Staff: ["admin", "mutu"],
+  Test: ["admin", "mutu"],
+  Paket: ["admin", "mutu"],
+  ReferenceRange: ["admin", "mutu"],
+  CriticalValue: ["admin", "mutu"],
+  RejectionReason: ["admin", "mutu"],
+  QuickText: ["admin"],
+  QuickTextField: ["admin"],
+  Setting: ["admin", "mutu"],
+  PrintLog: ["admin", "pendaftaran", "analis", "validator", "mutu", "pimpinan"],
+  Handover: ["admin", "pendaftaran"],
+  QcMaterial: ["admin", "analis", "mutu"],
+  QcRun: ["admin", "analis", "mutu"],
+  QcQualitativeRun: ["admin", "analis", "mutu"],
+  CorrectiveAction: ["admin", "analis", "mutu"],
+  EqaCycle: ["admin", "analis", "mutu"],
+  ComparisonStudy: ["admin", "analis", "mutu"],
+  MethodVerification: ["admin", "analis", "mutu"],
+  Instrument: ["admin", "analis", "mutu"],
+  InstrumentLog: ["admin", "analis", "mutu"],
+  Reagent: ["admin", "analis", "mutu"],
+  TemperatureLog: ["admin", "analis", "mutu"],
+  Training: ["admin", "analis", "mutu"],
+  QualityIndicator: ["admin", "mutu"],
+  IndicatorValue: ["admin", "mutu"],
+  Incident: ["admin", "pendaftaran", "analis", "validator", "mutu", "pimpinan"],
+  Risk: ["admin", "mutu"],
+  Complaint: ["admin", "mutu"],
+  ControlledDocument: ["admin", "mutu"],
+  DocumentAcknowledgement: [
+    "admin",
+    "pendaftaran",
+    "analis",
+    "validator",
+    "mutu",
+    "pimpinan",
+  ],
+  ManagementReview: ["admin", "mutu", "pimpinan"],
+  SatusehatLog: ["admin"],
+  SatusehatSubmission: ["admin"],
+  Payment: ["admin", "kasir"],
+  AlasanPembebasan: ["admin"],
+  Instansi: ["admin"],
+  TagihanInstansi: ["admin", "kasir"],
+  SetoranHarian: ["admin", "kasir"],
+  KontakFaskes: ["admin", "pendaftaran"],
+};
+
+const WAJIB_DASAR = new Set(["ReferenceRange", "CriticalValue"]);
+
+const TERLARANG = [
+  "id",
+  "created_by_id",
+  "created_date",
+  "updated_date",
+  "is_deleted",
+  "deleted_at",
+  "deleted_by",
+];
+
+export function bersihkan(data) {
+  const out = { ...(data || {}) };
+  TERLARANG.forEach((k) => delete out[k]);
+  return out;
+}
+
+// Huruf besar/kecil data pasien diseragamkan di server, termasuk jalur lain
+// (salin dari keluarga, impor) — nama kapital, alamat huruf awal kapital.
+export function rapikanPasien(data = {}) {
+  const out = { ...data };
+  if (typeof out.nama === "string") out.nama = rapikanNama(out.nama).trim();
+  ["alamat", "alamat_jalan"].forEach((k) => {
+    if (typeof out[k] === "string") out[k] = rapikanAlamat(out[k]);
+  });
+  ["provinsi", "kabupaten", "kecamatan", "desa"].forEach((k) => {
+    if (typeof out[k] === "string") out[k] = rapikanWilayah(out[k]);
+  });
+  return out;
+}
+
+// Rekaman besar (mis. SatusehatSubmission dengan ratusan ID) tidak boleh melebihi
+// batas ukuran field AuditLog — dipotong agar jejak audit tetap tercatat.
+const BATAS_AUDIT = 18000;
+
+function potongAudit(nilai) {
+  if (!nilai) return null;
+  const teks = typeof nilai === "string" ? nilai : JSON.stringify(nilai);
+  if (teks.length <= BATAS_AUDIT) return teks;
+  return `${teks.slice(0, BATAS_AUDIT)}…[dipotong ${teks.length - BATAS_AUDIT} karakter]`;
+}
+
+export async function catatAudit(svc, { tabel, record_id, aksi, data_lama, data_baru, user_email }) {
+  await svc.entities.AuditLog.create({
+    tabel,
+    record_id: record_id || null,
+    aksi,
+    data_lama: potongAudit(data_lama),
+    data_baru: potongAudit(data_baru),
+    user_email: user_email || "",
+    waktu: new Date().toISOString(),
+  });
+}
+
+export function bolehTulis(user, tabel) {
+  const izin = IZIN_TULIS[tabel];
+  if (!izin) return false;
+  return user?.role === "admin" || izin.includes(user?.lab_role);
+}
+
+// Status order yang berubah karena alur spesimen (sampling/penerimaan) boleh
+// ditulis oleh petugas yang menangani spesimen.
+const IZIN_ALUR_SPESIMEN = ["admin", "pendaftaran", "analis", "validator"];
+// Perubahan status order/pembayaran pada alur kasir (mis. persetujuan pembatalan).
+const IZIN_ALUR_KASIR = ["admin", "kasir", "pimpinan"];
+
+export async function auditedWrite(
+  base44,
+  { tabel, aksi, id, data, dasar_perubahan, me: pengguna, alur_spesimen, alur_kasir }
+) {
+  if (!IZIN_TULIS[tabel]) throw new Error("Tabel tidak dikenal");
+  if (!["create", "update", "delete"].includes(aksi)) throw new Error("Aksi tidak dikenal");
+
+  const me = pengguna || (await base44.auth.me());
+  const boleh =
+    tabel === "Order" && alur_spesimen
+      ? me?.role === "admin" || IZIN_ALUR_SPESIMEN.includes(me?.lab_role)
+      : alur_kasir && ["Order", "Payment"].includes(tabel)
+        ? me?.role === "admin" || IZIN_ALUR_KASIR.includes(me?.lab_role)
+        : bolehTulis(me, tabel);
+  if (!boleh) {
+    throw Object.assign(new Error("Anda tidak berwenang mengubah data ini"), { status: 403 });
+  }
+
+  const svc = base44.asServiceRole;
+  const now = new Date().toISOString();
+  let bersih = bersihkan(data);
+  if (tabel === "Patient" && aksi !== "delete") bersih = rapikanPasien(bersih);
+
+  // NIK pasien wajib unik di antara pasien aktif (termasuk saat mengubah data).
+  if (tabel === "Patient" && aksi !== "delete" && String(bersih.nik || "").trim()) {
+    const nik = String(bersih.nik).replace(/\D/g, "");
+    if (nik.length === 16) {
+      const hasil = await svc.entities.Patient.filter(
+        { nik, is_deleted: { $ne: true } },
+        { limit: 5 }
+      );
+      const lain = (Array.isArray(hasil) ? hasil : hasil?.items || []).filter(
+        (p) => p.id !== id
+      );
+      if (lain.length) {
+        throw Object.assign(
+          new Error(
+            `NIK ${nik} sudah terdaftar atas nama ${lain[0].nama || "pasien lain"} (${lain[0].no_rm || "tanpa nomor RM"}). Gunakan data pasien yang sudah ada.`
+          ),
+          { status: 400 }
+        );
+      }
+    }
+  }
+
+  // Order hanya boleh selesai bila semua hasil divalidasi & semua kritis dilaporkan.
+  if (aksi === "update" && tabel === "Order" && id && bersih.status === "selesai") {
+    const cek = await bolehSelesaikan(svc, id);
+    if (!cek.ok) {
+      throw new Error(`Order belum dapat ditandai selesai: ${cek.alasan}`);
+    }
+  }
+
+  // Status "diserahkan" hanya boleh lewat form Serahkan Hasil (ada catatan Handover).
+  if (aksi === "update" && tabel === "Order" && id && bersih.status === "diserahkan") {
+    const cari = await svc.entities.Handover.filter(
+      { order_id: id, is_deleted: { $ne: true } },
+      { limit: 1 }
+    );
+    const ada = Array.isArray(cari) ? cari : cari?.items || [];
+    if (!ada.length) {
+      throw new Error("Status diserahkan hanya dapat diatur melalui form Serahkan Hasil.");
+    }
+  }
+
+  if (WAJIB_DASAR.has(tabel) && aksi !== "delete") {
+    if (!String(dasar_perubahan || "").trim()) {
+      throw new Error("Dasar perubahan (nomor SK) wajib diisi untuk nilai rujukan/nilai kritis.");
+    }
+    bersih.dasar_perubahan = String(dasar_perubahan).trim();
+  }
+
+  if (aksi === "create" && tabel === "Patient" && !bersih.no_rm) {
+    bersih.no_rm = await nomorRm(svc);
+  }
+  if (aksi === "create" && tabel === "Order" && !bersih.no_lab) {
+    bersih.no_lab = await nomorLab(svc);
+  }
+
+  let lama = null;
+  let record = null;
+
+  if (aksi === "create") {
+    record = await svc.entities[tabel].create({ ...bersih, is_deleted: false });
+  } else if (aksi === "update") {
+    if (!id) throw new Error("ID record wajib diisi");
+    lama = await svc.entities[tabel].get(id);
+
+    // Order tidak boleh masuk tahap sampling tanpa identitas peminta & keterangan klinis.
+    if (
+      tabel === "Order" &&
+      bersih.status === "sampling" &&
+      (!String(lama?.pengirim_nama || "").trim() ||
+        !String(lama?.diagnosis_klinis || "").trim())
+    ) {
+      throw new Error(
+        "Order belum dapat masuk sampling: identitas peminta (nama dokter/pengirim) dan keterangan klinis wajib diisi."
+      );
+    }
+
+    // Pengantar yang perlu klarifikasi ditahan sampai hasil klarifikasi diisi.
+    if (
+      tabel === "Order" &&
+      bersih.status === "sampling" &&
+      lama?.pengantar_klarifikasi &&
+      !String(lama?.klarifikasi_hasil || "").trim()
+    ) {
+      throw new Error(
+        "Pengantar masih perlu klarifikasi — isi hasil klarifikasi pada detail order sebelum sampling."
+      );
+    }
+
+    // Order tidak boleh masuk sampling sebelum tagihan dibayar/dibebaskan/ditagihkan.
+    if (tabel === "Order" && bersih.status === "sampling") {
+      const tagihan = await svc.entities.Payment.filter(
+        {
+          order_id: id,
+          status: { $in: ["lunas", "dibebaskan", "ditagihkan"] },
+          is_deleted: { $ne: true },
+        },
+        { limit: 1 }
+      );
+      const ada = Array.isArray(tagihan) ? tagihan : tagihan?.items || [];
+      if (!ada.length) {
+        throw new Error(
+          "Order belum dapat masuk sampling: pembayaran belum lunas, dibebaskan, atau ditagihkan ke instansi."
+        );
+      }
+    }
+
+    record = await svc.entities[tabel].update(id, bersih);
+  } else {
+    if (!id) throw new Error("ID record wajib diisi");
+    lama = await svc.entities[tabel].get(id);
+    record = await svc.entities[tabel].update(id, {
+      is_deleted: true,
+      deleted_at: now,
+      deleted_by: me.email,
+    });
+  }
+
+  await catatAudit(svc, {
+    tabel,
+    record_id: record?.id || id,
+    aksi,
+    data_lama: lama,
+    data_baru: aksi === "delete" ? null : bersih,
+    user_email: me.email,
+  });
+
+  return { id: record?.id || id, record };
+}

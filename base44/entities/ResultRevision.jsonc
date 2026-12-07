@@ -1,0 +1,171 @@
+{
+  "name": "ResultRevision",
+  "type": "object",
+  "properties": {
+    "result_id": {
+      "type": "string",
+      "title": "ID hasil lama"
+    },
+    "result_baru_id": {
+      "type": "string",
+      "title": "ID hasil baru"
+    },
+    "order_id": {
+      "type": "string",
+      "title": "ID order"
+    },
+    "no_lab": {
+      "type": "string",
+      "title": "Nomor laboratorium"
+    },
+    "test_kode": {
+      "type": "string",
+      "title": "Kode pemeriksaan"
+    },
+    "test_nama": {
+      "type": "string",
+      "title": "Nama pemeriksaan"
+    },
+    "nilai_lama": {
+      "type": "string",
+      "title": "Nilai lama"
+    },
+    "nilai_baru": {
+      "type": "string",
+      "title": "Nilai baru"
+    },
+    "flag_lama": {
+      "type": "string",
+      "title": "Flag lama"
+    },
+    "flag_baru": {
+      "type": "string",
+      "title": "Flag baru"
+    },
+    "alasan": {
+      "type": "string",
+      "title": "Alasan koreksi"
+    },
+    "pelaku_email": {
+      "type": "string",
+      "title": "Pelaku (email)"
+    },
+    "waktu": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu koreksi"
+    },
+    "versi_lama": {
+      "type": "number",
+      "title": "Versi lama"
+    },
+    "versi_baru": {
+      "type": "number",
+      "title": "Versi baru"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "result_id",
+    "order_id",
+    "test_kode",
+    "alasan",
+    "waktu"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

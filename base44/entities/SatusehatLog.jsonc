@@ -1,0 +1,158 @@
+{
+  "name": "SatusehatLog",
+  "type": "object",
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "title": "ID order"
+    },
+    "no_lab": {
+      "type": "string",
+      "title": "Nomor laboratorium"
+    },
+    "lingkungan": {
+      "type": "string",
+      "title": "Lingkungan",
+      "enum": [
+        "sandbox",
+        "production"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ]
+    },
+    "resource": {
+      "type": "string",
+      "title": "Resource FHIR"
+    },
+    "aksi": {
+      "type": "string",
+      "title": "Aksi",
+      "enum": [
+        "cek",
+        "cari",
+        "kirim",
+        "perbarui"
+      ],
+      "enumColors": [
+        "blue",
+        "teal",
+        "purple",
+        "yellow"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "title": "Status",
+      "enum": [
+        "berhasil",
+        "gagal"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ]
+    },
+    "http_status": {
+      "type": "number",
+      "title": "HTTP status"
+    },
+    "resource_id_satusehat": {
+      "type": "string",
+      "title": "ID resource SATUSEHAT"
+    },
+    "pesan_error": {
+      "type": "string",
+      "title": "Pesan error"
+    },
+    "waktu": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu (server)"
+    },
+    "petugas_email": {
+      "type": "string",
+      "title": "Petugas (email)"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "lingkungan",
+    "resource",
+    "aksi",
+    "status",
+    "waktu"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

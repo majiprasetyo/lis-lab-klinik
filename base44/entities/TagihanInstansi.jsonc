@@ -1,0 +1,201 @@
+{
+  "name": "TagihanInstansi",
+  "type": "object",
+  "properties": {
+    "nomor": {
+      "type": "string",
+      "title": "Nomor tagihan"
+    },
+    "instansi_id": {
+      "type": "string",
+      "title": "ID instansi"
+    },
+    "instansi_nama": {
+      "type": "string",
+      "title": "Nama instansi"
+    },
+    "periode": {
+      "type": "string",
+      "title": "Periode (YYYY-MM)"
+    },
+    "tanggal": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal tagihan"
+    },
+    "daftar": {
+      "type": "array",
+      "title": "Daftar pasien & pemeriksaan",
+      "items": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "no_lab": {
+            "type": "string"
+          },
+          "nama_pasien": {
+            "type": "string"
+          },
+          "no_kwitansi": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "total": {
+      "type": "number",
+      "title": "Total tagihan"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status tagihan",
+      "enum": [
+        "draf",
+        "terkirim",
+        "lunas"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green"
+      ]
+    },
+    "tanggal_kirim": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal kirim"
+    },
+    "tanggal_bayar": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal dibayar"
+    },
+    "metode": {
+      "type": "string",
+      "title": "Metode pembayaran instansi",
+      "enum": [
+        "tunai",
+        "qris",
+        "transfer"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "purple"
+      ]
+    },
+    "no_referensi": {
+      "type": "string",
+      "title": "No. referensi pembayaran"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "nomor",
+    "instansi_id",
+    "periode",
+    "total",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

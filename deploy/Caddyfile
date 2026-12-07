@@ -1,0 +1,12 @@
+# HTTPS otomatis (Let's Encrypt) untuk domain di .env
+{$DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 25MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy app:3000
+}

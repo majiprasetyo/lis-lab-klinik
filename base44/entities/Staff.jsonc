@@ -1,0 +1,346 @@
+{
+  "name": "Staff",
+  "type": "object",
+  "properties": {
+    "nama": {
+      "type": "string",
+      "title": "Nama lengkap"
+    },
+    "nik": {
+      "type": "string",
+      "title": "NIK (16 digit)"
+    },
+    "nip": {
+      "type": "string",
+      "title": "NIP"
+    },
+    "jenis_kelamin": {
+      "type": "string",
+      "title": "Jenis kelamin",
+      "enum": [
+        "L",
+        "P"
+      ]
+    },
+    "tgl_lahir": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal lahir"
+    },
+    "profesi": {
+      "type": "string",
+      "title": "Profesi",
+      "enum": [
+        "Dokter Spesialis Patologi Klinik",
+        "Dokter Umum",
+        "Analis Kesehatan",
+        "Perawat",
+        "Administrasi",
+        "Lainnya"
+      ],
+      "enumColors": [
+        "purple",
+        "blue",
+        "green",
+        "yellow",
+        "gray",
+        "gray"
+      ]
+    },
+    "jabatan": {
+      "type": "string",
+      "title": "Jabatan"
+    },
+    "jenis_tenaga": {
+      "type": "string",
+      "title": "Jenis tenaga (SISDMK)"
+    },
+    "status_kepegawaian": {
+      "type": "string",
+      "title": "Status kepegawaian"
+    },
+    "kewenangan": {
+      "type": "string",
+      "title": "Kewenangan"
+    },
+    "uraian_tugas": {
+      "type": "string",
+      "title": "Uraian tugas"
+    },
+    "uraian_tugas_berkas": {
+      "type": "string",
+      "title": "Berkas uraian tugas (file_uri)"
+    },
+    "uraian_tugas_nama": {
+      "type": "string",
+      "title": "Nama berkas uraian tugas"
+    },
+    "no_str": {
+      "type": "string",
+      "title": "Nomor STR"
+    },
+    "str_terbit": {
+      "type": "string",
+      "format": "date",
+      "title": "STR terbit"
+    },
+    "str_berlaku": {
+      "type": "string",
+      "format": "date",
+      "title": "STR berlaku sampai"
+    },
+    "str_status": {
+      "type": "string",
+      "title": "Status STR"
+    },
+    "no_sip": {
+      "type": "string",
+      "title": "Nomor SIP"
+    },
+    "sip_terbit": {
+      "type": "string",
+      "format": "date",
+      "title": "SIP terbit"
+    },
+    "sip_berlaku": {
+      "type": "string",
+      "format": "date",
+      "title": "SIP berlaku sampai"
+    },
+    "pendidikan": {
+      "type": "array",
+      "title": "Riwayat pendidikan",
+      "items": {
+        "type": "object",
+        "properties": {
+          "jenjang": {
+            "type": "string"
+          },
+          "institusi": {
+            "type": "string"
+          },
+          "tahun_lulus": {
+            "type": "string"
+          },
+          "ijazah": {
+            "type": "string"
+          },
+          "ijazah_nama": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "pekerjaan": {
+      "type": "array",
+      "title": "Riwayat pekerjaan",
+      "items": {
+        "type": "object",
+        "properties": {
+          "instansi": {
+            "type": "string"
+          },
+          "jabatan": {
+            "type": "string"
+          },
+          "tahun_mulai": {
+            "type": "string"
+          },
+          "tahun_selesai": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "kesehatan": {
+      "type": "array",
+      "title": "Pemeriksaan kesehatan berkala",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tanggal": {
+            "type": "string"
+          },
+          "catatan": {
+            "type": "string"
+          },
+          "berkas": {
+            "type": "string"
+          },
+          "berkas_nama": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "evaluasi_kinerja": {
+      "type": "array",
+      "title": "Evaluasi kinerja tahunan",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tanggal": {
+            "type": "string"
+          },
+          "nilai": {
+            "type": "string"
+          },
+          "catatan": {
+            "type": "string"
+          },
+          "berkas": {
+            "type": "string"
+          },
+          "berkas_nama": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "berkas": {
+      "type": "string",
+      "title": "Berkas (file_uri)"
+    },
+    "berkas_nama": {
+      "type": "string",
+      "title": "Nama berkas"
+    },
+    "user_email": {
+      "type": "string",
+      "title": "Email pengguna"
+    },
+    "ihs_practitioner_id": {
+      "type": "string",
+      "title": "IHS Practitioner ID (SATUSEHAT)"
+    },
+    "sumber_data": {
+      "type": "string",
+      "title": "Sumber data"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "nama"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "dokter"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    }
+  }
+}

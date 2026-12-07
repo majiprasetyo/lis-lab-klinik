@@ -1,0 +1,259 @@
+{
+  "name": "Result",
+  "type": "object",
+  "properties": {
+    "order_item_id": {
+      "type": "string",
+      "title": "ID item pemeriksaan"
+    },
+    "order_id": {
+      "type": "string",
+      "title": "ID order"
+    },
+    "patient_id": {
+      "type": "string",
+      "title": "ID pasien (untuk delta check)"
+    },
+    "no_lab": {
+      "type": "string",
+      "title": "Nomor laboratorium"
+    },
+    "test_kode": {
+      "type": "string",
+      "title": "Kode pemeriksaan"
+    },
+    "test_nama": {
+      "type": "string",
+      "title": "Nama pemeriksaan"
+    },
+    "bagian": {
+      "type": "string",
+      "title": "Bagian"
+    },
+    "nilai_angka": {
+      "type": "number",
+      "title": "Nilai angka"
+    },
+    "nilai_teks": {
+      "type": "string",
+      "title": "Nilai teks"
+    },
+    "satuan": {
+      "type": "string",
+      "title": "Satuan"
+    },
+    "flag": {
+      "type": "string",
+      "title": "Flag",
+      "enum": [
+        "N",
+        "L",
+        "H",
+        "LL",
+        "HH",
+        "kritis"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "yellow",
+        "red",
+        "red",
+        "red"
+      ]
+    },
+    "is_kritis": {
+      "type": "boolean",
+      "default": false,
+      "title": "Nilai kritis"
+    },
+    "teks_rujukan_dipakai": {
+      "type": "string",
+      "title": "Teks rujukan dipakai"
+    },
+    "alat": {
+      "type": "string",
+      "title": "Alat"
+    },
+    "lot_reagen": {
+      "type": "string",
+      "title": "Lot reagen"
+    },
+    "catatan": {
+      "type": "string",
+      "title": "Catatan (mis. pengenceran)"
+    },
+    "pemeriksa_email": {
+      "type": "string",
+      "title": "Pemeriksa (email)"
+    },
+    "waktu_hasil": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu hasil"
+    },
+    "verifikator_email": {
+      "type": "string",
+      "title": "Verifikator (email)"
+    },
+    "waktu_verifikasi": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu verifikasi"
+    },
+    "validator_email": {
+      "type": "string",
+      "title": "Validator (email)"
+    },
+    "waktu_validasi": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu validasi"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status hasil",
+      "enum": [
+        "diperiksa",
+        "diverifikasi",
+        "divalidasi",
+        "direvisi"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "green",
+        "gray"
+      ]
+    },
+    "versi": {
+      "type": "number",
+      "title": "Versi"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "order_item_id",
+    "order_id",
+    "no_lab",
+    "test_kode",
+    "test_nama",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

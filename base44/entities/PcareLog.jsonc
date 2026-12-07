@@ -1,0 +1,133 @@
+{
+  "name": "PcareLog",
+  "type": "object",
+  "properties": {
+    "waktu": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu panggilan"
+    },
+    "endpoint": {
+      "type": "string",
+      "title": "Endpoint PCare"
+    },
+    "method": {
+      "type": "string",
+      "title": "Metode HTTP"
+    },
+    "no_kartu": {
+      "type": "string",
+      "title": "Nomor kartu / referensi"
+    },
+    "ref": {
+      "type": "string",
+      "title": "Jenis panggilan"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status panggilan",
+      "enum": [
+        "ok",
+        "gagal"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ]
+    },
+    "kode": {
+      "type": "string",
+      "title": "Kode metaData"
+    },
+    "pesan": {
+      "type": "string",
+      "title": "Pesan metaData"
+    },
+    "durasi_ms": {
+      "type": "number",
+      "title": "Durasi (ms)"
+    },
+    "petugas": {
+      "type": "string",
+      "title": "Petugas (email)"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "waktu",
+    "endpoint",
+    "method",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

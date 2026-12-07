@@ -1,0 +1,195 @@
+{
+  "name": "Training",
+  "type": "object",
+  "properties": {
+    "staff_id": {
+      "type": "string",
+      "title": "ID staff"
+    },
+    "nama_staf": {
+      "type": "string",
+      "title": "Nama staff"
+    },
+    "jenis": {
+      "type": "string",
+      "title": "Jenis",
+      "enum": [
+        "orientasi",
+        "pelatihan_internal",
+        "pelatihan_eksternal",
+        "seminar",
+        "pkb"
+      ],
+      "enumColors": [
+        "blue",
+        "teal",
+        "purple",
+        "yellow",
+        "green"
+      ]
+    },
+    "judul": {
+      "type": "string",
+      "title": "Judul kegiatan"
+    },
+    "penyelenggara": {
+      "type": "string",
+      "title": "Penyelenggara"
+    },
+    "tanggal_mulai": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal mulai"
+    },
+    "tanggal_selesai": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal selesai"
+    },
+    "jumlah_jam": {
+      "type": "number",
+      "title": "Jumlah jam pelajaran"
+    },
+    "sertifikat": {
+      "type": "string",
+      "title": "Sertifikat (file_uri)"
+    },
+    "sertifikat_nama": {
+      "type": "string",
+      "title": "Nama berkas sertifikat"
+    },
+    "catatan": {
+      "type": "string",
+      "title": "Catatan"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "staff_id",
+    "nama_staf",
+    "jenis",
+    "judul",
+    "tanggal_mulai"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    }
+  }
+}

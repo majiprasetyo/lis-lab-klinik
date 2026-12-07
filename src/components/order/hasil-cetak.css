@@ -1,0 +1,242 @@
+/* Lembar hasil laboratorium ukuran A4 (794px @96dpi). */
+.hc-sheet {
+  width: 794px;
+  box-sizing: border-box;
+  background: #fff;
+  color: #111;
+  padding: 30px 34px 26px;
+  font-family: "Times New Roman", Times, serif;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.hc-kop {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.hc-logo {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.hc-kop-teks {
+  flex: 1;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.hc-kop-1 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.hc-kop-2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.hc-kop-3 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.hc-kop-4 {
+  margin: 2px 0 0;
+  font-size: 9.5px;
+}
+
+.hc-garis {
+  border-top: 2.5px solid #111;
+  border-bottom: 0.8px solid #111;
+  height: 2px;
+  margin: 7px 0 10px;
+}
+
+.hc-judul {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-decoration: underline;
+}
+
+.hc-nolab {
+  margin: 6px 0 8px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+}
+
+.hc-identitas {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+  margin-bottom: 9px;
+}
+
+.hc-identitas td {
+  padding: 1px 4px 1px 0;
+  vertical-align: top;
+}
+
+.hc-label {
+  width: 74px;
+  color: #333;
+}
+
+.hc-titik {
+  width: 8px;
+  text-align: center;
+}
+
+.hc-hasil {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10.5px;
+}
+
+.hc-hasil th,
+.hc-hasil td {
+  border: 0.7px solid #444;
+  padding: 3px 5px;
+  vertical-align: top;
+}
+
+.hc-hasil thead th {
+  background: #ececec;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  text-align: left;
+}
+
+.hc-hasil td.hc-angka {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.hc-bagian td {
+  background: #f5f5f5;
+  font-weight: 700;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+}
+
+.hc-flag {
+  font-weight: 400;
+}
+
+.hc-flag-tinggi {
+  font-weight: 700;
+}
+
+.hc-kritis {
+  color: #b00020;
+  font-weight: 700;
+}
+
+.hc-revisi {
+  display: block;
+  font-size: 9px;
+  color: #7a1f1f;
+  font-style: italic;
+}
+
+.hc-info {
+  display: flex;
+  gap: 16px;
+  margin-top: 9px;
+  font-size: 10px;
+}
+
+.hc-info > div {
+  flex: 1;
+}
+
+.hc-info p {
+  margin: 0;
+}
+
+.hc-kotak {
+  margin-top: 8px;
+  border: 0.7px solid #444;
+  padding: 5px 7px;
+  font-size: 10px;
+}
+
+.hc-kotak p {
+  margin: 0 0 2px;
+}
+
+.hc-ttd {
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+  font-size: 10px;
+}
+
+.hc-ttd > div {
+  flex: 1;
+  text-align: center;
+}
+
+.hc-ttd-nama {
+  margin-top: 46px;
+  border-top: 0.7px solid #111;
+  padding-top: 2px;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.hc-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  border-top: 0.7px solid #999;
+  padding-top: 6px;
+  font-size: 9px;
+}
+
+.hc-qr {
+  width: 68px;
+  height: 68px;
+}
+
+.hc-qr-kosong {
+  width: 68px;
+  height: 68px;
+  border: 0.7px solid #999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 7px;
+  text-align: center;
+  padding: 3px;
+}
+
+.hc-token {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 8.5px;
+  word-break: break-all;
+}
+
+@media print {
+  .hc-sheet {
+    width: auto !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+}

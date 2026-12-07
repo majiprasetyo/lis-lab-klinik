@@ -1,0 +1,214 @@
+{
+  "name": "MethodVerification",
+  "type": "object",
+  "properties": {
+    "test_kode": {
+      "type": "string",
+      "title": "Kode pemeriksaan"
+    },
+    "alat": {
+      "type": "string",
+      "title": "Alat / metode"
+    },
+    "tanggal": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal verifikasi"
+    },
+    "data_presisi": {
+      "type": "array",
+      "title": "Data presisi (replikasi)",
+      "items": {
+        "type": "number"
+      }
+    },
+    "data_akurasi": {
+      "type": "array",
+      "title": "Data akurasi (target vs terukur)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "number"
+          },
+          "terukur": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "cv_hasil": {
+      "type": "number",
+      "title": "CV hasil (%)"
+    },
+    "cv_target": {
+      "type": "number",
+      "title": "CV target (%)"
+    },
+    "bias_hasil": {
+      "type": "number",
+      "title": "Bias hasil (%)"
+    },
+    "bias_target": {
+      "type": "number",
+      "title": "Bias target (%)"
+    },
+    "rentang_terverifikasi": {
+      "type": "string",
+      "title": "Rentang terverifikasi"
+    },
+    "kesimpulan": {
+      "type": "string",
+      "title": "Kesimpulan",
+      "enum": [
+        "lulus",
+        "tidak_lulus"
+      ],
+      "enumColors": [
+        "green",
+        "red"
+      ]
+    },
+    "catatan": {
+      "type": "string",
+      "title": "Catatan"
+    },
+    "petugas_email": {
+      "type": "string",
+      "title": "Petugas (email)"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "test_kode",
+    "tanggal",
+    "data_presisi",
+    "data_akurasi"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    }
+  }
+}

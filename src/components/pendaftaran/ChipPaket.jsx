@@ -1,0 +1,106 @@
+import { useState } from "react";
+import { Check, ChevronDown, X } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { rupiah } from "@/lib/format";
+import { labelVarian } from "@/lib/paket-grup";
+import { cn } from "@/lib/utils";
+
+const CHIP = "flex items-center gap-1 rounded border px-2 py-1 text-[11px] transition";
+const AKTIF = "border-teal-600 bg-teal-600 text-white";
+const PASIF = "border-border bg-card hover:bg-muted";
+
+function RingkasVarian({ paket }) {
+  const isi = Array.isArray(paket.test_kode) ? paket.test_kode.length : 0;
+  return (
+    <span className="tnum text-[10px] opacity-80">
+      {isi} tes{paket.tarif ? ` · Rp ${rupiah(paket.tarif)}` : ""}
+    </span>
+  );
+}
+
+/** Satu chip paket: chip biasa, atau chip bergrup varian dengan popover pilihan. */
+export function ChipPaket({ dasar, varian = [], aktifKode, onToggle, onPilihVarian }) {
+  const [buka, setBuka] = useState(false);
+
+  // Paket tanpa varian: chip biasa, klik = centang/lepas.
+  if (varian.length === 1) {
+    const p = varian[0];
+    const aktif = (p.kode || p.id) === aktifKode;
+    return (
+      <button
+        type="button"
+        onClick={() => onToggle(p)}
+        aria-pressed={aktif}
+        title={`${p.nama}${p.tarif ? ` · Rp ${rupiah(p.tarif)}` : ""}`}
+        className={cn(CHIP, aktif ? AKTIF : PASIF)}
+      >
+        <span className="font-semibold">{dasar}</span>
+        <RingkasVarian paket={p} />
+      </button>
+    );
+  }
+
+  const terpilih = varian.find((p) => (p.kode || p.id) === aktifKode);
+  const label = terpilih ? `${dasar} · ${labelVarian(terpilih) || "Standar"}` : dasar;
+
+  return (
+    <Popover open={buka} onOpenChange={setBuka}>
+      <div className={cn(CHIP, "pr-1", terpilih ? AKTIF : PASIF)}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="flex items-center gap-1"
+            aria-label={`Pilih varian ${dasar}`}
+          >
+            <span className="font-semibold">{label}</span>
+            <ChevronDown className="h-3 w-3" />
+          </button>
+        </PopoverTrigger>
+        {terpilih ? (
+          <button
+            type="button"
+            onClick={() => onToggle(terpilih)}
+            aria-label={`Lepas ${terpilih.nama}`}
+            className="rounded p-0.5 hover:bg-white/20"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        ) : null}
+      </div>
+
+      <PopoverContent align="start" className="w-80 p-1">
+        <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+          {dasar} · {varian.length} varian
+        </p>
+        <div className="max-h-64 overflow-y-auto">
+          {varian.map((p) => {
+            const kunci = p.kode || p.id;
+            const dipilih = kunci === aktifKode;
+            return (
+              <button
+                key={kunci}
+                type="button"
+                onClick={() => {
+                  onPilihVarian(p);
+                  setBuka(false);
+                }}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded px-2 py-1.5 text-left",
+                  dipilih ? "bg-accent" : "hover:bg-muted"
+                )}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[12px] font-medium text-foreground">
+                    {p.nama}
+                  </span>
+                  <RingkasVarian paket={p} />
+                </span>
+                {dipilih ? <Check className="h-3.5 w-3.5 shrink-0 text-teal-600" /> : null}
+              </button>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

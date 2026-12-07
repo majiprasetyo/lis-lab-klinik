@@ -1,0 +1,17 @@
+{
+  "name": "lis-platform",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pengganti platform Base44 untuk LIS Lab Klinik Labkes Purwakarta: PostgreSQL, login, berkas.",
+  "exports": {
+    "./sdk": {
+      "browser": "./sdk-browser.js",
+      "default": "./sdk-server.js"
+    },
+    "./runtime": "./runtime.js",
+    "./core": "./core.js",
+    "./http": "./http.js",
+    "./query": "./query.js"
+  }
+}

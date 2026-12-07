@@ -1,0 +1,237 @@
+{
+  "name": "Incident",
+  "type": "object",
+  "properties": {
+    "jenis": {
+      "type": "string",
+      "title": "Jenis insiden",
+      "enum": [
+        "ktd",
+        "knc",
+        "ktc",
+        "kpc",
+        "sentinel"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "purple",
+        "gray",
+        "red"
+      ]
+    },
+    "tanggal_kejadian": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal kejadian"
+    },
+    "lokasi": {
+      "type": "string",
+      "title": "Lokasi kejadian"
+    },
+    "kronologi": {
+      "type": "string",
+      "title": "Kronologi"
+    },
+    "tindakan_segera": {
+      "type": "string",
+      "title": "Tindakan segera"
+    },
+    "akibat": {
+      "type": "string",
+      "title": "Akibat"
+    },
+    "dampak": {
+      "type": "number",
+      "title": "Dampak (1-5)"
+    },
+    "kemungkinan": {
+      "type": "number",
+      "title": "Kemungkinan (1-5)"
+    },
+    "skor": {
+      "type": "number",
+      "title": "Skor risiko"
+    },
+    "grading_risiko": {
+      "type": "string",
+      "title": "Grading risiko",
+      "enum": [
+        "biru",
+        "hijau",
+        "kuning",
+        "merah"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "yellow",
+        "red"
+      ]
+    },
+    "anonim": {
+      "type": "boolean",
+      "default": false,
+      "title": "Dilaporkan anonim"
+    },
+    "pelapor_email": {
+      "type": "string",
+      "title": "Pelapor (email, kosong bila anonim)"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status penanganan",
+      "enum": [
+        "dilaporkan",
+        "investigasi",
+        "selesai"
+      ],
+      "enumColors": [
+        "red",
+        "yellow",
+        "green"
+      ]
+    },
+    "petugas_email": {
+      "type": "string",
+      "title": "Penanggung jawab penanganan (email)"
+    },
+    "hasil_investigasi": {
+      "type": "string",
+      "title": "Hasil investigasi (akar masalah)"
+    },
+    "rencana_perbaikan": {
+      "type": "string",
+      "title": "Rencana perbaikan"
+    },
+    "tanggal_selesai": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal selesai"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "jenis",
+    "tanggal_kejadian",
+    "lokasi",
+    "kronologi",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

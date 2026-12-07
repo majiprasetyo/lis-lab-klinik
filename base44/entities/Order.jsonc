@@ -1,0 +1,508 @@
+{
+  "name": "Order",
+  "type": "object",
+  "properties": {
+    "no_lab": {
+      "type": "string",
+      "title": "Nomor laboratorium"
+    },
+    "tgl_order": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal order (untuk filter)"
+    },
+    "patient_id": {
+      "type": "string",
+      "title": "ID pasien"
+    },
+    "no_rm": {
+      "type": "string",
+      "title": "Nomor rekam medis"
+    },
+    "nama_pasien": {
+      "type": "string",
+      "title": "Nama pasien"
+    },
+    "tgl_lahir": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal lahir"
+    },
+    "jenis_kelamin": {
+      "type": "string",
+      "title": "Jenis kelamin",
+      "enum": [
+        "L",
+        "P"
+      ],
+      "enumColors": [
+        "blue",
+        "pink"
+      ]
+    },
+    "status_perkawinan": {
+      "type": "string",
+      "title": "Status perkawinan",
+      "enum": [
+        "belum_kawin",
+        "kawin",
+        "cerai_hidup",
+        "cerai_mati"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "yellow",
+        "blue"
+      ]
+    },
+    "usia_teks": {
+      "type": "string",
+      "title": "Usia (teks)"
+    },
+    "sumber_permintaan": {
+      "type": "string",
+      "title": "Sumber permintaan",
+      "enum": [
+        "pengantar_luar",
+        "konsul_dokter_jaga"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ]
+    },
+    "penjamin": {
+      "type": "string",
+      "title": "Penjamin",
+      "enum": [
+        "umum",
+        "bpjs"
+      ],
+      "enumColors": [
+        "gray",
+        "green"
+      ],
+      "default": "umum"
+    },
+    "no_kartu_bpjs": {
+      "type": "string",
+      "title": "Nomor kartu BPJS"
+    },
+    "jenis_layanan_bpjs": {
+      "type": "string",
+      "title": "Jenis layanan BPJS",
+      "enum": [
+        "prolanis_prb",
+        "skrining"
+      ],
+      "enumColors": [
+        "purple",
+        "blue"
+      ]
+    },
+    "pcare_cek_status": {
+      "type": "string",
+      "title": "Status cek peserta PCare",
+      "enum": [
+        "belum_dicek",
+        "aktif",
+        "tidak_aktif",
+        "gagal"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "red",
+        "gray"
+      ],
+      "default": "belum_dicek"
+    },
+    "pcare_cek_waktu": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu cek peserta PCare"
+    },
+    "pcare_faskes_terdaftar": {
+      "type": "string",
+      "title": "FKTP terdaftar (PCare)"
+    },
+    "pcare_status": {
+      "type": "string",
+      "title": "Status bridging PCare",
+      "enum": [
+        "belum_dikirim",
+        "sebagian",
+        "terkirim",
+        "gagal",
+        "manual",
+        "tidak_perlu"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green",
+        "red",
+        "purple",
+        "gray"
+      ],
+      "default": "belum_dikirim"
+    },
+    "pcare_no_urut": {
+      "type": "string",
+      "title": "No. urut pendaftaran PCare"
+    },
+    "pcare_no_kunjungan": {
+      "type": "string",
+      "title": "No. kunjungan PCare"
+    },
+    "pcare_tgl_kirim": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu kirim ke PCare"
+    },
+    "pcare_dikirim_oleh": {
+      "type": "string",
+      "title": "Dikirim oleh (email)"
+    },
+    "pcare_pesan_error": {
+      "type": "string",
+      "title": "Pesan error PCare"
+    },
+    "pcare_progres": {
+      "type": "object",
+      "title": "Progres pengiriman per langkah"
+    },
+    "asal_perujuk": {
+      "type": "string",
+      "title": "Asal perujuk",
+      "enum": [
+        "puskesmas",
+        "rumah_sakit",
+        "klinik",
+        "dokter_praktik_mandiri",
+        "perusahaan_instansi",
+        "lainnya"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "teal",
+        "purple",
+        "yellow",
+        "gray"
+      ]
+    },
+    "nama_faskes_perujuk": {
+      "type": "string",
+      "title": "Nama faskes perujuk"
+    },
+    "dokter_pengirim": {
+      "type": "string",
+      "title": "Nama dokter pengirim"
+    },
+    "nomor_surat": {
+      "type": "string",
+      "title": "Nomor surat pengantar"
+    },
+    "tanggal_surat": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal surat pengantar"
+    },
+    "surat_pengantar": {
+      "type": "string",
+      "title": "Foto surat pengantar (file_uri)"
+    },
+    "surat_pengantar_nama": {
+      "type": "string",
+      "title": "Nama berkas surat pengantar"
+    },
+    "pengantar_klarifikasi": {
+      "type": "boolean",
+      "default": false,
+      "title": "Pengantar perlu klarifikasi"
+    },
+    "catatan_klarifikasi": {
+      "type": "string",
+      "title": "Catatan klarifikasi pengantar"
+    },
+    "klarifikasi_hasil": {
+      "type": "string",
+      "title": "Hasil klarifikasi pengantar"
+    },
+    "klarifikasi_oleh_email": {
+      "type": "string",
+      "title": "Klarifikasi diisi oleh (email)"
+    },
+    "klarifikasi_waktu": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu klarifikasi"
+    },
+    "diagnosis_klinis": {
+      "type": "string",
+      "title": "Diagnosis klinis"
+    },
+    "diagnosis_icd10_kode": {
+      "type": "string",
+      "title": "Kode ICD-10 diagnosis (SATUSEHAT)"
+    },
+    "diagnosis_icd10_display": {
+      "type": "string",
+      "title": "Nama diagnosis ICD-10"
+    },
+    "diagnosis_disetujui_oleh": {
+      "type": "string",
+      "title": "Diagnosis disetujui oleh (nama dokter)"
+    },
+    "obat_dikonsumsi": {
+      "type": "string",
+      "title": "Obat yang dikonsumsi"
+    },
+    "lama_konsumsi_obat": {
+      "type": "string",
+      "title": "Lama konsumsi obat"
+    },
+    "anamnesis": {
+      "type": "string",
+      "title": "Anamnesis singkat (dokter jaga)"
+    },
+    "pengirim_nama": {
+      "type": "string",
+      "title": "Nama pengirim"
+    },
+    "pengirim_telp": {
+      "type": "string",
+      "title": "Telepon pengirim (untuk lapor nilai kritis)"
+    },
+    "dokter_pj_staff_id": {
+      "type": "string",
+      "title": "ID staff dokter penanggung jawab"
+    },
+    "dokter_jaga_email": {
+      "type": "string",
+      "title": "Email dokter jaga yang mengonsul"
+    },
+    "waktu_konsul": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu konsul divalidasi"
+    },
+    "alasan_batal": {
+      "type": "string",
+      "title": "Alasan pembatalan konsul"
+    },
+    "asal_ruang": {
+      "type": "string",
+      "title": "Asal ruang / instansi"
+    },
+    "lokasi_pengambilan": {
+      "type": "string",
+      "title": "Lokasi pengambilan sampel"
+    },
+    "prioritas": {
+      "type": "string",
+      "title": "Prioritas",
+      "enum": [
+        "rutin",
+        "cito"
+      ],
+      "enumColors": [
+        "gray",
+        "red"
+      ]
+    },
+    "tgl_permintaan": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Tanggal permintaan"
+    },
+    "info_tambahan": {
+      "type": "string",
+      "title": "Info tambahan"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status order",
+      "enum": [
+        "menunggu_konsul",
+        "terdaftar",
+        "menunggu_bayar",
+        "sampling",
+        "diterima",
+        "diperiksa",
+        "selesai",
+        "diserahkan",
+        "perlu_sampel_ulang",
+        "batal"
+      ],
+      "enumColors": [
+        "orange",
+        "blue",
+        "yellow",
+        "teal",
+        "teal",
+        "yellow",
+        "green",
+        "purple",
+        "red",
+        "gray"
+      ]
+    },
+    "status_bayar": {
+      "type": "string",
+      "title": "Status pembayaran",
+      "enum": [
+        "belum_bayar",
+        "lunas",
+        "dibebaskan",
+        "ditagihkan",
+        "dibatalkan"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "blue",
+        "purple",
+        "red"
+      ]
+    },
+    "bagian": {
+      "type": "string",
+      "title": "Bagian pemeriksaan"
+    },
+    "jumlah_tes": {
+      "type": "number",
+      "title": "Jumlah pemeriksaan"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "no_lab",
+    "patient_id",
+    "nama_pasien",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "dokter"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "dokter"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

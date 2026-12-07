@@ -1,0 +1,242 @@
+{
+  "name": "KlaimBpjs",
+  "type": "object",
+  "properties": {
+    "periode": {
+      "type": "string",
+      "title": "Periode pelayanan (YYYY-MM)"
+    },
+    "jenis_layanan": {
+      "type": "string",
+      "title": "Jenis layanan BPJS",
+      "enum": [
+        "prolanis_prb",
+        "skrining",
+        "semua"
+      ],
+      "enumColors": [
+        "purple",
+        "blue",
+        "gray"
+      ]
+    },
+    "jumlah_pasien": {
+      "type": "number",
+      "title": "Jumlah pasien unik"
+    },
+    "jumlah_pemeriksaan": {
+      "type": "number",
+      "title": "Jumlah pemeriksaan diklaim"
+    },
+    "total": {
+      "type": "number",
+      "title": "Total klaim (Rp)"
+    },
+    "nominal_layak": {
+      "type": "number",
+      "title": "Nominal layak hasil verifikasi BPJS (Rp)"
+    },
+    "status": {
+      "type": "string",
+      "title": "Status klaim",
+      "enum": [
+        "draf",
+        "diajukan",
+        "dibayar"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green"
+      ]
+    },
+    "tanggal_ajukan": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal diajukan ke BPJS"
+    },
+    "tanggal_surat": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal surat / kuitansi"
+    },
+    "nomor_fpk": {
+      "type": "string",
+      "title": "Nomor FPK / berkas klaim"
+    },
+    "nomor_surat_pernyataan": {
+      "type": "string",
+      "title": "Nomor surat pernyataan klaim"
+    },
+    "nomor_kuitansi": {
+      "type": "string",
+      "title": "Nomor kuitansi"
+    },
+    "catatan": {
+      "type": "string",
+      "title": "Catatan"
+    },
+    "rincian": {
+      "type": "array",
+      "title": "Rincian pemeriksaan (snapshot)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "no": {
+            "type": "number"
+          },
+          "tanggal": {
+            "type": "string"
+          },
+          "no_lab": {
+            "type": "string"
+          },
+          "nama_pasien": {
+            "type": "string"
+          },
+          "no_kartu_bpjs": {
+            "type": "string"
+          },
+          "nik": {
+            "type": "string"
+          },
+          "jenis_layanan": {
+            "type": "string"
+          },
+          "test_kode": {
+            "type": "string"
+          },
+          "test_nama": {
+            "type": "string"
+          },
+          "tarif": {
+            "type": "number"
+          },
+          "status_frekuensi": {
+            "type": "string"
+          },
+          "alasan": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "rekap": {
+      "type": "array",
+      "title": "Rekap per tes (snapshot)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "test_kode": {
+            "type": "string"
+          },
+          "test_nama": {
+            "type": "string"
+          },
+          "jumlah": {
+            "type": "number"
+          },
+          "tarif": {
+            "type": "number"
+          },
+          "subtotal": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "periode",
+    "jenis_layanan",
+    "status",
+    "total"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

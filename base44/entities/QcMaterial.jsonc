@@ -1,0 +1,210 @@
+{
+  "name": "QcMaterial",
+  "type": "object",
+  "properties": {
+    "nama_bahan": {
+      "type": "string",
+      "title": "Nama bahan kontrol"
+    },
+    "produsen": {
+      "type": "string",
+      "title": "Produsen"
+    },
+    "level": {
+      "type": "string",
+      "title": "Level kontrol",
+      "enum": [
+        "1",
+        "2",
+        "3"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "pink"
+      ]
+    },
+    "lot": {
+      "type": "string",
+      "title": "Nomor lot"
+    },
+    "tgl_kedaluwarsa": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal kedaluwarsa"
+    },
+    "test_kode": {
+      "type": "string",
+      "title": "Kode pemeriksaan"
+    },
+    "alat": {
+      "type": "string",
+      "title": "Alat / analyzer"
+    },
+    "mean_target": {
+      "type": "number",
+      "title": "Mean target (insert)"
+    },
+    "sd_target": {
+      "type": "number",
+      "title": "SD target (insert)"
+    },
+    "mean_lab": {
+      "type": "number",
+      "title": "Mean laboratorium"
+    },
+    "sd_lab": {
+      "type": "number",
+      "title": "SD laboratorium"
+    },
+    "status_lot": {
+      "type": "string",
+      "title": "Status lot",
+      "enum": [
+        "baseline",
+        "aktif",
+        "selesai"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "gray"
+      ]
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "nama_bahan",
+    "level",
+    "lot",
+    "test_kode",
+    "mean_target",
+    "sd_target"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        }
+      ]
+    }
+  }
+}

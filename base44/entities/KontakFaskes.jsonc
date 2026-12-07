@@ -1,0 +1,157 @@
+{
+  "name": "KontakFaskes",
+  "type": "object",
+  "properties": {
+    "nama_faskes": {
+      "type": "string",
+      "title": "Nama faskes perujuk"
+    },
+    "kunci": {
+      "type": "string",
+      "title": "Kunci pencocokan nama (huruf kecil)"
+    },
+    "telp": {
+      "type": "string",
+      "title": "Nomor telepon terbaru"
+    },
+    "telp_daftar": {
+      "type": "string",
+      "title": "Nomor pada daftar awal (Maps)"
+    },
+    "diubah_oleh": {
+      "type": "string",
+      "title": "Diubah oleh (email petugas)"
+    },
+    "diubah_waktu": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu perubahan terakhir"
+    },
+    "jumlah_ubah": {
+      "type": "number",
+      "title": "Jumlah perubahan"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "nama_faskes",
+    "kunci",
+    "telp"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "dokter"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

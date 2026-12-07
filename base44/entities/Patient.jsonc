@@ -1,0 +1,234 @@
+{
+  "name": "Patient",
+  "type": "object",
+  "properties": {
+    "no_rm": {
+      "type": "string",
+      "title": "Nomor rekam medis"
+    },
+    "nik": {
+      "type": "string",
+      "title": "NIK (16 digit)"
+    },
+    "no_kartu_bpjs": {
+      "type": "string",
+      "title": "Nomor kartu BPJS"
+    },
+    "nama": {
+      "type": "string",
+      "title": "Nama pasien"
+    },
+    "tgl_lahir": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal lahir"
+    },
+    "jenis_kelamin": {
+      "type": "string",
+      "title": "Jenis kelamin",
+      "enum": [
+        "L",
+        "P"
+      ],
+      "enumColors": [
+        "blue",
+        "pink"
+      ]
+    },
+    "status_perkawinan": {
+      "type": "string",
+      "title": "Status perkawinan",
+      "enum": [
+        "belum_kawin",
+        "kawin",
+        "cerai_hidup",
+        "cerai_mati"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "yellow",
+        "blue"
+      ]
+    },
+    "alamat": {
+      "type": "string",
+      "title": "Alamat lengkap (gabungan otomatis)"
+    },
+    "alamat_jalan": {
+      "type": "string",
+      "title": "Jalan / kampung / blok"
+    },
+    "rt": {
+      "type": "string",
+      "title": "RT"
+    },
+    "rw": {
+      "type": "string",
+      "title": "RW"
+    },
+    "provinsi_kode": {
+      "type": "string",
+      "title": "Kode provinsi"
+    },
+    "provinsi": {
+      "type": "string",
+      "title": "Provinsi"
+    },
+    "kabupaten_kode": {
+      "type": "string",
+      "title": "Kode kabupaten/kota"
+    },
+    "kabupaten": {
+      "type": "string",
+      "title": "Kabupaten/kota"
+    },
+    "kecamatan_kode": {
+      "type": "string",
+      "title": "Kode kecamatan"
+    },
+    "kecamatan": {
+      "type": "string",
+      "title": "Kecamatan"
+    },
+    "desa_kode": {
+      "type": "string",
+      "title": "Kode desa/kelurahan"
+    },
+    "desa": {
+      "type": "string",
+      "title": "Desa/kelurahan"
+    },
+    "no_hp": {
+      "type": "string",
+      "title": "No. HP"
+    },
+    "ihs_patient_id": {
+      "type": "string",
+      "title": "IHS Patient ID (SATUSEHAT)"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "nama",
+    "nik",
+    "tgl_lahir",
+    "jenis_kelamin"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "dokter"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

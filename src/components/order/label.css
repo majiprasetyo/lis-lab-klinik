@@ -1,0 +1,74 @@
+.label-sheet {
+  background: #ffffff;
+}
+
+.lbl {
+  width: 50mm;
+  height: 25mm;
+  box-sizing: border-box;
+  padding: 1.2mm 1.8mm;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3mm;
+  overflow: hidden;
+  background: #ffffff;
+  color: #000000;
+  border: 0.2mm solid #000000;
+  page-break-after: always;
+  break-after: page;
+}
+
+.lbl:last-child {
+  page-break-after: auto;
+  break-after: auto;
+}
+
+.lbl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1mm;
+}
+
+.lbl-no {
+  font: 700 8.5pt/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.1pt;
+  white-space: nowrap;
+}
+
+.lbl-cito {
+  font: 700 6pt/1 sans-serif;
+  color: #ffffff;
+  background: #000000;
+  padding: 0.4mm 1mm;
+  border-radius: 0.6mm;
+}
+
+.lbl-bc {
+  display: block;
+  width: 100%;
+  height: 8.5mm;
+}
+
+.lbl-nama {
+  margin: 0;
+  font: 700 8pt/1.1 sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lbl-meta {
+  margin: 0;
+  font: 6.5pt/1.1 sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media screen {
+  .lbl {
+    margin: 4mm auto;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+  }
+}
