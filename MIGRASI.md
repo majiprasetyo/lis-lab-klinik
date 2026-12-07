@@ -93,6 +93,7 @@ docker compose logs -f app        # log aplikasi (Ctrl+C untuk keluar)
 docker compose restart app        # restart aplikasi
 deploy/backup.sh                  # backup manual
 deploy/restore.sh backup/db-20261210-2330.dump   # kembalikan database
+deploy/restore.sh backup/db-20261210-2330.dump backup/berkas-20261210-2330.tar.gz   # database + berkas unggahan
 ```
 
 **Backup**: tersimpan di `backup/` di VPS yang sama. Salin rutin ke tempat lain (mis. mingguan ke Google Drive
