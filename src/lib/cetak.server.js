@@ -98,7 +98,7 @@ export async function muatCetak(base44, { order_id }) {
   });
 
   const daftarHasil = [...perItem.values()];
-  const petaStaff = await petaStaff(svc, [
+  const staffPerEmail = await petaStaff(svc, [
     ...daftarHasil.map((h) => h.pemeriksa_email),
     ...daftarHasil.map((h) => h.verifikator_email),
     ...daftarHasil.map((h) => h.validator_email),
@@ -130,10 +130,10 @@ export async function muatCetak(base44, { order_id }) {
               rujukan: hasil.teks_rujukan_dipakai || "",
               catatan: hasil.catatan || "",
               versi: hasil.versi || 1,
-              pemeriksa: namaPetugas(petaStaff, hasil.pemeriksa_email),
-              verifikator: namaPetugas(petaStaff, hasil.verifikator_email),
-              validator: namaPetugas(petaStaff, hasil.validator_email),
-              validator_nama: petaStaff[hasil.validator_email]?.nama || hasil.validator_email || "—",
+              pemeriksa: namaPetugas(staffPerEmail, hasil.pemeriksa_email),
+              verifikator: namaPetugas(staffPerEmail, hasil.verifikator_email),
+              validator: namaPetugas(staffPerEmail, hasil.validator_email),
+              validator_nama: staffPerEmail[hasil.validator_email]?.nama || hasil.validator_email || "—",
               waktu_validasi: hasil.waktu_validasi || "",
             }
           : null,
