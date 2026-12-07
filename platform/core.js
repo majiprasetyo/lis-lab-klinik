@@ -665,6 +665,26 @@ export async function openSignedFile(params) {
   return { file, size: stat.size, mime: rows[0]?.mime || mimeOf(key), name: rows[0]?.name || path.basename(key) };
 }
 
+/**
+ * Ikon aplikasi (favicon): logo yang diunggah di Pengaturan. Di Base44 ikon tab disisipkan platform
+ * dari logo aplikasi; di server sendiri /favicon.ico memakai logo ini. null bila belum ada logo.
+ */
+export async function openAppIcon() {
+  await ensureTable("Setting");
+  const { rows } = await db().query(
+    `SELECT data->>'logo' AS logo FROM ${table("Setting")} WHERE data->>'logo' LIKE $1
+     ORDER BY data->>'updated_date' DESC NULLS LAST LIMIT 1`,
+    [FILE_PREFIX + "%"],
+  );
+  if (!rows[0]) return null;
+  const key = rows[0].logo.slice(FILE_PREFIX.length);
+  let file;
+  try { file = keyPath(key); } catch { return null; }
+  const stat = await fsp.stat(file).catch(() => null);
+  if (!stat?.isFile()) return null;
+  return { file, size: stat.size, mime: mimeOf(key) };
+}
+
 /** Impor: menyimpan berkas dengan kunci tertentu (dipakai skrip migrasi). */
 export async function importFile(key, bytes, name) {
   const file = keyPath(key);

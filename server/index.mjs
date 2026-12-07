@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { serve } from "@hono/node-server";
-import { closeDb, mimeOf } from "lis-platform/core";
+import { closeDb, mimeOf, openAppIcon } from "lis-platform/core";
 import { ensureInit, handlePlatform } from "lis-platform/http";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -42,6 +42,15 @@ function staticFile(pathname) {
   });
 }
 
+// Base44 menyisipkan logo aplikasi sebagai ikon tab; di sini /favicon.ico memakai logo dari Pengaturan.
+async function favicon() {
+  const icon = await openAppIcon().catch(() => null);
+  if (!icon) return new Response(null, { status: 204, headers: { "cache-control": "public, max-age=300" } });
+  return new Response(fs.createReadStream(icon.file), {
+    headers: { "content-type": icon.mime, "content-length": String(icon.size), "cache-control": "public, max-age=3600" },
+  });
+}
+
 const SECURITY_HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
@@ -52,6 +61,7 @@ async function handle(request, env) {
   const url = new URL(request.url);
   if (url.pathname.endsWith(".map")) return new Response("Not found", { status: 404 });
   if (url.pathname === "/healthz") return new Response("ok");
+  if (url.pathname === "/favicon.ico") return favicon();
   const ip = env?.incoming?.socket?.remoteAddress || "";
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   const res =
