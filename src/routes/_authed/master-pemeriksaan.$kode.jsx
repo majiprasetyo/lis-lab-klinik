@@ -28,7 +28,9 @@ function Info({ label, value }) {
       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
-      <p className="mt-0.5 truncate text-[13px] text-foreground">{value || "—"}</p>
+      <p className="mt-0.5 truncate text-[13px] text-foreground">
+        {value === null || value === undefined || value === "" ? "—" : value}
+      </p>
     </div>
   );
 }
