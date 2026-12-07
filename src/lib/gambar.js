@@ -1,10 +1,10 @@
 import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+import { html2canvasRapi } from "./html2canvas-rapi";
 
 /** Unduh node apa pun (mis. grafik) menjadi PNG atau PDF lanskap. */
 export async function unduhGambar(node, nama, jenis = "png") {
   if (!node) return;
-  const canvas = await html2canvas(node, {
+  const canvas = await html2canvasRapi(node, {
     scale: 2,
     backgroundColor: "#ffffff",
     useCORS: true,

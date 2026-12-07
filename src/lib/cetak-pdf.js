@@ -1,12 +1,12 @@
 import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+import { html2canvasRapi } from "./html2canvas-rapi";
 
 const LEBAR_MM = 210;
 const TINGGI_MM = 297;
 
 /** Render satu node A4 (794px) menjadi berkas PDF A4. */
 export async function unduhPdfA4(node, namaFile) {
-  const canvas = await html2canvas(node, {
+  const canvas = await html2canvasRapi(node, {
     scale: 2,
     backgroundColor: "#ffffff",
     useCORS: true,
