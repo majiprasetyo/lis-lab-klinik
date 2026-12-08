@@ -31,6 +31,8 @@ src/routeTree.gen.ts
 # Local link to a Base44 app, written by `base44 link`
 base44/.app.jsonc
 .env
-data/
-backup/
-.tmp-test/
+# Garis miring di depan: hanya folder di akar proyek. Tanpa itu, "data/" juga
+# mengabaikan kode sumber src/components/data/.
+/data/
+/backup/
+/.tmp-test/
