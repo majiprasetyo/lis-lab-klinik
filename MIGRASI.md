@@ -135,6 +135,31 @@ punya hasil. Kunci salah ditolak (401) dan dibatasi seperti percobaan login. **M
 `BRIDGE_API_KEY` lalu `docker compose up -d`, atau nonaktifkan akun bridge di Pengguna & Peran.
 Flag H/L dari bridge berasal dari alat, bukan dari nilai rujukan LIS.
 
+## 5b. Antrean loket pendaftaran (kiosk + layar TV)
+
+Tiga bagian: **kiosk** ambil nomor (cetak tiket thermal), **layar TV** ruang tunggu (nomor + suara
+"Nomor antrean, A, dua belas. Silakan menuju loket satu."), dan menu **Panggil Antrean** untuk petugas
+pendaftaran. Nomor dimulai lagi dari A-001 setiap hari. Antrean tidak menyimpan data pasien.
+
+1. Di VPS, buat kunci perangkat dan tambahkan ke `.env`, lalu terapkan:
+   ```bash
+   echo "ANTREAN_KUNCI_PERANGKAT=$(openssl rand -hex 16)" | sudo tee -a /opt/lis/.env
+   cd /opt/lis && sudo docker compose up -d
+   ```
+2. **Kiosk** (PC/layar sentuh + printer thermal sebagai printer bawaan Windows): buka sekali
+   `https://DOMAIN/kiosk-antrean?kunci=<kunci>&kertas=80` (atau `kertas=58`). Kunci tersimpan di browser
+   dan hilang dari alamat. Agar tiket langsung tercetak tanpa dialog, jalankan Chrome dengan
+   `chrome.exe --kiosk --kiosk-printing https://DOMAIN/kiosk-antrean` (buat pintasan di Startup).
+3. **Layar TV** (PC mini/Smart TV dengan Chrome): buka sekali `https://DOMAIN/layar-antrean?kunci=<kunci>`,
+   tekan F11, lalu **klik layar sekali** untuk mengaktifkan suara (aturan browser; ulangi tiap kali
+   browser dibuka ulang). Pakai Chrome agar suara bahasa Indonesia ("Google Bahasa Indonesia") tersedia.
+4. Petugas: menu **Panggil Antrean** → isi nama loket (mis. Loket 1) → **Panggil berikutnya**.
+   Nomor yang sedang dilayani otomatis selesai saat memanggil berikutnya; ada juga Panggil ulang,
+   Tidak hadir, dan Kembalikan.
+
+Mencabut perangkat: ganti `ANTREAN_KUNCI_PERANGKAT` lalu `docker compose up -d`; perangkat lama ditolak
+dan harus dibuka ulang dengan kunci baru.
+
 ## 6. Mengembangkan fitur selanjutnya
 
 Kode tetap bisa dikembangkan dengan Claude Code / editor biasa. Karena tidak lagi di Base44, builder AI Base44

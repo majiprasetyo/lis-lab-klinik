@@ -1,0 +1,92 @@
+{
+  "name": "Antrean",
+  "type": "object",
+  "properties": {
+    "tanggal": {
+      "type": "string",
+      "title": "Tanggal (YYYY-MM-DD, WIB)"
+    },
+    "layanan": {
+      "type": "string",
+      "enum": ["pendaftaran"],
+      "default": "pendaftaran",
+      "title": "Layanan"
+    },
+    "urut": {
+      "type": "number",
+      "title": "Nomor urut harian"
+    },
+    "nomor": {
+      "type": "string",
+      "title": "Nomor antrean (mis. A-001)"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["menunggu", "dipanggil", "selesai", "lewat"],
+      "default": "menunggu",
+      "title": "Status"
+    },
+    "waktu_ambil": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu ambil nomor"
+    },
+    "loket": {
+      "type": "string",
+      "title": "Loket pemanggil (mis. Loket 1)"
+    },
+    "waktu_panggil": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu panggil terakhir"
+    },
+    "jumlah_panggil": {
+      "type": "number",
+      "default": 0,
+      "title": "Berapa kali dipanggil"
+    },
+    "dipanggil_oleh": {
+      "type": "string",
+      "title": "Dipanggil oleh"
+    },
+    "waktu_selesai": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu selesai / dilewati"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    }
+  },
+  "required": ["tanggal", "urut", "nomor"],
+  "rls": {
+    "read": {
+      "$or": [
+        { "user_condition": { "role": "admin" } },
+        { "user_condition": { "data.lab_role": "admin" } },
+        { "user_condition": { "data.lab_role": "pendaftaran" } },
+        { "user_condition": { "data.lab_role": "pimpinan" } }
+      ]
+    },
+    "create": {
+      "$or": [
+        { "user_condition": { "role": "admin" } },
+        { "user_condition": { "data.lab_role": "admin" } }
+      ]
+    },
+    "update": {
+      "$or": [
+        { "user_condition": { "role": "admin" } },
+        { "user_condition": { "data.lab_role": "admin" } }
+      ]
+    },
+    "delete": {
+      "$or": [
+        { "user_condition": { "role": "admin" } },
+        { "user_condition": { "data.lab_role": "admin" } }
+      ]
+    }
+  }
+}

@@ -41,6 +41,13 @@ import {
 } from "@/lib/hasil.server";
 import { catatCetak, muatCetak, verifikasiCetak } from "@/lib/cetak.server";
 import { serahkanHasil } from "@/lib/serah.server";
+import {
+  ambilNomorAntrean,
+  daftarAntreanHariIni,
+  layarAntrean,
+  panggilAntrean,
+  ubahStatusAntrean,
+} from "@/lib/antrean.server";
 import { laporanTat } from "@/lib/tat.server";
 import {
   kunciLotQc,
@@ -1450,3 +1457,36 @@ export const referensiTindakanPcareFn = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => daftarTindakanPcare(context.getBase44(), data));
+
+/** Antrean pendaftaran — kiosk ambil nomor (tanpa login, memakai kunci perangkat). */
+const kunciPerangkat = z.object({ kunci: z.string().min(1).max(200) });
+
+export const ambilNomorAntreanFn = createServerFn({ method: "POST" })
+  .validator(kunciPerangkat)
+  .handler(async ({ data, context }) => ambilNomorAntrean(context.getBase44(), data));
+
+/** Antrean pendaftaran — layar TV ruang tunggu (tanpa login, memakai kunci perangkat). */
+export const layarAntreanFn = createServerFn({ method: "POST" })
+  .validator(kunciPerangkat)
+  .handler(async ({ data, context }) => layarAntrean(context.getBase44(), data));
+
+/** Antrean pendaftaran — daftar hari ini untuk petugas. */
+export const daftarAntreanFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => daftarAntreanHariIni(context.getBase44(), context.user));
+
+/** Antrean pendaftaran — panggil berikutnya / panggil ulang nomor tertentu. */
+export const panggilAntreanFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({ loket: z.string().trim().min(1).max(30), id: z.string().max(64).optional() })
+  )
+  .handler(async ({ data, context }) => panggilAntrean(context.getBase44(), context.user, data));
+
+/** Antrean pendaftaran — selesai / lewati / kembalikan ke antrean. */
+export const ubahStatusAntreanFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({ id: z.string().min(1).max(64), status: z.enum(["selesai", "lewat", "menunggu"]) })
+  )
+  .handler(async ({ data, context }) => ubahStatusAntrean(context.getBase44(), context.user, data));
