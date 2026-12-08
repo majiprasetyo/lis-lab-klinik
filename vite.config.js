@@ -17,7 +17,7 @@ const BROWSER_PREBUNDLE = [
   "@tanstack/start-fn-stubs", "seroval", "seroval-plugins/web", "cookie-es",
 ];
 
-// Saat `npm run dev`: endpoint /api/_platform dan /api/apps dilayani langsung oleh lis-platform.
+// Saat `npm run dev`: endpoint /api/_platform, /api/apps dan /api/entities dilayani langsung oleh lis-platform.
 function platformDevServer() {
   return {
     name: "lis-platform-dev",
@@ -31,7 +31,9 @@ function platformDevServer() {
         { overrideGlobalObjects: false },
       );
       server.middlewares.use((req, res, next) => {
-        if (req.url?.startsWith("/api/_platform/") || req.url?.startsWith("/api/apps/")) return listener(req, res);
+        if (req.url?.startsWith("/api/_platform/") || req.url?.startsWith("/api/apps/") || req.url?.startsWith("/api/entities/")) {
+          return listener(req, res);
+        }
         next();
       });
     },

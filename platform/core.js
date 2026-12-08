@@ -22,6 +22,9 @@ export const config = {
   get tokenTtlHours() { return Number(env("TOKEN_TTL_HOURS", "168")); },
   get allowRegister() { return env("ALLOW_REGISTER", "false") === "true"; },
   get maxUploadMb() { return Number(env("MAX_UPLOAD_MB", "20")); },
+  // Integrasi mesin (bridge alat lab) lewat /api/entities: kunci API tetap + akun LIS yang dipakai.
+  get bridgeApiKey() { return env("BRIDGE_API_KEY", ""); },
+  get bridgeUserEmail() { return env("BRIDGE_USER_EMAIL", ""); },
 };
 
 export class PlatformError extends Error {
@@ -509,6 +512,28 @@ export async function userFromToken(token) {
   if (!user || user.disabled) return null;
   const { rows } = await db().query(`SELECT version FROM auth_password WHERE user_id = $1`, [user.id]);
   if ((rows[0]?.version ?? 0) !== p.pv) return null; // password sudah diganti → token lama tidak berlaku
+  return user;
+}
+
+/**
+ * Pengguna untuk integrasi mesin (bridge alat lab): kunci API tetap (BRIDGE_API_KEY) dari header
+ * `Authorization: Bearer <kunci>` atau `api_key: <kunci>`, dipetakan ke akun BRIDGE_USER_EMAIL.
+ * Mengembalikan null bila fitur tidak aktif; melempar 401 bila kunci salah. Aturan akses akun
+ * tersebut tetap berlaku. Cabut akses: kosongkan/ganti BRIDGE_API_KEY atau nonaktifkan akunnya.
+ */
+export async function userFromApiKey(request, ip = "") {
+  const key = config.bridgeApiKey;
+  const email = config.bridgeUserEmail;
+  if (!key || !email) return null;
+  if (key.length < 32) throw new Error("BRIDGE_API_KEY minimal 32 karakter (buat dengan: openssl rand -hex 32)");
+  const given = tokenFromRequest(request) || request?.headers?.get?.("api_key") || "";
+  const digest = (s) => crypto.createHash("sha256").update(String(s)).digest();
+  if (!given || !crypto.timingSafeEqual(digest(given), digest(key))) {
+    throttle(`apikey|${ip}`);
+    throw new PlatformError("Kunci API tidak valid", 401);
+  }
+  const user = await findUserByEmail(email);
+  if (!user || user.disabled) throw new PlatformError("Akun bridge tidak ditemukan atau nonaktif", 403);
   return user;
 }
 

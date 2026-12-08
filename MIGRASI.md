@@ -110,6 +110,31 @@ cd /opt/lis && deploy/update.sh   # git pull + docker compose up -d --build + ce
 `.env`, `data/` dan `backup/` tidak dilacak git, jadi tidak tersentuh. Jangan mengedit kode langsung di VPS;
 `update.sh` menolak berjalan bila ada file kode yang diubah di server.
 
+## 5a. Bridge alat (lis-bridge-patklin)
+
+Bridge di PC Patologi Klinik mengirim hasil alat ke LIS lewat `https://DOMAIN/api/entities/...`
+(bentuk REST yang sama dengan Base44, jadi kode bridge tidak perlu diubah). Endpoint ini mati
+sampai dua isian `.env` diisi.
+
+1. Di aplikasi, menu **Pengguna & Peran**: buat akun khusus bridge (mis. `bridge@labkespurwakarta.com`)
+   dengan peran **Analis**. Hasil yang masuk tercatat atas nama akun ini.
+2. Di VPS, buat kunci acak dan tambahkan ke `/opt/lis/.env`:
+   ```bash
+   openssl rand -hex 32
+   # lalu di .env:
+   BRIDGE_API_KEY=<hasil perintah di atas>
+   BRIDGE_USER_EMAIL=bridge@labkespurwakarta.com
+   ```
+3. Jalankan `deploy/update.sh` (atau `docker compose up -d`) agar kontainer membaca `.env` baru.
+4. Di PC bridge, `config/instruments.json`: `base44ApiBaseUrl` = `https://DOMAIN/api/entities`,
+   `apiKey` = kunci tadi. `lisCode` di `config/test-mappings.json` harus sama dengan **kode** di Master Tes.
+
+Bridge bekerja dengan hak akun Analis (aturan akses tetap berlaku). Satu pengecualian sempit: bridge boleh
+mengubah status order menjadi `diperiksa`, hanya bila order masih terdaftar/sampling/diterima dan sudah
+punya hasil. Kunci salah ditolak (401) dan dibatasi seperti percobaan login. **Mencabut akses**: kosongkan
+`BRIDGE_API_KEY` lalu `docker compose up -d`, atau nonaktifkan akun bridge di Pengguna & Peran.
+Flag H/L dari bridge berasal dari alat, bukan dari nilai rujukan LIS.
+
 ## 6. Mengembangkan fitur selanjutnya
 
 Kode tetap bisa dikembangkan dengan Claude Code / editor biasa. Karena tidak lagi di Base44, builder AI Base44
