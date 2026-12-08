@@ -100,8 +100,15 @@ deploy/restore.sh backup/db-20261210-2330.dump backup/berkas-20261210-2330.tar.g
 atau hard disk kantor): `scp -r root@IP-VPS:/opt/lis/backup ./backup-lis`. Backup yang hanya ada di satu server
 bukan backup.
 
-**Pembaruan kode** (setelah ada perubahan fitur): ganti isi folder dengan versi baru (folder `data/`, `backup/`
-dan file `.env` jangan ditimpa), lalu `docker compose up -d --build`.
+**Pembaruan kode** (setelah ada perubahan fitur): kode di `/opt/lis` adalah hasil `git clone` dari repo GitHub
+privat. Setelah perubahan di-push ke GitHub, di VPS jalankan:
+
+```bash
+cd /opt/lis && deploy/update.sh   # git pull + docker compose up -d --build + cek /healthz
+```
+
+`.env`, `data/` dan `backup/` tidak dilacak git, jadi tidak tersentuh. Jangan mengedit kode langsung di VPS;
+`update.sh` menolak berjalan bila ada file kode yang diubah di server.
 
 ## 6. Mengembangkan fitur selanjutnya
 
