@@ -1,5 +1,5 @@
-import { useState } from "react";
 import "./hasil-cetak.css";
+import { QrVerifikasi } from "@/components/common/QrVerifikasi";
 import "./surat.css";
 import { formatTanggal, formatTanggalWaktu } from "@/lib/format";
 import { namaBersapaan } from "@/lib/pasien";
@@ -78,7 +78,6 @@ function TabelParameter({ parameter, lengkap }) {
  * `surat` = rekaman SuratKeterangan yang sudah terbit, atau draf pratinjau (tanpa token).
  */
 export function SuratCetak({ data, jenis, surat }) {
-  const [qrGagal, setQrGagal] = useState(false);
   if (!data) return null;
   const k = JENIS_SURAT[jenis] || JENIS_SURAT.bebas_narkoba;
 
@@ -241,18 +240,10 @@ export function SuratCetak({ data, jenis, surat }) {
             Cetak ke-{surat?.versi_cetak ?? "—"} · diterbitkan oleh {surat?.dicetak_oleh_email || "—"}
           </p>
         </div>
-        {token && !qrGagal ? (
-          <img
-            className="hc-qr"
-            alt={`QR verifikasi ${token}`}
-            crossOrigin="anonymous"
-            src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=0&data=${encodeURIComponent(
-              tautan
-            )}`}
-            onError={() => setQrGagal(true)}
-          />
+        {tautan ? (
+          <QrVerifikasi className="hc-qr" teks={tautan} alt="QR verifikasi dokumen" />
         ) : (
-          <div className="hc-qr-kosong">{tautan || "QR verifikasi"}</div>
+          <div className="hc-qr-kosong">QR verifikasi</div>
         )}
       </footer>
     </div>

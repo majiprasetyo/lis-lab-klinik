@@ -1,5 +1,6 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo } from "react";
 import "./hasil-cetak.css";
+import { QrVerifikasi } from "@/components/common/QrVerifikasi";
 import { formatTanggal, formatTanggalWaktu } from "@/lib/format";
 import { MEDIA_LAPOR } from "@/lib/hasil";
 import { namaBersapaan } from "@/lib/pasien";
@@ -24,7 +25,6 @@ function unik(list) {
 
 /** Lembar hasil laboratorium A4 siap cetak/unduh. */
 export function HasilCetak({ data, job }) {
-  const [qrGagal, setQrGagal] = useState(false);
   const items = data?.items;
 
   const bagian = useMemo(() => {
@@ -253,18 +253,10 @@ export function HasilCetak({ data, job }) {
             Dicetak oleh {job?.oleh || data.printTerakhir?.dicetak_oleh_email || "—"}
           </p>
         </div>
-        {job?.token && !qrGagal ? (
-          <img
-            className="hc-qr"
-            alt={`QR verifikasi ${job.token}`}
-            crossOrigin="anonymous"
-            src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=0&data=${encodeURIComponent(
-              tautan
-            )}`}
-            onError={() => setQrGagal(true)}
-          />
+        {tautan ? (
+          <QrVerifikasi className="hc-qr" teks={tautan} alt="QR verifikasi dokumen" />
         ) : (
-          <div className="hc-qr-kosong">{tautan || "QR verifikasi"}</div>
+          <div className="hc-qr-kosong">QR verifikasi</div>
         )}
       </footer>
     </div>
