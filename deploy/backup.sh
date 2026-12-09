@@ -2,6 +2,7 @@
 # Backup harian: database (pg_dump) + berkas unggahan. Simpan 14 hari terakhir.
 # Dipasang otomatis oleh setup-vps.sh sebagai cron pukul 23:30 WIB.
 set -euo pipefail
+umask 077   # dump & arsip berisi data pasien: hanya root yang boleh membaca
 cd "$(dirname "$0")/.."
 TGL=$(date +%Y%m%d-%H%M)
 mkdir -p backup

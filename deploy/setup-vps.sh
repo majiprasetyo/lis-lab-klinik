@@ -25,6 +25,7 @@ fi
 echo "== File .env"
 if [ ! -f .env ]; then
   cp .env.example .env
+  chmod 600 .env   # berisi password DB & kredensial SATUSEHAT/PCare
   sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
   sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env
   echo "   .env dibuat. Isi DOMAIN dan kredensial SATUSEHAT/PCare:  nano .env"
