@@ -21,7 +21,8 @@
         "Imunoserologi",
         "Molekuler",
         "Mikrobiologi",
-        "Toksikologi"
+        "Toksikologi",
+        "Pemeriksaan Umum"
       ],
       "enumColors": [
         "red",
@@ -31,7 +32,8 @@
         "purple",
         "pink",
         "gray",
-        "orange"
+        "orange",
+        "blue"
       ]
     },
     "jenis_spesimen": {
@@ -77,6 +79,17 @@
       "type": "boolean",
       "default": false,
       "title": "Parameter tes narkoba (dasar Surat Keterangan Bebas Narkoba)"
+    },
+    "dasar_surat": {
+      "type": "array",
+      "title": "Dasar surat keterangan (sehat jasmani / buta warna)",
+      "items": {
+        "type": "string",
+        "enum": [
+          "sehat_jasmani",
+          "buta_warna"
+        ]
+      }
     },
     "nilai_normal_teks": {
       "type": "string",

@@ -40,6 +40,8 @@ const AWAL = {
   bank_atas_nama: "",
   format_nomor_surat: "{urut}/LAB/{bulan_romawi}/{tahun}",
   format_nomor_skbn: "{urut}/SKBN/LAB/{bulan_romawi}/{tahun}",
+  format_nomor_sks: "{urut}/SKS/LAB/{bulan_romawi}/{tahun}",
+  format_nomor_skbw: "{urut}/SKBW/LAB/{bulan_romawi}/{tahun}",
 };
 
 function PengaturanPage() {
@@ -157,6 +159,8 @@ function PengaturanPage() {
         bank_atas_nama: (form.bank_atas_nama || "").trim(),
         format_nomor_surat: (form.format_nomor_surat || "").trim(),
         format_nomor_skbn: (form.format_nomor_skbn || "").trim(),
+        format_nomor_sks: (form.format_nomor_sks || "").trim(),
+        format_nomor_skbw: (form.format_nomor_skbw || "").trim(),
         blokir_hasil_tanpa_qc: !!form.blokir_hasil_tanpa_qc,
         lokasi_suhu: (form.lokasi_suhu || [])
           .map((l) => ({
@@ -359,6 +363,23 @@ function PengaturanPage() {
                 value={form.format_nomor_skbn || ""}
                 maxLength={120}
                 onChange={(e) => ubah("format_nomor_skbn", e.target.value)}
+              />
+            </Field>
+            <Field label="Format nomor surat sehat" hint="Penanda: {urut}, {bulan_romawi}, {tahun}">
+              <Input
+                value={form.format_nomor_sks || ""}
+                maxLength={120}
+                onChange={(e) => ubah("format_nomor_sks", e.target.value)}
+              />
+            </Field>
+            <Field
+              label="Format nomor surat buta warna"
+              hint="Penanda: {urut}, {bulan_romawi}, {tahun}"
+            >
+              <Input
+                value={form.format_nomor_skbw || ""}
+                maxLength={120}
+                onChange={(e) => ubah("format_nomor_skbw", e.target.value)}
               />
             </Field>
             <Field label="Nama bank">

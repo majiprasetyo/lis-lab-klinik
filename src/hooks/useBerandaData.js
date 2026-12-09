@@ -13,6 +13,7 @@ export const BAGIAN_LIST = [
   "Molekuler",
   "Mikrobiologi",
   "Toksikologi",
+  "Pemeriksaan Umum",
 ];
 
 const AWAL = {

@@ -32,7 +32,8 @@ import { ConsentForm } from "@/components/order/ConsentForm";
 import { ConsentPrint } from "@/components/order/ConsentPrint";
 import { LabelPrint } from "@/components/order/LabelPrint";
 import { CetakHasilDialog } from "@/components/order/CetakHasilDialog";
-import { SuratNarkobaDialog } from "@/components/order/SuratNarkobaDialog";
+import { SuratDialog } from "@/components/order/SuratDialog";
+import { JENIS_SURAT, jenisSuratTersedia } from "@/lib/surat";
 import { SerahDialog } from "@/components/order/SerahDialog";
 import { PratinjauDialog } from "@/components/satusehat/PratinjauDialog";
 import { TombolSelesaikanKunjungan } from "@/components/satusehat/TombolSelesaikanKunjungan";
@@ -48,7 +49,7 @@ import {
   canManageSatusehat,
   canRegister,
   canSerahHasil,
-  canTerbitkanSkbn,
+  canTerbitkanSurat,
 } from "@/lib/roles";
 import { formatTanggalWaktu } from "@/lib/format";
 import { spesimenBerlabel } from "@/lib/spesimen";
@@ -69,7 +70,6 @@ function OrderDetail() {
   const boleh = canRegister(user);
   const canSpecimen = canHandleSpecimen(user);
   const bolehSerah = canSerahHasil(user);
-  const bolehSkbn = canTerbitkanSkbn(user);
   const bolehSatusehat = canManageSatusehat(user);
   const simpan = useServerFn(simpanData);
 
@@ -87,8 +87,8 @@ function OrderDetail() {
   const [printLogs, setPrintLogs] = useState([]);
   const [handovers, setHandovers] = useState([]);
   const [cetakOpen, setCetakOpen] = useState(false);
-  const [skbnOpen, setSkbnOpen] = useState(false);
-  const [kodeNarkoba, setKodeNarkoba] = useState(() => new Set());
+  const [suratJenis, setSuratJenis] = useState(null);
+  const [testSurat, setTestSurat] = useState(() => new Map());
   const [serahOpen, setSerahOpen] = useState(false);
   const [satusehatOpen, setSatusehatOpen] = useState(false);
   const [submission, setSubmission] = useState(null);
@@ -99,10 +99,14 @@ function OrderDetail() {
     daftarDokter()
       .then(setDokter)
       .catch(() => setDokter([]));
-    // Kode pemeriksaan yang ditandai sebagai parameter narkoba (dasar SKBN).
-    daftarAktif("Test", { tes_narkoba: true }, { limit: 200 })
-      .then((rows) => setKodeNarkoba(new Set(rows.map((t) => t.kode))))
-      .catch(() => setKodeNarkoba(new Set()));
+    // Pemeriksaan yang menjadi dasar surat keterangan (narkoba, sehat jasmani, buta warna).
+    daftarAktif(
+      "Test",
+      { $or: [{ tes_narkoba: true }, { dasar_surat: { $exists: true } }] },
+      { limit: 500 }
+    )
+      .then((rows) => setTestSurat(new Map(rows.map((t) => [t.kode, t]))))
+      .catch(() => setTestSurat(new Map()));
   }, []);
 
   const muatKirim = useCallback(async () => {
@@ -228,7 +232,7 @@ function OrderDetail() {
 
   const m = metaOrder(order.status);
   const bolehCetak = ["selesai", "diserahkan"].includes(order.status);
-  const adaNarkoba = items.some((it) => kodeNarkoba.has(it.test_kode));
+  const jenisSurat = jenisSuratTersedia(items, testSurat);
   const sudahTerkirim = submission && !["sebagian", "gagal"].includes(submission.status);
   const labelKirim = sudahTerkirim
     ? `Sudah terkirim · ${formatTanggalWaktu(submission.waktu)}`
@@ -281,23 +285,20 @@ function OrderDetail() {
             <FileText className="h-3.5 w-3.5" />
             Cetak hasil
           </Button>
-          {adaNarkoba ? (
+          {jenisSurat.map((jenis) => (
             <Button
+              key={jenis}
               variant="outline"
               size="sm"
               className="h-8 gap-1.5 border-emerald-300 text-[12px] text-emerald-800"
               disabled={!bolehCetak}
-              title={
-                bolehCetak
-                  ? "Surat Keterangan Bebas Narkoba (hanya bila semua parameter negatif)"
-                  : "Aktif setelah order selesai divalidasi"
-              }
-              onClick={() => setSkbnOpen(true)}
+              title={bolehCetak ? JENIS_SURAT[jenis].judul : "Aktif setelah order selesai divalidasi"}
+              onClick={() => setSuratJenis(jenis)}
             >
               <ShieldCheck className="h-3.5 w-3.5" />
-              Surat bebas narkoba
+              {JENIS_SURAT[jenis].label}
             </Button>
-          ) : null}
+          ))}
           {bolehSatusehat ? (
             <Button
               variant="outline"
@@ -564,12 +565,13 @@ function OrderDetail() {
         onPrinted={() => muat(true)}
       />
 
-      <SuratNarkobaDialog
-        open={skbnOpen}
-        onOpenChange={setSkbnOpen}
+      <SuratDialog
+        open={!!suratJenis}
+        onOpenChange={(v) => !v && setSuratJenis(null)}
         orderId={order.id}
+        jenis={suratJenis || "bebas_narkoba"}
         dokter={dokter}
-        boleh={bolehSkbn}
+        boleh={canTerbitkanSurat(user, suratJenis)}
       />
 
       <SerahDialog

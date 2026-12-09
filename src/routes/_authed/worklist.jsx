@@ -25,6 +25,7 @@ const BAGIAN = [
   "Molekuler",
   "Mikrobiologi",
   "Toksikologi",
+  "Pemeriksaan Umum",
 ];
 
 const STATUS = [

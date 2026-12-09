@@ -86,8 +86,12 @@ export function canLihatRekapKritis(user) {
   return isAdmin(user) || ["validator", "mutu", "pimpinan"].includes(user?.lab_role);
 }
 
-/** Terbitkan Surat Keterangan Bebas Narkoba (selaras IZIN_TULIS.SuratKeterangan). */
-export function canTerbitkanSkbn(user) {
+/**
+ * Terbitkan surat keterangan (selaras IZIN_TULIS.SuratKeterangan).
+ * Surat sehat jasmani memuat keputusan medis → hanya admin & dokter.
+ */
+export function canTerbitkanSurat(user, jenis) {
+  if (jenis === "sehat_jasmani") return isAdmin(user) || user?.lab_role === "dokter";
   return (
     isAdmin(user) || ["pendaftaran", "validator", "pimpinan", "dokter"].includes(user?.lab_role)
   );
