@@ -121,6 +121,7 @@ export async function muatCetak(base44, { order_id }) {
         lab_rujukan: it.lab_rujukan || "",
         metode: test?.metode || "",
         tes_narkoba: !!test?.tes_narkoba,
+        dasar_surat: Array.isArray(test?.dasar_surat) ? test.dasar_surat : [],
         hasil: hasil
           ? {
               id: hasil.id,

@@ -6,10 +6,14 @@
       "type": "string",
       "title": "Jenis surat",
       "enum": [
-        "bebas_narkoba"
+        "bebas_narkoba",
+        "sehat_jasmani",
+        "buta_warna"
       ],
       "enumColors": [
-        "green"
+        "green",
+        "blue",
+        "purple"
       ],
       "default": "bebas_narkoba"
     },
@@ -45,6 +49,19 @@
       "type": "string",
       "title": "Keperluan surat"
     },
+    "kesimpulan": {
+      "type": "string",
+      "title": "Kesimpulan"
+    },
+    "catatan": {
+      "type": "string",
+      "title": "Catatan dokter"
+    },
+    "tanggal_pemeriksaan": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Tanggal pemeriksaan"
+    },
     "parameter": {
       "type": "array",
       "title": "Parameter & hasil saat terbit",
@@ -61,6 +78,12 @@
             "type": "string"
           },
           "metode": {
+            "type": "string"
+          },
+          "satuan": {
+            "type": "string"
+          },
+          "rujukan": {
             "type": "string"
           }
         }

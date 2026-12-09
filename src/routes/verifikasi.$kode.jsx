@@ -38,8 +38,8 @@ function VerifikasiPage() {
         </p>
         <p className="text-[12px] text-muted-foreground">Kabupaten Purwakarta</p>
         <h1 className="mt-2 text-lg font-bold">
-          {data?.jenis === "skbn"
-            ? "Verifikasi Surat Keterangan Bebas Narkoba"
+          {data?.jenis === "surat"
+            ? "Verifikasi surat keterangan"
             : "Verifikasi keaslian hasil"}
         </h1>
       </div>
@@ -75,16 +75,17 @@ function VerifikasiPage() {
               </p>
               <p className="text-[11px]">
                 {data.status === "asli"
-                  ? data.jenis === "skbn"
+                  ? data.jenis === "surat"
                     ? "Surat ini diterbitkan oleh sistem laboratorium."
                     : "Lembar hasil ini sesuai dengan data laboratorium."
-                  : `${data.jumlah_revisi} hasil dikoreksi setelah ${data.jenis === "skbn" ? "surat" : "lembar"} ini dicetak.`}
+                  : `${data.jumlah_revisi} hasil dikoreksi setelah ${data.jenis === "surat" ? "surat" : "lembar"} ini dicetak.`}
               </p>
             </div>
           </div>
 
-          {data.jenis === "skbn" ? (
+          {data.jenis === "surat" ? (
             <div className="mt-3">
+              <Baris label="Jenis surat" value={data.judul_surat} />
               <Baris label="Nomor surat" value={<span className="tnum">{data.nomor_surat}</span>} />
               <Baris label="No. Laboratorium" value={<span className="tnum">{data.no_lab}</span>} />
               <Baris label="Nama" value={data.nama_samaran} />

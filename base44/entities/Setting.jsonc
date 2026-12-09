@@ -167,6 +167,16 @@
       "title": "Format nomor Surat Keterangan Bebas Narkoba",
       "default": "{urut}/SKBN/LAB/{bulan_romawi}/{tahun}"
     },
+    "format_nomor_sks": {
+      "type": "string",
+      "title": "Format nomor Surat Keterangan Sehat",
+      "default": "{urut}/SKS/LAB/{bulan_romawi}/{tahun}"
+    },
+    "format_nomor_skbw": {
+      "type": "string",
+      "title": "Format nomor Surat Keterangan Buta Warna",
+      "default": "{urut}/SKBW/LAB/{bulan_romawi}/{tahun}"
+    },
     "is_deleted": {
       "type": "boolean",
       "default": false,

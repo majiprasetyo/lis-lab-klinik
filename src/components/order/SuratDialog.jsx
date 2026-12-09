@@ -10,13 +10,20 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/common/Field";
+import { Field, Input, Select, Textarea } from "@/components/common/Field";
 import { PrintArea } from "@/components/common/PrintArea";
-import { SuratNarkobaCetak } from "@/components/order/SuratNarkobaCetak";
+import { SuratCetak } from "@/components/order/SuratCetak";
 import { base44 } from "@/api/base44Client";
-import { muatSuratNarkobaFn, terbitkanSuratNarkobaFn } from "@/lib/server-fns";
+import { muatSuratFn, terbitkanSuratFn } from "@/lib/server-fns";
 import { unduhPdfA4 } from "@/lib/cetak-pdf";
-import { adaHasilPositif, KEPERLUAN_SKBN } from "@/lib/surat-narkoba";
+import { adaHasilPositif } from "@/lib/surat-narkoba";
+import {
+  itemDasarSurat,
+  JENIS_SURAT,
+  KEPERLUAN_UMUM,
+  KESIMPULAN_SEHAT,
+  kesimpulanButaWarna,
+} from "@/lib/surat";
 import { formatTanggalWaktu } from "@/lib/format";
 
 const tunggu = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -43,23 +50,32 @@ function keteranganStaff(s) {
     .join(" · ");
 }
 
-/**
- * Pratinjau + penerbitan Surat Keterangan Bebas Narkoba.
- * Hanya bisa terbit bila semua parameter narkoba pada order sudah divalidasi & NEGATIF.
- */
-export function SuratNarkobaDialog({ open, onOpenChange, orderId, dokter = [], boleh }) {
+const PENJELASAN = {
+  bebas_narkoba:
+    "Terbit hanya bila semua parameter narkoba sudah divalidasi dan hasilnya Negatif.",
+  sehat_jasmani:
+    "Terbit setelah hasil pemeriksaan kesehatan divalidasi. Kesimpulan sehat ditetapkan dan ditandatangani dokter pemeriksa.",
+  buta_warna:
+    "Terbit setelah hasil tes buta warna divalidasi. Kesimpulan mengikuti hasil (normal / buta warna parsial / total).",
+};
+
+/** Pratinjau + penerbitan surat keterangan (bebas narkoba / sehat jasmani / buta warna). */
+export function SuratDialog({ open, onOpenChange, orderId, jenis, dokter = [], boleh }) {
+  const k = JENIS_SURAT[jenis] || JENIS_SURAT.bebas_narkoba;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [logoUrl, setLogoUrl] = useState("");
   const [keperluan, setKeperluan] = useState("");
   const [ttdId, setTtdId] = useState("");
+  const [kesimpulan, setKesimpulan] = useState("sehat");
+  const [catatan, setCatatan] = useState("");
   const [surat, setSurat] = useState(null);
   const [busy, setBusy] = useState(false);
   const [cetakAktif, setCetakAktif] = useState(false);
   const pdfRef = useRef(null);
 
-  const muat = useServerFn(muatSuratNarkobaFn);
-  const terbitkan = useServerFn(terbitkanSuratNarkobaFn);
+  const muat = useServerFn(muatSuratFn);
+  const terbitkan = useServerFn(terbitkanSuratFn);
 
   useEffect(() => {
     if (!open) {
@@ -69,13 +85,15 @@ export function SuratNarkobaDialog({ open, onOpenChange, orderId, dokter = [], b
     }
     let alive = true;
     setLoading(true);
-    muat({ data: { order_id: orderId } })
+    muat({ data: { order_id: orderId, jenis } })
       .then((res) => {
         if (!alive) return;
         setData(res);
         const akhir = res.riwayatSurat?.[0];
         setKeperluan(akhir?.keperluan || "");
         setTtdId(akhir?.penandatangan_staff_id || res.dokterPj?.id || "");
+        setCatatan(akhir?.catatan || "");
+        setKesimpulan(akhir?.kesimpulan?.includes("CATATAN") ? "sehat_catatan" : "sehat");
       })
       .catch((err) => toast.error(err?.message || "Gagal memuat data surat"))
       .finally(() => {
@@ -84,7 +102,7 @@ export function SuratNarkobaDialog({ open, onOpenChange, orderId, dokter = [], b
     return () => {
       alive = false;
     };
-  }, [open, orderId, muat]);
+  }, [open, orderId, jenis, muat]);
 
   useEffect(() => {
     const uri = data?.setting?.logo;
@@ -111,9 +129,19 @@ export function SuratNarkobaDialog({ open, onOpenChange, orderId, dokter = [], b
 
   const siap = data ? { ...data, logoUrl } : null;
   const ttd = pilihanTtd.find((d) => d.id === ttdId) || null;
+  const panel = (data?.items || []).filter((it) => itemDasarSurat(it, jenis));
   const draf = data
     ? {
         nomor_surat: data.riwayatSurat?.[0]?.nomor_surat || "",
+        kesimpulan:
+          jenis === "sehat_jasmani"
+            ? kesimpulan === "sehat"
+              ? "SEHAT JASMANI"
+              : "SEHAT JASMANI DENGAN CATATAN"
+            : jenis === "buta_warna"
+              ? kesimpulanButaWarna(panel)
+              : "",
+        catatan: jenis === "sehat_jasmani" ? catatan.trim() : "",
         keperluan: keperluan.trim(),
         penandatangan_nama: ttd?.nama || data.setting?.nama_pimpinan || "",
         penandatangan_keterangan: ttd
@@ -123,8 +151,7 @@ export function SuratNarkobaDialog({ open, onOpenChange, orderId, dokter = [], b
     : null;
 
   const evaluasi = data?.evaluasi;
-  const panel = (data?.items || []).filter((it) => it.tes_narkoba);
-  const positif = adaHasilPositif(panel);
+  const positif = jenis === "bebas_narkoba" && adaHasilPositif(panel);
 
   async function terbit() {
     if (busy) return null;
@@ -132,13 +159,19 @@ export function SuratNarkobaDialog({ open, onOpenChange, orderId, dokter = [], b
       toast.error("Isi keperluan surat terlebih dahulu");
       return null;
     }
+    if (k.hanyaDokter && !ttdId) {
+      toast.error("Pilih dokter pemeriksa sebagai penandatangan");
+      return null;
+    }
     setBusy(true);
     try {
       const res = await terbitkan({
         data: {
           order_id: orderId,
+          jenis,
           keperluan: keperluan.trim(),
           penandatangan_staff_id: ttdId || undefined,
+          ...(jenis === "sehat_jasmani" ? { kesimpulan, catatan: catatan.trim() } : {}),
         },
       });
       setSurat(res);
@@ -160,7 +193,10 @@ export function SuratNarkobaDialog({ open, onOpenChange, orderId, dokter = [], b
     if (!pdfRef.current) return toast.error("Lembar surat belum siap, coba lagi.");
     try {
       await tungguGambar(pdfRef.current);
-      await unduhPdfA4(pdfRef.current, `skbn-${data?.order?.no_lab || "lab"}.pdf`);
+      await unduhPdfA4(
+        pdfRef.current,
+        `${k.singkat.toLowerCase()}-${data?.order?.no_lab || "lab"}.pdf`
+      );
     } catch {
       toast.error("Gagal membuat PDF");
     }
@@ -176,17 +212,17 @@ export function SuratNarkobaDialog({ open, onOpenChange, orderId, dokter = [], b
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-h-[94vh] max-w-[860px] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Surat Keterangan Bebas Narkoba</DialogTitle>
+            <DialogTitle className="capitalize">{k.judul.toLowerCase()}</DialogTitle>
             <DialogDescription>
-              Terbit hanya bila semua parameter narkoba sudah divalidasi dan hasilnya Negatif.
-              Satu order mendapat satu nomor surat; cetak ulang memakai nomor yang sama.
+              {PENJELASAN[jenis]} Satu order mendapat satu nomor surat; cetak ulang memakai nomor
+              yang sama.
             </DialogDescription>
           </DialogHeader>
 
           {loading ? (
             <p className="flex items-center gap-2 py-8 text-[13px] text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Memeriksa hasil narkoba…
+              Memeriksa hasil pemeriksaan…
             </p>
           ) : !data ? (
             <p className="py-6 text-center text-[13px] text-muted-foreground">
@@ -224,25 +260,32 @@ export function SuratNarkobaDialog({ open, onOpenChange, orderId, dokter = [], b
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Keperluan surat" required hint="Pilih atau ketik sendiri.">
                   <Input
-                    list="keperluan-skbn"
+                    list="keperluan-surat"
                     value={keperluan}
                     maxLength={200}
                     disabled={!boleh}
                     placeholder="mis. Melamar pekerjaan"
                     onChange={(e) => setKeperluan(e.target.value)}
                   />
-                  <datalist id="keperluan-skbn">
-                    {KEPERLUAN_SKBN.map((k) => (
-                      <option key={k} value={k} />
+                  <datalist id="keperluan-surat">
+                    {KEPERLUAN_UMUM.map((v) => (
+                      <option key={v} value={v} />
                     ))}
                   </datalist>
                 </Field>
                 <Field
-                  label="Dokter penandatangan"
-                  hint="Bawaan: dokter penanggung jawab order. Kosong = pimpinan laboratorium."
+                  label={k.hanyaDokter ? "Dokter pemeriksa" : "Dokter penandatangan"}
+                  required={k.hanyaDokter}
+                  hint={
+                    k.hanyaDokter
+                      ? "Wajib dokter (staf berprofesi dokter)."
+                      : "Bawaan: dokter penanggung jawab order. Kosong = pimpinan laboratorium."
+                  }
                 >
                   <Select value={ttdId} disabled={!boleh} onChange={(e) => setTtdId(e.target.value)}>
-                    <option value="">— Pimpinan laboratorium —</option>
+                    <option value="">
+                      {k.hanyaDokter ? "— Pilih dokter —" : "— Pimpinan laboratorium —"}
+                    </option>
                     {pilihanTtd.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.nama}
@@ -250,12 +293,42 @@ export function SuratNarkobaDialog({ open, onOpenChange, orderId, dokter = [], b
                     ))}
                   </Select>
                 </Field>
+                {jenis === "sehat_jasmani" ? (
+                  <>
+                    <Field label="Kesimpulan dokter" required>
+                      <Select
+                        value={kesimpulan}
+                        disabled={!boleh}
+                        onChange={(e) => setKesimpulan(e.target.value)}
+                      >
+                        {KESIMPULAN_SEHAT.map(([v, l]) => (
+                          <option key={v} value={v}>
+                            {l}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field
+                      label="Catatan dokter"
+                      required={kesimpulan === "sehat_catatan"}
+                      hint="mis. Berkacamata (miopia ringan). Bila pasien tidak sehat, jangan terbitkan surat."
+                    >
+                      <Textarea
+                        rows={2}
+                        maxLength={500}
+                        value={catatan}
+                        disabled={!boleh}
+                        onChange={(e) => setCatatan(e.target.value)}
+                      />
+                    </Field>
+                  </>
+                ) : null}
               </div>
 
               <div className="max-h-[52vh] overflow-auto rounded border border-border bg-slate-100 p-3">
                 <div style={{ zoom: 0.72 }}>
                   <div className="mx-auto w-[794px] bg-white shadow-sm">
-                    <SuratNarkobaCetak data={siap} surat={surat || draf} />
+                    <SuratCetak data={siap} jenis={jenis} surat={surat || draf} />
                   </div>
                 </div>
               </div>
@@ -309,12 +382,12 @@ export function SuratNarkobaDialog({ open, onOpenChange, orderId, dokter = [], b
           aria-hidden="true"
           style={{ position: "fixed", left: "-10000px", top: 0, width: 794 }}
         >
-          <SuratNarkobaCetak data={siap} surat={surat} />
+          <SuratCetak data={siap} jenis={jenis} surat={surat} />
         </div>
       ) : null}
 
       <PrintArea aktif={cetakAktif} page="A4" onSelesai={() => setCetakAktif(false)}>
-        <SuratNarkobaCetak data={siap} surat={surat} />
+        <SuratCetak data={siap} jenis={jenis} surat={surat} />
       </PrintArea>
     </>
   );

@@ -13,6 +13,7 @@ import { ATURAN_PROLAMIS, ATURAN_SKRINING } from "@/lib/frekuensi-bpjs";
 import { useAuth } from "@/lib/AuthContext";
 import { isAdmin } from "@/lib/roles";
 import { MODE_KIRIM, FIELD_MCU } from "@/lib/pcare-bridging";
+import { OPSI_DASAR_SURAT } from "@/lib/surat";
 
 const KOSONG = {
   kode: "",
@@ -49,6 +50,7 @@ const KOSONG = {
   opsi_hasil: "",
   nilai_normal_teks: "",
   tes_narkoba: false,
+  dasar_surat: [],
 };
 
 /** Teks bebas (satu opsi per baris atau dipisah koma) → daftar opsi hasil. */
@@ -68,6 +70,7 @@ const BAGIAN = [
   "Molekuler",
   "Mikrobiologi",
   "Toksikologi",
+  "Pemeriksaan Umum",
 ];
 
 export function TestSheet({ open, onOpenChange, test, onSaved }) {
@@ -114,6 +117,7 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
             opsi_hasil: Array.isArray(test.opsi_hasil) ? test.opsi_hasil.join("\n") : "",
             nilai_normal_teks: test.nilai_normal_teks || "",
             tes_narkoba: !!test.tes_narkoba,
+            dasar_surat: Array.isArray(test.dasar_surat) ? test.dasar_surat : [],
           }
         : KOSONG
     );
@@ -170,6 +174,7 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
             opsi_hasil: keOpsi(form.opsi_hasil),
             nilai_normal_teks: (form.nilai_normal_teks || "").trim(),
             tes_narkoba: !!form.tes_narkoba,
+            dasar_surat: form.dasar_surat || [],
           },
         },
       });
@@ -242,6 +247,32 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
               <option value="tidak">Bukan parameter narkoba</option>
               <option value="ya">Ya — parameter tes narkoba (NAPZA)</option>
             </Select>
+          </Field>
+
+          <Field
+            label="Dasar surat keterangan"
+            hint="Hasil tes yang dicentang ikut tercetak di surat tersebut, mis. tinggi/berat badan & tensi untuk surat sehat, tes Ishihara untuk surat buta warna."
+          >
+            <div className="flex flex-col gap-1.5 pt-1">
+              {OPSI_DASAR_SURAT.map(([nilai, label]) => (
+                <label key={nilai} className="flex items-center gap-2 text-[12px]">
+                  <input
+                    type="checkbox"
+                    className="h-3.5 w-3.5"
+                    checked={(form.dasar_surat || []).includes(nilai)}
+                    onChange={(e) =>
+                      set(
+                        "dasar_surat",
+                        e.target.checked
+                          ? [...new Set([...(form.dasar_surat || []), nilai])]
+                          : (form.dasar_surat || []).filter((v) => v !== nilai)
+                      )
+                    }
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
           </Field>
 
           <div className="space-y-2 rounded border border-border bg-muted/40 p-3">

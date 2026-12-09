@@ -36,6 +36,7 @@ const BAGIAN = [
   "Molekuler",
   "Mikrobiologi",
   "Toksikologi",
+  "Pemeriksaan Umum",
 ];
 
 /** Formulir paket pemeriksaan (master). */

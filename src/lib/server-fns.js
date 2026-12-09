@@ -40,11 +40,7 @@ import {
   verifikasiHasil,
 } from "@/lib/hasil.server";
 import { catatCetak, muatCetak, verifikasiCetak } from "@/lib/cetak.server";
-import {
-  muatSuratNarkoba,
-  terbitkanSuratNarkoba,
-  verifikasiSuratNarkoba,
-} from "@/lib/surat-narkoba.server";
+import { muatSurat, terbitkanSurat, verifikasiSurat } from "@/lib/surat.server";
 import { serahkanHasil } from "@/lib/serah.server";
 import {
   ambilNomorAntrean,
@@ -495,33 +491,38 @@ export const catatCetakFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => catatCetak(context.getBase44(), data));
 
 /** Halaman publik verifikasi keaslian — tanpa login, hanya data tersamar.
- *  Kode bisa berasal dari lembar hasil (PrintLog) atau Surat Keterangan Bebas Narkoba. */
+ *  Kode bisa berasal dari lembar hasil (PrintLog) atau surat keterangan (SuratKeterangan). */
 export const verifikasiCetakFn = createServerFn({ method: "GET" })
   .validator(z.object({ kode: z.string().min(6).max(64) }))
   .handler(async ({ data, context }) => {
     const base44 = context.getBase44();
     const hasil = await verifikasiCetak(base44, data);
     if (hasil) return hasil;
-    return verifikasiSuratNarkoba(base44.asServiceRole, data.kode);
+    return verifikasiSurat(base44.asServiceRole, data.kode);
   });
 
-/** Surat Keterangan Bebas Narkoba: pratinjau & kelayakan. */
-export const muatSuratNarkobaFn = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .validator(z.object({ order_id: z.string().min(1) }))
-  .handler(async ({ data, context }) => muatSuratNarkoba(context.getBase44(), data));
+const JENIS_SURAT_ENUM = z.enum(["bebas_narkoba", "sehat_jasmani", "buta_warna"]);
 
-/** Surat Keterangan Bebas Narkoba: terbitkan / cetak ulang (bernomor, tercatat). */
-export const terbitkanSuratNarkobaFn = createServerFn({ method: "POST" })
+/** Surat keterangan (bebas narkoba / sehat jasmani / buta warna): pratinjau & kelayakan. */
+export const muatSuratFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ order_id: z.string().min(1), jenis: JENIS_SURAT_ENUM }))
+  .handler(async ({ data, context }) => muatSurat(context.getBase44(), data));
+
+/** Surat keterangan: terbitkan / cetak ulang (bernomor, tercatat). */
+export const terbitkanSuratFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(
     z.object({
       order_id: z.string().min(1),
+      jenis: JENIS_SURAT_ENUM,
       keperluan: z.string().trim().min(3, "Keperluan surat wajib diisi").max(200),
       penandatangan_staff_id: z.string().max(64).optional(),
+      kesimpulan: z.enum(["sehat", "sehat_catatan"]).optional(),
+      catatan: z.string().max(500).optional(),
     })
   )
-  .handler(async ({ data, context }) => terbitkanSuratNarkoba(context.getBase44(), data));
+  .handler(async ({ data, context }) => terbitkanSurat(context.getBase44(), data));
 
 export const serahkanHasilFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
