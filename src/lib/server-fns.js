@@ -40,6 +40,11 @@ import {
   verifikasiHasil,
 } from "@/lib/hasil.server";
 import { catatCetak, muatCetak, verifikasiCetak } from "@/lib/cetak.server";
+import {
+  muatSuratNarkoba,
+  terbitkanSuratNarkoba,
+  verifikasiSuratNarkoba,
+} from "@/lib/surat-narkoba.server";
 import { serahkanHasil } from "@/lib/serah.server";
 import {
   ambilNomorAntrean,
@@ -489,10 +494,34 @@ export const catatCetakFn = createServerFn({ method: "POST" })
   .validator(z.object({ order_id: z.string().min(1) }))
   .handler(async ({ data, context }) => catatCetak(context.getBase44(), data));
 
-/** Halaman publik verifikasi keaslian — tanpa login, hanya data tersamar. */
+/** Halaman publik verifikasi keaslian — tanpa login, hanya data tersamar.
+ *  Kode bisa berasal dari lembar hasil (PrintLog) atau Surat Keterangan Bebas Narkoba. */
 export const verifikasiCetakFn = createServerFn({ method: "GET" })
   .validator(z.object({ kode: z.string().min(6).max(64) }))
-  .handler(async ({ data, context }) => verifikasiCetak(context.getBase44(), data));
+  .handler(async ({ data, context }) => {
+    const base44 = context.getBase44();
+    const hasil = await verifikasiCetak(base44, data);
+    if (hasil) return hasil;
+    return verifikasiSuratNarkoba(base44.asServiceRole, data.kode);
+  });
+
+/** Surat Keterangan Bebas Narkoba: pratinjau & kelayakan. */
+export const muatSuratNarkobaFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ order_id: z.string().min(1) }))
+  .handler(async ({ data, context }) => muatSuratNarkoba(context.getBase44(), data));
+
+/** Surat Keterangan Bebas Narkoba: terbitkan / cetak ulang (bernomor, tercatat). */
+export const terbitkanSuratNarkobaFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      order_id: z.string().min(1),
+      keperluan: z.string().trim().min(3, "Keperluan surat wajib diisi").max(200),
+      penandatangan_staff_id: z.string().max(64).optional(),
+    })
+  )
+  .handler(async ({ data, context }) => terbitkanSuratNarkoba(context.getBase44(), data));
 
 export const serahkanHasilFn = createServerFn({ method: "POST" })
   .middleware([requireUser])

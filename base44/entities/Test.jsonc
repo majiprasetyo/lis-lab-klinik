@@ -20,7 +20,8 @@
         "Feses",
         "Imunoserologi",
         "Molekuler",
-        "Mikrobiologi"
+        "Mikrobiologi",
+        "Toksikologi"
       ],
       "enumColors": [
         "red",
@@ -29,7 +30,8 @@
         "yellow",
         "purple",
         "pink",
-        "gray"
+        "gray",
+        "orange"
       ]
     },
     "jenis_spesimen": {
@@ -70,6 +72,11 @@
       "items": {
         "type": "string"
       }
+    },
+    "tes_narkoba": {
+      "type": "boolean",
+      "default": false,
+      "title": "Parameter tes narkoba (dasar Surat Keterangan Bebas Narkoba)"
     },
     "nilai_normal_teks": {
       "type": "string",

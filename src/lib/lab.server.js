@@ -25,6 +25,7 @@ const IZIN_TULIS = {
   QuickTextField: ["admin"],
   Setting: ["admin", "mutu"],
   PrintLog: ["admin", "pendaftaran", "analis", "validator", "mutu", "pimpinan"],
+  SuratKeterangan: ["admin", "pendaftaran", "validator", "pimpinan", "dokter"],
   Handover: ["admin", "pendaftaran"],
   QcMaterial: ["admin", "analis", "mutu"],
   QcRun: ["admin", "analis", "mutu"],

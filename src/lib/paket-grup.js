@@ -8,6 +8,7 @@ export const GRUP_PAKET = [
   "Urinalisis",
   "Mikrobiologi / Parasitologi",
   "Feses",
+  "Toksikologi / NAPZA",
   "Lainnya",
 ];
 
@@ -19,6 +20,7 @@ const PETA_BAGIAN = {
   Urinalisis: "Urinalisis",
   Mikrobiologi: "Mikrobiologi / Parasitologi",
   Feses: "Feses",
+  Toksikologi: "Toksikologi / NAPZA",
 };
 
 /** Nama dasar paket: override master, atau teks sebelum tanda kurung pertama. */

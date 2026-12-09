@@ -24,6 +24,7 @@ const BAGIAN = [
   "Imunoserologi",
   "Molekuler",
   "Mikrobiologi",
+  "Toksikologi",
 ];
 
 const STATUS = [

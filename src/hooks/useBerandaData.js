@@ -12,6 +12,7 @@ export const BAGIAN_LIST = [
   "Imunoserologi",
   "Molekuler",
   "Mikrobiologi",
+  "Toksikologi",
 ];
 
 const AWAL = {

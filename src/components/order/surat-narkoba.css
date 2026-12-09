@@ -1,0 +1,88 @@
+/* Surat Keterangan Bebas Narkoba — melengkapi hasil-cetak.css (kop, tabel, QR). */
+.skbn-sheet {
+  font-size: 12px;
+  line-height: 1.5;
+  position: relative;
+}
+
+.skbn-judul {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-decoration: underline;
+}
+
+.skbn-nomor {
+  margin: 2px 0 12px;
+  text-align: center;
+  font-size: 11.5px;
+}
+
+.skbn-paragraf {
+  margin: 0 0 8px;
+  text-align: justify;
+}
+
+.skbn-kecil {
+  font-size: 10.5px;
+  color: #333;
+}
+
+.skbn-identitas {
+  margin: 0 0 10px 24px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.skbn-identitas td {
+  padding: 1px 4px 1px 0;
+  vertical-align: top;
+}
+
+.skbn-label {
+  width: 150px;
+}
+
+.skbn-hasil {
+  margin-bottom: 10px;
+  font-size: 11.5px;
+}
+
+.skbn-ttd {
+  display: flex;
+  margin-top: 18px;
+  margin-bottom: 18px;
+}
+
+.skbn-ttd > div {
+  flex: 1;
+}
+
+.skbn-ttd > div:last-child {
+  text-align: center;
+}
+
+.skbn-ttd p {
+  margin: 0;
+}
+
+.skbn-ttd .hc-ttd-nama {
+  margin-top: 58px;
+  border-top: none;
+}
+
+.skbn-draf {
+  position: absolute;
+  top: 300px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 42px;
+  font-weight: 700;
+  color: rgba(200, 0, 0, 0.12);
+  transform: rotate(-18deg);
+  pointer-events: none;
+  letter-spacing: 0.08em;
+}
