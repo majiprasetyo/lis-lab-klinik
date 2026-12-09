@@ -86,6 +86,13 @@ export function canLihatRekapKritis(user) {
   return isAdmin(user) || ["validator", "mutu", "pimpinan"].includes(user?.lab_role);
 }
 
+/** Terbitkan Surat Keterangan Bebas Narkoba (selaras IZIN_TULIS.SuratKeterangan). */
+export function canTerbitkanSkbn(user) {
+  return (
+    isAdmin(user) || ["pendaftaran", "validator", "pimpinan", "dokter"].includes(user?.lab_role)
+  );
+}
+
 /** Serah hasil kepada pasien/keluarga/pengirim. */
 export function canSerahHasil(user) {
   return isAdmin(user) || user?.lab_role === "pendaftaran";

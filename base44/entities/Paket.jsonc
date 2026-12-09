@@ -42,6 +42,7 @@
         "Urinalisis",
         "Mikrobiologi / Parasitologi",
         "Feses",
+        "Toksikologi / NAPZA",
         "Lainnya"
       ],
       "enumColors": [
@@ -51,6 +52,7 @@
         "green",
         "gray",
         "yellow",
+        "orange",
         "gray"
       ]
     },

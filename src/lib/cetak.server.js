@@ -120,9 +120,11 @@ export async function muatCetak(base44, { order_id }) {
         bagian: it.bagian || "Lain-lain",
         lab_rujukan: it.lab_rujukan || "",
         metode: test?.metode || "",
+        tes_narkoba: !!test?.tes_narkoba,
         hasil: hasil
           ? {
               id: hasil.id,
+              status: hasil.status || "",
               nilai: teksHasil(hasil),
               satuan: hasil.satuan || "",
               flag: hasil.flag || "",

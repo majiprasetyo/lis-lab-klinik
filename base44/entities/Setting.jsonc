@@ -162,6 +162,11 @@
       "title": "Format nomor surat",
       "default": "{urut}/LAB/{bulan_romawi}/{tahun}"
     },
+    "format_nomor_skbn": {
+      "type": "string",
+      "title": "Format nomor Surat Keterangan Bebas Narkoba",
+      "default": "{urut}/SKBN/LAB/{bulan_romawi}/{tahun}"
+    },
     "is_deleted": {
       "type": "boolean",
       "default": false,

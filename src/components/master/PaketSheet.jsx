@@ -35,6 +35,7 @@ const BAGIAN = [
   "Imunoserologi",
   "Molekuler",
   "Mikrobiologi",
+  "Toksikologi",
 ];
 
 /** Formulir paket pemeriksaan (master). */

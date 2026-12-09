@@ -37,7 +37,11 @@ function VerifikasiPage() {
           UPTD Laboratorium Kesehatan
         </p>
         <p className="text-[12px] text-muted-foreground">Kabupaten Purwakarta</p>
-        <h1 className="mt-2 text-lg font-bold">Verifikasi keaslian hasil</h1>
+        <h1 className="mt-2 text-lg font-bold">
+          {data?.jenis === "skbn"
+            ? "Verifikasi Surat Keterangan Bebas Narkoba"
+            : "Verifikasi keaslian hasil"}
+        </h1>
       </div>
 
       {!data ? (
@@ -71,20 +75,35 @@ function VerifikasiPage() {
               </p>
               <p className="text-[11px]">
                 {data.status === "asli"
-                  ? "Lembar hasil ini sesuai dengan data laboratorium."
-                  : `${data.jumlah_revisi} hasil dikoreksi setelah lembar ini dicetak.`}
+                  ? data.jenis === "skbn"
+                    ? "Surat ini diterbitkan oleh sistem laboratorium."
+                    : "Lembar hasil ini sesuai dengan data laboratorium."
+                  : `${data.jumlah_revisi} hasil dikoreksi setelah ${data.jenis === "skbn" ? "surat" : "lembar"} ini dicetak.`}
               </p>
             </div>
           </div>
 
-          <div className="mt-3">
-            <Baris label="No. Laboratorium" value={<span className="tnum">{data.no_lab}</span>} />
-            <Baris label="Nama pasien" value={data.nama_samaran} />
-            <Baris label="Tanggal validasi" value={formatTanggalWaktu(data.waktu_validasi)} />
-            <Baris label="Validator" value={data.validator_nama} />
-            <Baris label="Cetak ke-" value={data.versi_cetak} />
-            <Baris label="Waktu cetak" value={formatTanggalWaktu(data.waktu_cetak)} />
-          </div>
+          {data.jenis === "skbn" ? (
+            <div className="mt-3">
+              <Baris label="Nomor surat" value={<span className="tnum">{data.nomor_surat}</span>} />
+              <Baris label="No. Laboratorium" value={<span className="tnum">{data.no_lab}</span>} />
+              <Baris label="Nama" value={data.nama_samaran} />
+              <Baris label="Kesimpulan" value={data.kesimpulan} />
+              <Baris label="Keperluan" value={data.keperluan || "—"} />
+              <Baris label="Penandatangan" value={data.penandatangan_nama} />
+              <Baris label="Cetak ke-" value={data.versi_cetak} />
+              <Baris label="Waktu terbit" value={formatTanggalWaktu(data.waktu_cetak)} />
+            </div>
+          ) : (
+            <div className="mt-3">
+              <Baris label="No. Laboratorium" value={<span className="tnum">{data.no_lab}</span>} />
+              <Baris label="Nama pasien" value={data.nama_samaran} />
+              <Baris label="Tanggal validasi" value={formatTanggalWaktu(data.waktu_validasi)} />
+              <Baris label="Validator" value={data.validator_nama} />
+              <Baris label="Cetak ke-" value={data.versi_cetak} />
+              <Baris label="Waktu cetak" value={formatTanggalWaktu(data.waktu_cetak)} />
+            </div>
+          )}
 
           <p className="mt-3 text-[11px] leading-snug text-muted-foreground">
             Halaman ini hanya menampilkan status keaslian. Nilai hasil pemeriksaan tidak

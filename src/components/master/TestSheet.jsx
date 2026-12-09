@@ -48,6 +48,7 @@ const KOSONG = {
   kode_elabkesda: "",
   opsi_hasil: "",
   nilai_normal_teks: "",
+  tes_narkoba: false,
 };
 
 /** Teks bebas (satu opsi per baris atau dipisah koma) → daftar opsi hasil. */
@@ -66,6 +67,7 @@ const BAGIAN = [
   "Imunoserologi",
   "Molekuler",
   "Mikrobiologi",
+  "Toksikologi",
 ];
 
 export function TestSheet({ open, onOpenChange, test, onSaved }) {
@@ -111,6 +113,7 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
             kode_elabkesda: test.kode_elabkesda || "",
             opsi_hasil: Array.isArray(test.opsi_hasil) ? test.opsi_hasil.join("\n") : "",
             nilai_normal_teks: test.nilai_normal_teks || "",
+            tes_narkoba: !!test.tes_narkoba,
           }
         : KOSONG
     );
@@ -166,6 +169,7 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
             kode_elabkesda: (form.kode_elabkesda || "").trim(),
             opsi_hasil: keOpsi(form.opsi_hasil),
             nilai_normal_teks: (form.nilai_normal_teks || "").trim(),
+            tes_narkoba: !!form.tes_narkoba,
           },
         },
       });
@@ -226,6 +230,19 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
               />
             </Field>
           </div>
+
+          <Field
+            label="Parameter tes narkoba"
+            hint="Bila ya, hasil tes ini menjadi dasar Surat Keterangan Bebas Narkoba (semua parameter narkoba harus Negatif). Sebaiknya bertipe hasil kualitatif dengan opsi Negatif / Positif."
+          >
+            <Select
+              value={form.tes_narkoba ? "ya" : "tidak"}
+              onChange={(e) => set("tes_narkoba", e.target.value === "ya")}
+            >
+              <option value="tidak">Bukan parameter narkoba</option>
+              <option value="ya">Ya — parameter tes narkoba (NAPZA)</option>
+            </Select>
+          </Field>
 
           <div className="space-y-2 rounded border border-border bg-muted/40 p-3">
             <div className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">

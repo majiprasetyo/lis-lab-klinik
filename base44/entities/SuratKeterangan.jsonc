@@ -1,0 +1,229 @@
+{
+  "name": "SuratKeterangan",
+  "type": "object",
+  "properties": {
+    "jenis": {
+      "type": "string",
+      "title": "Jenis surat",
+      "enum": [
+        "bebas_narkoba"
+      ],
+      "enumColors": [
+        "green"
+      ],
+      "default": "bebas_narkoba"
+    },
+    "nomor_surat": {
+      "type": "string",
+      "title": "Nomor surat"
+    },
+    "tahun": {
+      "type": "number",
+      "title": "Tahun penomoran"
+    },
+    "urut": {
+      "type": "number",
+      "title": "Nomor urut dalam tahun"
+    },
+    "order_id": {
+      "type": "string",
+      "title": "ID order"
+    },
+    "no_lab": {
+      "type": "string",
+      "title": "Nomor laboratorium"
+    },
+    "patient_id": {
+      "type": "string",
+      "title": "ID pasien"
+    },
+    "nama_pasien": {
+      "type": "string",
+      "title": "Nama pasien"
+    },
+    "keperluan": {
+      "type": "string",
+      "title": "Keperluan surat"
+    },
+    "parameter": {
+      "type": "array",
+      "title": "Parameter & hasil saat terbit",
+      "items": {
+        "type": "object",
+        "properties": {
+          "test_kode": {
+            "type": "string"
+          },
+          "test_nama": {
+            "type": "string"
+          },
+          "nilai": {
+            "type": "string"
+          },
+          "metode": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "penandatangan_staff_id": {
+      "type": "string",
+      "title": "ID staf penandatangan"
+    },
+    "penandatangan_nama": {
+      "type": "string",
+      "title": "Nama penandatangan"
+    },
+    "penandatangan_keterangan": {
+      "type": "string",
+      "title": "Jabatan / SIP penandatangan"
+    },
+    "versi_cetak": {
+      "type": "number",
+      "title": "Cetak ke-"
+    },
+    "token_verifikasi": {
+      "type": "string",
+      "title": "Token verifikasi"
+    },
+    "dicetak_oleh_email": {
+      "type": "string",
+      "title": "Diterbitkan oleh (email)"
+    },
+    "waktu_terbit": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu terbit"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "jenis",
+    "nomor_surat",
+    "order_id",
+    "no_lab",
+    "token_verifikasi",
+    "waktu_terbit"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "dokter"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "dokter"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
