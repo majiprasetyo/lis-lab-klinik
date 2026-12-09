@@ -1,0 +1,208 @@
+{
+  "name": "Kolektif",
+  "type": "object",
+  "properties": {
+    "nama_kegiatan": {
+      "type": "string",
+      "title": "Nama kegiatan"
+    },
+    "instansi_id": {
+      "type": "string",
+      "title": "ID instansi"
+    },
+    "instansi_nama": {
+      "type": "string",
+      "title": "Nama instansi"
+    },
+    "tanggal": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal pemeriksaan"
+    },
+    "keperluan": {
+      "type": "string",
+      "title": "Keperluan surat keterangan"
+    },
+    "dokter_pengirim": {
+      "type": "string",
+      "title": "Penanggung jawab / dokter pengirim"
+    },
+    "pengirim_telp": {
+      "type": "string",
+      "title": "Telepon penanggung jawab"
+    },
+    "nomor_surat": {
+      "type": "string",
+      "title": "Nomor surat permintaan"
+    },
+    "lokasi_pengambilan": {
+      "type": "string",
+      "title": "Lokasi pengambilan sampel"
+    },
+    "catatan": {
+      "type": "string",
+      "title": "Catatan"
+    },
+    "items": {
+      "type": "array",
+      "title": "Pemeriksaan untuk setiap peserta",
+      "items": {
+        "type": "object",
+        "properties": {
+          "test_kode": {
+            "type": "string"
+          },
+          "test_nama": {
+            "type": "string"
+          },
+          "paket_kode": {
+            "type": "string"
+          },
+          "paket_id": {
+            "type": "string"
+          },
+          "paket_nama": {
+            "type": "string"
+          },
+          "bagian": {
+            "type": "string"
+          },
+          "jenis_spesimen": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "jumlah_peserta": {
+      "type": "number",
+      "default": 0,
+      "title": "Jumlah peserta terdaftar"
+    },
+    "dibuat_oleh_email": {
+      "type": "string",
+      "title": "Dibuat oleh"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu dihapus"
+    },
+    "deleted_by": {
+      "type": "string",
+      "title": "Dihapus oleh"
+    }
+  },
+  "required": [
+    "nama_kegiatan",
+    "instansi_id",
+    "tanggal"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "kasir"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "dokter"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

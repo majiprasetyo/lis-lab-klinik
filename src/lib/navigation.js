@@ -78,6 +78,15 @@ export const NAV_ITEMS = [
   { to: "/", label: "Beranda", icon: LayoutDashboard },
   { to: "/antrean", label: "Panggil Antrean", icon: Megaphone, visible: canRegister },
   { to: "/pendaftaran", label: "Pendaftaran & Order", icon: ClipboardPlus, visible: canRegister },
+  {
+    to: "/kolektif",
+    label: "MCU / Kolektif Instansi",
+    icon: UsersRound,
+    visible: (u) =>
+      canRegister(u) ||
+      canLihatKasir(u) ||
+      ["analis", "validator", "pimpinan", "dokter"].includes(u?.lab_role),
+  },
   { to: "/konsul", label: "Konsul Dokter Jaga", icon: Stethoscope, visible: canKonsul },
   { to: "/sampling", label: "Sampling", icon: Droplets, visible: canHandleSpecimen },
   {
