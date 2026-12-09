@@ -1,5 +1,6 @@
 // Alur hasil pemeriksaan: input, verifikasi, validasi, koreksi, dan lapor kritis.
 // Semua penulisan lewat auditedWrite (waktu & pelaku diisi server).
+import { tanpaSpesimen } from "@/lib/spesimen";
 import { auditedWrite } from "@/lib/lab.server";
 import { bolehSelesaikan } from "@/lib/selesai.server";
 import { cekBlokirQc } from "@/lib/qc.server";
@@ -256,7 +257,7 @@ export async function muatHasilKerja(base44, { order_id }) {
       const hasil = perItem.get(it.id) || null;
       return {
         ...rakitItem(order, it, hasil, konf, usia, prev),
-        spesimenDiterima: terima.has(it.jenis_spesimen),
+        spesimenDiterima: tanpaSpesimen(it.jenis_spesimen) || terima.has(it.jenis_spesimen),
         laporan: hasil ? petaLaporan.get(hasil.id) || null : null,
         riwayat: daftarHasil
           .filter((h) => h.order_item_id === it.id)

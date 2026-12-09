@@ -1,5 +1,6 @@
 // Orkestrasi integrasi SATUSEHAT: pengaturan, koneksi, pencarian IHS,
 // pratinjau, pengiriman per order, koreksi, dan ringkasan halaman.
+import { tanpaSpesimen } from "@/lib/spesimen";
 import { auditedWrite } from "@/lib/lab.server";
 import { BAWAAN_SATUSEHAT as BAWAAN_URL, LABEL_LINGKUNGAN as LABEL, LABEL_STATUS_KIRIM } from "@/lib/satusehat";
 import {
@@ -626,6 +627,8 @@ function specUntukHasil(r, d, peta) {
   const item =
     d.items.find((i) => i.id === r.order_item_id) ||
     d.items.find((i) => teks(i.test_kode).toUpperCase() === teks(r.test_kode).toUpperCase());
+  // Pemeriksaan langsung tidak punya spesimen: jangan ditautkan ke spesimen lain.
+  if (tanpaSpesimen(item?.jenis_spesimen)) return null;
   const jenis = teks(item?.jenis_spesimen).toLowerCase();
   const cocok = jenis
     ? d.specimens.find((s) => teks(s.jenis_spesimen).toLowerCase() === jenis)

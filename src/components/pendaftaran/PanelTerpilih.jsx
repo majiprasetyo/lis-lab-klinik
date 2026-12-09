@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { rupiah } from "@/lib/format";
+import { jumlahLabel } from "@/lib/spesimen";
 
 /** Daftar pemeriksaan terpilih: kolom kanan (desktop) / bar bawah (layar sempit). */
 export function PanelTerpilih({
@@ -135,7 +136,7 @@ export function PanelTerpilih({
               Label spesimen
             </p>
             <p className="text-[11px] leading-snug text-foreground">
-              {spesimen.length} label ·{" "}
+              {jumlahLabel(spesimen.map(([sp]) => sp))} label ·{" "}
               {spesimen.map(([sp, n]) => `${sp} (${n})`).join(" · ")}
             </p>
           </div>
@@ -165,7 +166,7 @@ export function PanelTerpilih({
         <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-border bg-card px-3 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.08)]">
           <div className="min-w-0 flex-1">
             <p className="truncate text-[11px] font-semibold">
-              {tes.length} tes · {spesimen.length} label
+              {tes.length} tes · {jumlahLabel(spesimen.map(([sp]) => sp))} label
             </p>
             <p className="tnum text-[11px] text-muted-foreground">Rp {rupiah(total)}</p>
           </div>

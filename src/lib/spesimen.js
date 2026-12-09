@@ -55,6 +55,32 @@ export function barcodeSpesimen(noLab, kode) {
   return `${noLab}-${kode}`;
 }
 
+/**
+ * Pemeriksaan langsung tanpa spesimen (mis. tinggi/berat badan, tensi, tes Ishihara):
+ * ditandai lewat Jenis spesimen di master pemeriksaan. Item seperti ini tidak dibuatkan
+ * spesimen/label dan langsung tampil di worklist setelah order dibayar.
+ */
+export const JENIS_TANPA_SPESIMEN = "Tanpa spesimen (pemeriksaan langsung)";
+
+export function tanpaSpesimen(jenis) {
+  return /^tanpa\s+spesimen/i.test(String(jenis || "").trim());
+}
+
+/** Jumlah label = jumlah kelompok jenis spesimen, kecuali pemeriksaan tanpa spesimen. */
+export function jumlahLabel(jenisList = []) {
+  return jenisList.filter((j) => !tanpaSpesimen(j)).length;
+}
+
+/** Status order yang sudah lolos pembayaran — item tanpa spesimen boleh dikerjakan. */
+export const STATUS_SIAP_PERIKSA = [
+  "sampling",
+  "diterima",
+  "diperiksa",
+  "selesai",
+  "diserahkan",
+  "perlu_sampel_ulang",
+];
+
 /** Kelompokkan item pemeriksaan per jenis spesimen — sama dengan pengelompokan label. */
 export function kelompokSpesimen(items = []) {
   const map = new Map();
@@ -73,7 +99,8 @@ export function kelompokSpesimen(items = []) {
 /** Rencana spesimen sebuah order: satu per jenis spesimen, barcode unik. */
 export function rencanaSpesimen(noLab, items = []) {
   const dipakai = new Set();
-  return kelompokSpesimen(items).map((g) => {
+  const perluSpesimen = items.filter((it) => !tanpaSpesimen(it.jenis_spesimen));
+  return kelompokSpesimen(perluSpesimen).map((g) => {
     const kode = kodeSpesimen(g.jenis, dipakai);
     return {
       jenis_spesimen: g.jenis,

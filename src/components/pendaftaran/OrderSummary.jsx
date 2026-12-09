@@ -8,6 +8,7 @@ import { rupiah } from "@/lib/format";
 import { namaBersapaan } from "@/lib/pasien";
 import { LABEL_LAYANAN_BPJS } from "@/lib/frekuensi-bpjs";
 import { metaPcare } from "@/lib/pcare";
+import { jumlahLabel, tanpaSpesimen } from "@/lib/spesimen";
 
 const BIAYA_KOSONG = { total: 0, paket: [], satuan: { jumlah: 0, total: 0 } };
 
@@ -138,7 +139,7 @@ export function OrderSummary({
         <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
           {konsul
             ? "Pemeriksaan"
-            : `Pemeriksaan · ${tes.length} tes · ${spesimen.length} label`}
+            : `Pemeriksaan · ${tes.length} tes · ${jumlahLabel(spesimen.map(([sp]) => sp))} label`}
         </p>
         {konsul ? (
           <p className="mt-1 text-[12px] text-muted-foreground">
@@ -155,13 +156,15 @@ export function OrderSummary({
                   {daftar.map((t) => (
                     <li key={t.kode} className="flex items-center gap-1.5">
                       <span className="min-w-0 flex-1 truncate text-[11px]">{t.nama}</span>
-                      <Input
-                        className="h-6 w-[62px] px-1 text-[11px]"
-                        value={volume[t.kode] ?? ""}
-                        onChange={(e) => onVolume(t.kode, e.target.value)}
-                        placeholder="Vol"
-                        aria-label={`Volume spesimen ${t.nama}`}
-                      />
+                      {tanpaSpesimen(sp) ? null : (
+                        <Input
+                          className="h-6 w-[62px] px-1 text-[11px]"
+                          value={volume[t.kode] ?? ""}
+                          onChange={(e) => onVolume(t.kode, e.target.value)}
+                          placeholder="Vol"
+                          aria-label={`Volume spesimen ${t.nama}`}
+                        />
+                      )}
                     </li>
                   ))}
                 </ul>

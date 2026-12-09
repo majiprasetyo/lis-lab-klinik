@@ -1,3 +1,4 @@
+import { STATUS_SIAP_PERIKSA, tanpaSpesimen } from "@/lib/spesimen";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ClipboardCheck } from "lucide-react";
@@ -94,11 +95,14 @@ function WorklistPage() {
               )
               .map((s) => s.jenis_spesimen)
           );
-          if (!jenisTerima.size) return null;
+          // Pemeriksaan langsung (tanpa spesimen) siap dikerjakan begitu order dibayar.
+          const siapLangsung = STATUS_SIAP_PERIKSA.includes(order.status);
           const milik = items.filter(
             (i) =>
               i.order_id === order.id &&
-              (jenisTerima.has(i.jenis_spesimen) || (!i.jenis_spesimen && jenisTerima.size))
+              (tanpaSpesimen(i.jenis_spesimen)
+                ? siapLangsung
+                : jenisTerima.has(i.jenis_spesimen) || (!i.jenis_spesimen && jenisTerima.size > 0))
           );
           if (!milik.length) return null;
           return { ...order, daftarItem: milik, hasilMap };
@@ -262,7 +266,7 @@ function WorklistPage() {
     <div>
       <PageHeader
         title="Worklist Hasil"
-        description="Pemeriksaan dengan spesimen diterima · cito di atas dan ditandai merah"
+        description="Pemeriksaan dengan spesimen diterima, plus pemeriksaan langsung tanpa spesimen yang sudah dibayar · cito di atas dan ditandai merah"
       />
 
       <div className="mb-3 flex flex-wrap items-end gap-2 rounded border border-border bg-card p-2">
@@ -298,7 +302,7 @@ function WorklistPage() {
 
       <DataTable
         title="Worklist pemeriksaan"
-        meta={`${tampil.length} order dengan spesimen diterima`}
+        meta={`${tampil.length} order siap diperiksa`}
         filters={STATUS.map((s) => ({ key: s.key, label: s.label, count: hitung(s.key) }))}
         activeFilter={status}
         onFilterChange={setStatus}
@@ -312,7 +316,7 @@ function WorklistPage() {
         onRowClick={(r) => navigate({ to: "/input-hasil/$orderId", params: { orderId: r.id } })}
         exportName="worklist-hasil"
         emptyTitle="Tidak ada pemeriksaan"
-        emptyText="Ubah rentang tanggal, bagian, atau status — worklist hanya memuat order dengan spesimen diterima."
+        emptyText="Ubah rentang tanggal, bagian, atau status — worklist hanya memuat order dengan spesimen diterima atau pemeriksaan langsung yang sudah dibayar."
       />
     </div>
   );
