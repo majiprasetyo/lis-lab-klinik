@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertCircle, Loader2, Search } from "lucide-react";
+import { AlertCircle, Loader2, Search, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/common/Field";
 import { formatTanggal } from "@/lib/format";
@@ -14,15 +14,27 @@ import {
   kunjunganPasienFn,
 } from "@/lib/server-fns";
 
-const PESAN_PANJANG = "Masukkan 16 digit NIK atau 13 digit No. Kartu BPJS.";
+const PESAN_TIDAK_ADA =
+  "Tidak ada pasien yang cocok. Ketik 16 digit NIK atau 13 digit No. Kartu BPJS untuk cek data BPJS, atau daftarkan sebagai pasien baru.";
+
+/** Teks berisi angka saja (spasi/titik/strip diabaikan) → deret angkanya; selain itu "". */
+function angkaSaja(teks) {
+  const t = String(teks || "").trim();
+  return /^[\d\s.-]+$/.test(t) ? t.replace(/\D/g, "") : "";
+}
 
 /**
- * Cari pasien dengan NIK (16 digit) atau No. Kartu BPJS (13 digit).
- * Urutan: database LIS lebih dulu, lalu PCare bila penjamin BPJS atau tidak ditemukan di LIS.
+ * Satu kotak pencarian pasien:
+ * - 16 digit (NIK) / 13 digit (No. Kartu BPJS) → cari pasti di LIS, lalu PCare bila perlu;
+ * - nama / no. RM / sebagian NIK → saran langsung dari pasien LIS saat mengetik.
  */
 export function CariPasienKunci({
   penjamin,
   patient,
+  patients = [],
+  memuatPasien,
+  onClear,
+  onNew,
   bolehCek,
   onPilihPasien,
   onPasienBaru,
@@ -37,42 +49,91 @@ export function CariPasienKunci({
   const muatKunjungan = useServerFn(kunjunganPasienFn);
 
   const [kunci, setKunci] = useState("");
+  const [fokusDaftar, setFokusDaftar] = useState(0);
   const [memuat, setMemuat] = useState(false);
   const [pesan, setPesan] = useState("");
   const [daftar, setDaftar] = useState([]);
   const [kunjungan, setKunjungan] = useState([]);
-  const [dariCari, setDariCari] = useState(false);
   const [pcare, setPcare] = useState(null);
   const [baru, setBaru] = useState(false);
+  /** Pasien LIS dengan NIK / no. kartu yang sedang diketik (dicek otomatis). */
+  const [terdaftar, setTerdaftar] = useState({ kunci: "", pasien: [] });
 
   async function pilih(p) {
     setDaftar([]);
     setBaru(false);
-    setDariCari(true);
+    setKunci("");
     onPilihPasien?.(p);
     onFokus?.("sumber");
-    try {
-      const rows = await muatKunjungan({ data: { patient_id: p.id } });
-      setKunjungan(rows || []);
-    } catch {
-      setKunjungan([]);
-    }
   }
+
+  // Riwayat kunjungan pasien terpilih (dari kotak cari maupun dari tempat lain).
+  useEffect(() => {
+    let hidup = true;
+    setKunjungan([]);
+    if (!patient?.id) return undefined;
+    muatKunjungan({ data: { patient_id: patient.id } })
+      .then((rows) => hidup && setKunjungan(rows || []))
+      .catch(() => hidup && setKunjungan([]));
+    return () => {
+      hidup = false;
+    };
+  }, [patient?.id, muatKunjungan]);
+
+  const angkaKetik = angkaSaja(kunci);
+  const nomorKunci = angkaKetik.length === 16 || angkaKetik.length === 13;
+
+  /** Saran langsung dari pasien LIS (nama, no. RM, NIK, kartu BPJS). */
+  const saran = useMemo(() => {
+    const kata = kunci.trim().toLowerCase();
+    if (kata.length < 2 || nomorKunci) return [];
+    const angkaKata = angkaSaja(kata);
+    const sudah = new Set();
+    return patients
+      .filter((p) => (p.id && !sudah.has(p.id) ? sudah.add(p.id) : false))
+      .filter((p) =>
+        [p.nama, p.no_rm, p.nik, p.no_kartu_bpjs].some((v) => {
+          const isi = String(v || "").toLowerCase();
+          return isi.includes(kata) || (angkaKata.length >= 4 && isi.includes(angkaKata));
+        })
+      )
+      .slice(0, 8);
+  }, [patients, kunci, nomorKunci]);
+
+  useEffect(() => setFokusDaftar(0), [kunci]);
+
+  // NIK 16 digit / kartu 13 digit lengkap: langsung cek apakah sudah terdaftar di LIS.
+  useEffect(() => {
+    if (patient || !nomorKunci) return undefined;
+    let hidup = true;
+    const t = setTimeout(() => {
+      cariKunci({ data: { kunci: angkaKetik } })
+        .then((res) => hidup && setTerdaftar({ kunci: angkaKetik, pasien: res?.pasien || [] }))
+        .catch(() => hidup && setTerdaftar({ kunci: "", pasien: [] }));
+    }, 250);
+    return () => {
+      hidup = false;
+      clearTimeout(t);
+    };
+  }, [patient, nomorKunci, angkaKetik, cariKunci]);
+
+  const sudahTerdaftar = nomorKunci && terdaftar.kunci === angkaKetik ? terdaftar.pasien : [];
+  const jenisNomor = angkaKetik.length === 16 ? "NIK" : "No. Kartu BPJS";
 
   async function jalankan(e) {
     e?.preventDefault();
-    const angka = kunci.replace(/\D/g, "");
+    const angka = angkaKetik;
     setPesan("");
-    setPcare(null);
-    setBaru(false);
-    setKunjungan([]);
-    setDariCari(false);
 
-    if (angka.length !== 16 && angka.length !== 13) {
-      setDaftar([]);
-      setPesan(PESAN_PANJANG);
+    // Bukan NIK/kartu lengkap: pakai saran pasien LIS.
+    if (!nomorKunci) {
+      if (saran.length) await pilih(saran[Math.min(fokusDaftar, saran.length - 1)]);
+      else if (kunci.trim()) setPesan(PESAN_TIDAK_ADA);
       return;
     }
+
+    setPcare(null);
+    setBaru(false);
 
     setMemuat(true);
     try {
@@ -137,37 +198,163 @@ export function CariPasienKunci({
 
   return (
     <div className="space-y-2">
-      <form onSubmit={jalankan} className="flex flex-wrap items-end gap-2">
-        <label className="min-w-0 flex-1">
-          <span className="mb-1 block text-[12px] font-semibold text-foreground">
-            NIK / No. Kartu BPJS
+      {patient ? (
+        <div className="flex items-center justify-between gap-2 rounded border border-teal-200 bg-teal-50/60 px-2.5 py-1.5 text-[12px]">
+          <span className="min-w-0 truncate">
+            Pasien terpilih: <b>{patient.nama}</b>
+            <span className="tnum text-muted-foreground"> · {patient.no_rm || "tanpa RM"}</span>
           </span>
-          <span className="relative block">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              className="tnum pl-7"
-              value={kunci}
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="16 digit NIK atau 13 digit No. Kartu BPJS"
-              onChange={(e) => setKunci(e.target.value.replace(/\D/g, "").slice(0, 16))}
-            />
-          </span>
-        </label>
-        <Button
-          type="submit"
-          size="sm"
-          className="h-9 shrink-0 gap-1.5 text-[12px]"
-          disabled={memuat}
+          <button
+            type="button"
+            onClick={() => {
+              setPcare(null);
+              setDaftar([]);
+              onClear?.();
+            }}
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded border border-border bg-white px-2.5 text-[12px] font-semibold hover:bg-muted"
+          >
+            <X className="h-3.5 w-3.5" />
+            Ganti pasien
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={jalankan} className="flex flex-wrap items-end gap-2">
+          <label className="min-w-[14rem] flex-1">
+            <span className="mb-1 block text-[12px] font-semibold text-foreground">
+              Cari pasien
+            </span>
+            <span className="relative block">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                className="tnum h-10 pl-8"
+                value={kunci}
+                autoComplete="off"
+                enterKeyHint="search"
+                aria-describedby="petunjuk-cari-pasien"
+                placeholder="Nama, RM, NIK, atau no. BPJS"
+                onChange={(e) => {
+                  setKunci(e.target.value.slice(0, 80));
+                  setPesan("");
+                }}
+                onKeyDown={(e) => {
+                  if (!saran.length) return;
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setFokusDaftar((i) => Math.min(i + 1, saran.length - 1));
+                  } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setFokusDaftar((i) => Math.max(i - 1, 0));
+                  }
+                }}
+              />
+            </span>
+          </label>
+          <div className="flex gap-2">
+            <Button type="submit" className="h-10 gap-1.5 text-[13px]" disabled={memuat}>
+              {memuat ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Search className="h-4 w-4" />
+              )}
+              Cari
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 gap-1.5 text-[13px]"
+              disabled={sudahTerdaftar.length > 0}
+              title={
+                sudahTerdaftar.length
+                  ? `${jenisNomor} sudah terdaftar — pilih pasien yang ada`
+                  : undefined
+              }
+              onClick={() => onNew?.()}
+            >
+              <UserPlus className="h-4 w-4" />
+              Pasien baru
+            </Button>
+          </div>
+          <p id="petunjuk-cari-pasien" className="w-full text-[11.5px] text-muted-foreground">
+            {nomorKunci
+              ? angkaKetik.length === 16
+                ? "Tekan Cari untuk cek NIK di LIS & BPJS."
+                : "Tekan Cari untuk cek peserta BPJS."
+              : "NIK 16 digit / kartu 13 digit ikut dicek ke BPJS."}
+          </p>
+        </form>
+      )}
+
+      {!patient && sudahTerdaftar.length && daftar.length < 2 ? (
+        <div
+          role="alert"
+          className="rounded border border-red-300 bg-red-50 px-2.5 py-2 text-[12px] text-red-900"
         >
-          {memuat ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Search className="h-3.5 w-3.5" />
-          )}
-          Cari
-        </Button>
-      </form>
+          <p className="flex items-start gap-1.5 font-semibold">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              {jenisNomor} {angkaKetik} sudah terdaftar
+              {sudahTerdaftar.length > 1
+                ? ` pada ${sudahTerdaftar.length} pasien (kemungkinan data ganda)`
+                : ""}
+              . Pilih pasien di bawah — tidak bisa dibuat pasien baru.
+            </span>
+          </p>
+          <ul className="mt-1.5 divide-y divide-red-200 rounded border border-red-200 bg-white">
+            {sudahTerdaftar.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onClick={() => pilih(p)}
+                  className="flex min-h-11 w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-foreground hover:bg-accent"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13.5px] font-semibold">{p.nama}</span>
+                    <span className="tnum block text-[11.5px] text-muted-foreground">
+                      {p.no_rm || "tanpa RM"} · {formatTanggal(p.tgl_lahir)} · {p.jenis_kelamin}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[12px] font-semibold text-primary">
+                    Pilih pasien ini
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {!patient && memuatPasien && kunci.trim().length >= 2 && !nomorKunci ? (
+        <p className="px-1 text-[12px] text-muted-foreground">Memuat data pasien…</p>
+      ) : null}
+
+      {!patient && saran.length ? (
+        <ul
+          className="divide-y divide-border rounded border border-border bg-card"
+          aria-label="Pasien yang cocok"
+        >
+          {saran.map((p, i) => (
+            <li key={p.id}>
+              <button
+                type="button"
+                onClick={() => pilih(p)}
+                className={
+                  "flex min-h-11 w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left hover:bg-accent " +
+                  (i === fokusDaftar ? "bg-accent" : "")
+                }
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-[13.5px] font-semibold">{p.nama}</span>
+                  <span className="tnum block text-[11.5px] text-muted-foreground">
+                    {p.no_rm || "tanpa RM"} · {formatTanggal(p.tgl_lahir)} · {p.jenis_kelamin}
+                    {p.nik ? ` · NIK ${p.nik}` : ""}
+                  </span>
+                </span>
+                <span className="shrink-0 text-[12px] font-semibold text-primary">Pilih</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {pesan ? (
         <p className="flex items-start gap-1.5 rounded border border-amber-300 bg-amber-50 px-2 py-1.5 text-[12px] text-amber-900">
@@ -205,9 +392,7 @@ export function CariPasienKunci({
 
       {baru ? (
         <div className="rounded border border-dashed border-border bg-muted/60 px-2.5 py-2">
-          <p className="text-[12px] font-semibold text-foreground">
-            Pasien baru — isi data manual
-          </p>
+          <p className="text-[12px] font-semibold text-foreground">Pasien baru — isi data manual</p>
           <p className="text-[11px] text-muted-foreground">
             NIK/kartu tidak ditemukan di data LIS
             {pcare && !pcare.ok ? ` maupun PCare (${pcare.message || "tidak ditemukan"})` : ""}.
@@ -222,9 +407,7 @@ export function CariPasienKunci({
         </p>
       ) : null}
 
-      {patient && dariCari ? (
-        <KartuPasienLama patient={patient} kunjungan={kunjungan} />
-      ) : null}
+      {patient ? <KartuPasienLama patient={patient} kunjungan={kunjungan} /> : null}
 
       {isi && tampilKartu ? (
         <KartuStatusPeserta status={statusPcare} hasil={isi} dariCache={pcare?.dari_cache} />

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Plus, Tags } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/data/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -189,14 +189,22 @@ function MasterPage() {
         description="Daftar pemeriksaan per bagian; klik baris untuk nilai rujukan dan nilai kritis"
         actions={
           boleh ? (
-            <Button
-              size="sm"
-              className="h-8 gap-1.5 text-[12px]"
-              onClick={() => setSheetOpen(true)}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Tambah pemeriksaan
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 text-[12px]">
+                <Link to="/master-pemeriksaan/loinc">
+                  <Tags className="h-3.5 w-3.5" />
+                  Pemetaan LOINC
+                </Link>
+              </Button>
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 text-[12px]"
+                onClick={() => setSheetOpen(true)}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Tambah pemeriksaan
+              </Button>
+            </div>
           ) : null
         }
       />

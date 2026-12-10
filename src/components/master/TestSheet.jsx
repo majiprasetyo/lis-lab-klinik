@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea, num } from "@/components/common/Field";
 import { PilihAlat } from "@/components/common/PilihAlat";
 import { ReferensiTindakanPcare } from "@/components/master/ReferensiTindakanPcare";
+import { PilihLoinc, StatusKodeLoinc } from "@/components/master/PilihLoinc";
 import { daftarAktif } from "@/lib/lab-api";
 import { simpanData } from "@/lib/server-fns";
 import { ATURAN_PROLAMIS, ATURAN_SKRINING } from "@/lib/frekuensi-bpjs";
@@ -418,21 +419,35 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
             ) : null}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Kode LOINC" hint="Untuk SATUSEHAT, mis. 2345-7.">
-              <Input
-                value={form.loinc_code || ""}
-                maxLength={20}
-                onChange={(e) => set("loinc_code", e.target.value)}
-              />
-            </Field>
-            <Field label="Nama LOINC" hint="mis. Glucose [Mass/volume] in Serum.">
-              <Input
-                value={form.loinc_display || ""}
-                maxLength={160}
-                onChange={(e) => set("loinc_display", e.target.value)}
-              />
-            </Field>
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Kode LOINC" hint="Untuk SATUSEHAT, mis. 2345-7.">
+                <Input
+                  value={form.loinc_code || ""}
+                  maxLength={20}
+                  onChange={(e) => set("loinc_code", e.target.value.trim().toUpperCase())}
+                />
+                <span className="mt-1 block">
+                  <StatusKodeLoinc kode={form.loinc_code} />
+                </span>
+              </Field>
+              <Field label="Nama LOINC" hint="mis. Glucose [Mass/volume] in Serum.">
+                <Input
+                  value={form.loinc_display || ""}
+                  maxLength={160}
+                  onChange={(e) => set("loinc_display", e.target.value)}
+                />
+              </Field>
+            </div>
+            <PilihLoinc
+              namaTes={form.nama}
+              spesimen={form.jenis_spesimen}
+              satuan={form.satuan}
+              onPilih={(r) => {
+                set("loinc_code", r.code);
+                set("loinc_display", r.display);
+              }}
+            />
           </div>
 
           <div className="rounded border border-border bg-muted/40 p-3">

@@ -32,7 +32,8 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/common/Field";
-import { cariDuplikatFn, cariPasienNikFn, simpanData } from "@/lib/server-fns";
+import { cariDuplikatFn, cariPasienNikFn, cekNikSatusehatFn, simpanData } from "@/lib/server-fns";
+import { StatusNikSatusehat } from "@/components/pasien/StatusNikSatusehat";
 import { SalinKontakDialog } from "@/components/pasien/SalinKontakDialog";
 import { AlamatFields } from "@/components/pasien/AlamatFields";
 import { TanggalLahirField } from "@/components/pasien/TanggalLahirField";
@@ -82,6 +83,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
   const simpan = useServerFn(simpanData);
   const cari = useServerFn(cariDuplikatFn);
   const cekNikServer = useServerFn(cariPasienNikFn);
+  const cekMpi = useServerFn(cekNikSatusehatFn);
   const [form, setForm] = useState(KOSONG);
   const [duplikat, setDuplikat] = useState(null);
   const [salin, setSalin] = useState(false);
@@ -91,6 +93,8 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
   const [dasar, setDasar] = useState(patient || null);
   const [temuan, setTemuan] = useState(null);
   const [cekNik, setCekNik] = useState(false);
+  /** Hasil cek NIK ke MPI SATUSEHAT: { nik, memuat, hasil }. */
+  const [mpi, setMpi] = useState({ nik: "", memuat: false, hasil: null });
   const [awal, setAwal] = useState("");
   const [tanyaTutup, setTanyaTutup] = useState(false);
   const [infoNik, setInfoNik] = useState(false);
@@ -147,6 +151,31 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
       clearTimeout(t);
     };
   }, [open, form.nik]);
+
+  // NIK 16 digit valid: cek juga ke Master Patient Index SATUSEHAT (baca saja).
+  useEffect(() => {
+    const nik = String(form.nik || "");
+    if (!open || nik.length !== 16 || !nikValid(nik)) {
+      setMpi({ nik: "", memuat: false, hasil: null });
+      return;
+    }
+    let batal = false;
+    setMpi({ nik, memuat: true, hasil: null });
+    const t = setTimeout(async () => {
+      try {
+        const hasil = await cekMpi({ data: { nik } });
+        if (!batal) setMpi({ nik, memuat: false, hasil });
+      } catch (err) {
+        if (!batal) {
+          setMpi({ nik, memuat: false, hasil: { status: "gagal", pesan: err?.message || "" } });
+        }
+      }
+    }, 400);
+    return () => {
+      batal = true;
+      clearTimeout(t);
+    };
+  }, [open, form.nik, cekMpi]);
 
   /** Pakai pasien lama: pilih untuk pendaftaran, atau buka detailnya. */
   function pakaiPasien(p) {
@@ -295,6 +324,9 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
         desa: form.desa || "",
         no_hp: form.no_hp || "",
       };
+      const mpiCocok = mpi.nik === form.nik && mpi.hasil?.status === "ditemukan" && mpi.hasil.ihs;
+      if (mpiCocok) data.ihs_patient_id = mpi.hasil.ihs;
+      else if (dasar && dasar.nik !== form.nik) data.ihs_patient_id = "";
       const res = await simpan({
         data: { tabel: "Patient", aksi: dasar ? "update" : "create", id: dasar?.id, data },
       });
@@ -329,7 +361,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
               {dasar ? `Ubah pasien · ${dasar.no_rm || ""}` : "Pasien baru"}
             </DialogTitle>
             <DialogDescription className="text-[12px]">
-              Isi dari atas ke bawah: NIK, identitas, lalu alamat &amp; kontak.
+              Mulai dari NIK.
             </DialogDescription>
           </DialogHeader>
 
@@ -341,7 +373,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
               </div>
             ) : (
               <p className="rounded border border-dashed border-border px-2 py-1.5 text-[12px] text-muted-foreground">
-                Nomor rekam medis dibuat otomatis (RM-000001) saat data disimpan.
+                No. RM dibuat otomatis saat disimpan.
               </p>
             )}
 
@@ -382,13 +414,12 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                 id="pasien-nik"
                 value={form.nik}
                 inputMode="numeric"
-                placeholder="Ketik 16 digit NIK sesuai KTP/KK"
+                placeholder="16 digit NIK"
                 onChange={(e) => ubahNik(e.target.value)}
               />
               <span className="mt-1 flex items-start justify-between gap-2 text-[11px]">
                 <span className="text-muted-foreground">
-                  Wajib &amp; harus benar — NIK dipakai untuk mencocokkan pasien di SATUSEHAT
-                  Kemenkes. NIK salah = data hasil lab tidak terkirim.
+                  Wajib, sesuai KTP/KK
                 </span>
                 <span
                   className={`tnum shrink-0 font-semibold ${
@@ -415,6 +446,10 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 Memeriksa NIK ke data pasien…
               </p>
+            ) : null}
+
+            {mpi.nik && mpi.nik === form.nik ? (
+              <StatusNikSatusehat memuat={mpi.memuat} hasil={mpi.hasil} />
             ) : null}
 
             {temuan && temuan.id !== dasar?.id ? (
@@ -494,11 +529,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                 </Field>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <Field
-                    label="Tanggal lahir"
-                    required
-                    hint="Tanyakan tanggal lahirnya, atau lihat KTP"
-                  >
+                  <Field label="Tanggal lahir" required>
                     <TanggalLahirField
                       value={form.tgl_lahir || ""}
                       dariNik={dariNik}
@@ -508,11 +539,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                       }}
                     />
                   </Field>
-                  <Field
-                    label="Jenis kelamin"
-                    required
-                    hint="Tanyakan: “Laki-laki atau perempuan?”"
-                  >
+                  <Field label="Jenis kelamin" required>
                     <select
                       className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
                       value={form.jenis_kelamin}
@@ -532,7 +559,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                   <Field
                     label="Status perkawinan"
                     required
-                    hint="Tanyakan: “Sudah menikah atau belum?” — dasar sapaan Ny./Nn."
+                    hint="Untuk sapaan Ny./Nn."
                   >
                     <select
                       className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"

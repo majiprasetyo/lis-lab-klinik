@@ -117,6 +117,9 @@ import {
 } from "@/lib/satusehat.server";
 import { daftarkanLocation, infoDaftarLocation } from "@/lib/satusehat-location.server";
 import { pratinjauSelesaiKunjungan, selesaikanKunjungan } from "@/lib/satusehat-kunjungan.server";
+import { cekNikSatusehat } from "@/lib/satusehat-mpi.server";
+import { cariLoinc } from "@/lib/loinc.server";
+import { simpanLoincMassal, usulkanLoincMassal } from "@/lib/loinc-massal.server";
 import {
   cekDiagnosticReport,
   perbaruiDiagnosticReport,
@@ -209,6 +212,47 @@ export const cariPasienNikFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ nik: z.string().min(16).max(20) }))
   .handler(async ({ data, context }) => cariPasienNik(context.getBase44(), data));
+
+/** Cari kode LOINC / Kemenkes dari daftar LOINC Laboratorium SATUSEHAT. */
+export const cariLoincFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      q: z.string().max(120),
+      spesimen: z.string().max(80).optional(),
+      satuan: z.string().max(40).optional(),
+    })
+  )
+  .handler(async ({ data }) => cariLoinc(data));
+
+/** Usulan LOINC otomatis untuk semua tes aktif (admin/mutu). */
+export const usulkanLoincMassalFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => usulkanLoincMassal(context.getBase44()));
+
+/** Simpan kode LOINC hasil pemetaan massal (maks. 100 tes per panggilan). */
+export const simpanLoincMassalFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      items: z
+        .array(
+          z.object({
+            id: z.string().min(1),
+            loinc_code: z.string().max(20),
+            loinc_display: z.string().max(300),
+          })
+        )
+        .max(100),
+    })
+  )
+  .handler(async ({ data, context }) => simpanLoincMassal(context.getBase44(), data));
+
+/** Cek NIK 16 digit ke Master Patient Index SATUSEHAT (baca saja, cache 10 menit). */
+export const cekNikSatusehatFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ nik: z.string().regex(/^\d{16}$/) }))
+  .handler(async ({ data, context }) => cekNikSatusehat(context.getBase44(), data));
 
 /** Cari pasien lama dengan NIK (16 digit) atau No. Kartu BPJS (13 digit). */
 export const cariPasienKunciFn = createServerFn({ method: "POST" })
