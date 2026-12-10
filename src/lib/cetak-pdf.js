@@ -4,8 +4,8 @@ import { html2canvasRapi } from "./html2canvas-rapi";
 const LEBAR_MM = 210;
 const TINGGI_MM = 297;
 
-/** Render satu node A4 (794px) menjadi berkas PDF A4. */
-export async function unduhPdfA4(node, namaFile) {
+/** Gambar satu node ke dokumen PDF (dipotong per halaman A4 bila terlalu panjang). */
+async function tambahNode(pdf, node, halamanBaru) {
   const canvas = await html2canvasRapi(node, {
     scale: 2,
     backgroundColor: "#ffffff",
@@ -15,37 +15,23 @@ export async function unduhPdfA4(node, namaFile) {
     windowHeight: node.scrollHeight,
   });
 
-  const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-  const tinggiPenuh = (canvas.height * LEBAR_MM) / canvas.width;
-
-  if (tinggiPenuh <= TINGGI_MM) {
-    pdf.addImage(
-      canvas.toDataURL("image/jpeg", 0.95),
-      "JPEG",
-      0,
-      0,
-      LEBAR_MM,
-      tinggiPenuh
-    );
-    pdf.save(namaFile);
-    return;
-  }
-
-  // Potong menjadi beberapa halaman A4.
   const tinggiPotong = Math.floor((canvas.width * TINGGI_MM) / LEBAR_MM);
   let posisi = 0;
-  let halaman = 0;
+  let pertama = true;
   while (posisi < canvas.height) {
     const tinggi = Math.min(tinggiPotong, canvas.height - posisi);
-    const potong = document.createElement("canvas");
-    potong.width = canvas.width;
-    potong.height = tinggi;
-    potong
-      .getContext("2d")
-      .drawImage(canvas, 0, posisi, canvas.width, tinggi, 0, 0, canvas.width, tinggi);
-    if (halaman > 0) pdf.addPage();
+    let gambar = canvas;
+    if (posisi > 0 || tinggi < canvas.height) {
+      gambar = document.createElement("canvas");
+      gambar.width = canvas.width;
+      gambar.height = tinggi;
+      gambar
+        .getContext("2d")
+        .drawImage(canvas, 0, posisi, canvas.width, tinggi, 0, 0, canvas.width, tinggi);
+    }
+    if (halamanBaru || !pertama) pdf.addPage();
     pdf.addImage(
-      potong.toDataURL("image/jpeg", 0.95),
+      gambar.toDataURL("image/jpeg", 0.95),
       "JPEG",
       0,
       0,
@@ -53,7 +39,21 @@ export async function unduhPdfA4(node, namaFile) {
       (tinggi * LEBAR_MM) / canvas.width
     );
     posisi += tinggi;
-    halaman += 1;
+    pertama = false;
+  }
+}
+
+/** Render satu node A4 (794px) menjadi berkas PDF A4. */
+export async function unduhPdfA4(node, namaFile) {
+  return unduhPdfA4Banyak([node], namaFile);
+}
+
+/** Gabungkan beberapa node A4 (mis. surat semua peserta MCU) menjadi satu PDF; tiap node mulai di halaman baru. */
+export async function unduhPdfA4Banyak(nodes, namaFile, onProgres) {
+  const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+  for (let i = 0; i < nodes.length; i += 1) {
+    await tambahNode(pdf, nodes[i], i > 0);
+    onProgres?.(i + 1, nodes.length);
   }
   pdf.save(namaFile);
 }

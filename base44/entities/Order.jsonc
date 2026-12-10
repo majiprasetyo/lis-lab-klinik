@@ -322,6 +322,14 @@
       "type": "string",
       "title": "Info tambahan"
     },
+    "kolektif_id": {
+      "type": "string",
+      "title": "ID pemeriksaan kolektif (MCU)"
+    },
+    "kolektif_nama": {
+      "type": "string",
+      "title": "Nama kegiatan pemeriksaan kolektif"
+    },
     "status": {
       "type": "string",
       "title": "Status order",

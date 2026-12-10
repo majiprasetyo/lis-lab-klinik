@@ -23,6 +23,13 @@ import { daftarKontakFaskes } from "@/lib/faskes.server";
 import { riwayatBpjsPasien } from "@/lib/bpjs.server";
 import { buatOrderLengkap } from "@/lib/order.server";
 import {
+  buatKolektif,
+  muatKolektif,
+  tagihkanKolektif,
+  tambahPesertaKolektif,
+  terbitkanSuratKolektif,
+} from "@/lib/kolektif.server";
+import {
   ambilUlangSpesimen,
   simpanPenyimpanan,
   simpanSampling,
@@ -523,6 +530,74 @@ export const terbitkanSuratFn = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => terbitkanSurat(context.getBase44(), data));
+
+/* ---------- Pemeriksaan kolektif / MCU instansi ---------- */
+
+const ItemKolektif = ItemOrder.omit({ volume_spesimen: true });
+
+export const buatKolektifFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      nama_kegiatan: z.string().trim().min(3, "Isi nama kegiatan").max(160),
+      instansi_id: z.string().min(1, "Pilih instansi").max(80),
+      tanggal: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Isi tanggal pemeriksaan"),
+      keperluan: z.string().max(200).optional(),
+      dokter_pengirim: z.string().trim().min(2, "Isi nama penanggung jawab / dokter pengirim").max(160),
+      pengirim_telp: z.string().trim().min(5, "Isi telepon penanggung jawab").max(40),
+      nomor_surat: z.string().max(80).optional(),
+      lokasi_pengambilan: z.string().max(160).optional(),
+      catatan: z.string().max(1000).optional(),
+      items: z.array(ItemKolektif).min(1, "Pilih minimal satu pemeriksaan").max(60),
+    })
+  )
+  .handler(async ({ data, context }) => buatKolektif(context.getBase44(), data));
+
+export const tambahPesertaKolektifFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      kolektif_id: z.string().min(1),
+      peserta: z
+        .array(
+          z.object({
+            baris: z.number().int(),
+            nama: z.string().trim().min(1).max(160),
+            nik: z.string().max(20).optional(),
+            tgl_lahir: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            jenis_kelamin: z.enum(["L", "P"]),
+            no_hp: z.string().max(30).optional(),
+            alamat: z.string().max(500).optional(),
+          })
+        )
+        .min(1)
+        .max(25),
+    })
+  )
+  .handler(async ({ data, context }) => tambahPesertaKolektif(context.getBase44(), data));
+
+export const muatKolektifFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1) }))
+  .handler(async ({ data, context }) => muatKolektif(context.getBase44(), data));
+
+export const tagihkanKolektifFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ kolektif_id: z.string().min(1) }))
+  .handler(async ({ data, context }) => tagihkanKolektif(context.getBase44(), data));
+
+export const terbitkanSuratKolektifFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      kolektif_id: z.string().min(1),
+      order_ids: z.array(z.string().min(1)).min(1).max(10),
+      jenis: z.enum(["bebas_narkoba", "buta_warna"]),
+      keperluan: z.string().trim().min(3, "Keperluan surat wajib diisi").max(200),
+      penandatangan_staff_id: z.string().max(64).optional(),
+    })
+  )
+  .handler(async ({ data, context }) => terbitkanSuratKolektif(context.getBase44(), data));
 
 export const serahkanHasilFn = createServerFn({ method: "POST" })
   .middleware([requireUser])

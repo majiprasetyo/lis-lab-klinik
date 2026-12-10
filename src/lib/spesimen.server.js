@@ -24,6 +24,11 @@ async function selaraskanOrder(base44, me, order_id) {
   if (!status) return null;
   const order = await svc.entities.Order.get(order_id);
   if (order.status === status) return status;
+  // Order yang sudah berisi hasil (mis. pemeriksaan langsung tanpa spesimen sudah diisi)
+  // tidak diturunkan kembali ke "diterima" saat spesimen lain menyusul diterima.
+  if (status === "diterima" && ["diperiksa", "selesai", "diserahkan"].includes(order.status)) {
+    return order.status;
+  }
   await auditedWrite(base44, {
     tabel: "Order",
     aksi: "update",

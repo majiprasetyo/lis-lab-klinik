@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { isAdmin } from "@/lib/roles";
 import { MODE_KIRIM, FIELD_MCU } from "@/lib/pcare-bridging";
 import { OPSI_DASAR_SURAT } from "@/lib/surat";
+import { JENIS_TANPA_SPESIMEN } from "@/lib/spesimen";
 
 const KOSONG = {
   kode: "",
@@ -485,11 +486,20 @@ export function TestSheet({ open, onOpenChange, test, onSaved }) {
             <Field label="Satuan">
               <Input value={form.satuan} onChange={(e) => set("satuan", e.target.value)} />
             </Field>
-            <Field label="Jenis spesimen">
+            <Field
+              label="Jenis spesimen"
+              hint="Pilih “Tanpa spesimen” untuk pemeriksaan langsung (TB, BB, tensi, Ishihara): tanpa label & sampling."
+            >
               <Input
+                list="jenis-spesimen-pilihan"
                 value={form.jenis_spesimen}
                 onChange={(e) => set("jenis_spesimen", e.target.value)}
               />
+              <datalist id="jenis-spesimen-pilihan">
+                {[JENIS_TANPA_SPESIMEN, "Darah EDTA", "Serum", "Urine", "Feses", "Sputum"].map((v) => (
+                  <option key={v} value={v} />
+                ))}
+              </datalist>
             </Field>
           </div>
 
