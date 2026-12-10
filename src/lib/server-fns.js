@@ -117,6 +117,7 @@ import {
 } from "@/lib/satusehat.server";
 import { daftarkanLocation, infoDaftarLocation } from "@/lib/satusehat-location.server";
 import { pratinjauSelesaiKunjungan, selesaikanKunjungan } from "@/lib/satusehat-kunjungan.server";
+import { cekNikSatusehat } from "@/lib/satusehat-mpi.server";
 import {
   cekDiagnosticReport,
   perbaruiDiagnosticReport,
@@ -209,6 +210,12 @@ export const cariPasienNikFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ nik: z.string().min(16).max(20) }))
   .handler(async ({ data, context }) => cariPasienNik(context.getBase44(), data));
+
+/** Cek NIK 16 digit ke Master Patient Index SATUSEHAT (baca saja, cache 10 menit). */
+export const cekNikSatusehatFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ nik: z.string().regex(/^\d{16}$/) }))
+  .handler(async ({ data, context }) => cekNikSatusehat(context.getBase44(), data));
 
 /** Cari pasien lama dengan NIK (16 digit) atau No. Kartu BPJS (13 digit). */
 export const cariPasienKunciFn = createServerFn({ method: "POST" })

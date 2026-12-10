@@ -32,7 +32,8 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/common/Field";
-import { cariDuplikatFn, cariPasienNikFn, simpanData } from "@/lib/server-fns";
+import { cariDuplikatFn, cariPasienNikFn, cekNikSatusehatFn, simpanData } from "@/lib/server-fns";
+import { StatusNikSatusehat } from "@/components/pasien/StatusNikSatusehat";
 import { SalinKontakDialog } from "@/components/pasien/SalinKontakDialog";
 import { AlamatFields } from "@/components/pasien/AlamatFields";
 import { TanggalLahirField } from "@/components/pasien/TanggalLahirField";
@@ -82,6 +83,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
   const simpan = useServerFn(simpanData);
   const cari = useServerFn(cariDuplikatFn);
   const cekNikServer = useServerFn(cariPasienNikFn);
+  const cekMpi = useServerFn(cekNikSatusehatFn);
   const [form, setForm] = useState(KOSONG);
   const [duplikat, setDuplikat] = useState(null);
   const [salin, setSalin] = useState(false);
@@ -91,6 +93,8 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
   const [dasar, setDasar] = useState(patient || null);
   const [temuan, setTemuan] = useState(null);
   const [cekNik, setCekNik] = useState(false);
+  /** Hasil cek NIK ke MPI SATUSEHAT: { nik, memuat, hasil }. */
+  const [mpi, setMpi] = useState({ nik: "", memuat: false, hasil: null });
   const [awal, setAwal] = useState("");
   const [tanyaTutup, setTanyaTutup] = useState(false);
   const [infoNik, setInfoNik] = useState(false);
@@ -147,6 +151,31 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
       clearTimeout(t);
     };
   }, [open, form.nik]);
+
+  // NIK 16 digit valid: cek juga ke Master Patient Index SATUSEHAT (baca saja).
+  useEffect(() => {
+    const nik = String(form.nik || "");
+    if (!open || nik.length !== 16 || !nikValid(nik)) {
+      setMpi({ nik: "", memuat: false, hasil: null });
+      return;
+    }
+    let batal = false;
+    setMpi({ nik, memuat: true, hasil: null });
+    const t = setTimeout(async () => {
+      try {
+        const hasil = await cekMpi({ data: { nik } });
+        if (!batal) setMpi({ nik, memuat: false, hasil });
+      } catch (err) {
+        if (!batal) {
+          setMpi({ nik, memuat: false, hasil: { status: "gagal", pesan: err?.message || "" } });
+        }
+      }
+    }, 400);
+    return () => {
+      batal = true;
+      clearTimeout(t);
+    };
+  }, [open, form.nik, cekMpi]);
 
   /** Pakai pasien lama: pilih untuk pendaftaran, atau buka detailnya. */
   function pakaiPasien(p) {
@@ -295,6 +324,9 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
         desa: form.desa || "",
         no_hp: form.no_hp || "",
       };
+      const mpiCocok = mpi.nik === form.nik && mpi.hasil?.status === "ditemukan" && mpi.hasil.ihs;
+      if (mpiCocok) data.ihs_patient_id = mpi.hasil.ihs;
+      else if (dasar && dasar.nik !== form.nik) data.ihs_patient_id = "";
       const res = await simpan({
         data: { tabel: "Patient", aksi: dasar ? "update" : "create", id: dasar?.id, data },
       });
@@ -414,6 +446,10 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 Memeriksa NIK ke data pasien…
               </p>
+            ) : null}
+
+            {mpi.nik && mpi.nik === form.nik ? (
+              <StatusNikSatusehat memuat={mpi.memuat} hasil={mpi.hasil} />
             ) : null}
 
             {temuan && temuan.id !== dasar?.id ? (
