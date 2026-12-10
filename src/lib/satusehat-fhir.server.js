@@ -1,5 +1,6 @@
 // Penyusunan data order dan resource FHIR R4 untuk SATUSEHAT.
 import { bacaPengaturan, daftar, teks } from "@/lib/satusehat-api.server";
+import { jenisKode, sistemKode } from "@/lib/loinc";
 
 const SNOMED = "http://snomed.info/sct";
 const UCUM = "http://unitsofmeasure.org";
@@ -262,6 +263,11 @@ export function hitungKekurangan({
     const t = petaTes.get(teks(r.test_kode).toUpperCase());
     if (!teks(t?.loinc_code)) {
       tambah(`loinc:${r.test_kode}`, `Tes ${r.test_nama || r.test_kode} belum punya kode LOINC`);
+    } else if (jenisKode(t.loinc_code) === "salah") {
+      tambah(
+        `loinc:${r.test_kode}`,
+        `Kode LOINC tes ${r.test_nama || r.test_kode} (${teks(t.loinc_code)}) tidak valid`
+      );
     }
   });
 
@@ -581,7 +587,7 @@ export function bentukServiceRequest(item, ctx, encId) {
       coding: loinc
         ? [
             {
-              system: "http://loinc.org",
+              system: sistemKode(loinc),
               code: loinc,
               display: teks(t?.loinc_display) || item.test_nama,
             },
@@ -649,7 +655,7 @@ export function bentukObservasi(r, ctx, encId, { srRef, specimenRef } = {}) {
       coding: loinc
         ? [
             {
-              system: "http://loinc.org",
+              system: sistemKode(loinc),
               code: loinc,
               display: teks(t?.loinc_display) || r.test_nama,
             },

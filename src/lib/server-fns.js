@@ -118,6 +118,7 @@ import {
 import { daftarkanLocation, infoDaftarLocation } from "@/lib/satusehat-location.server";
 import { pratinjauSelesaiKunjungan, selesaikanKunjungan } from "@/lib/satusehat-kunjungan.server";
 import { cekNikSatusehat } from "@/lib/satusehat-mpi.server";
+import { cariLoinc } from "@/lib/loinc.server";
 import {
   cekDiagnosticReport,
   perbaruiDiagnosticReport,
@@ -210,6 +211,18 @@ export const cariPasienNikFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ nik: z.string().min(16).max(20) }))
   .handler(async ({ data, context }) => cariPasienNik(context.getBase44(), data));
+
+/** Cari kode LOINC / Kemenkes dari daftar LOINC Laboratorium SATUSEHAT. */
+export const cariLoincFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      q: z.string().max(120),
+      spesimen: z.string().max(80).optional(),
+      satuan: z.string().max(40).optional(),
+    })
+  )
+  .handler(async ({ data }) => cariLoinc(data));
 
 /** Cek NIK 16 digit ke Master Patient Index SATUSEHAT (baca saja, cache 10 menit). */
 export const cekNikSatusehatFn = createServerFn({ method: "POST" })
