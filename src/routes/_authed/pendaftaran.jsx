@@ -4,7 +4,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
-import { PatientPicker } from "@/components/pendaftaran/PatientPicker";
 import { CariPasienKunci } from "@/components/pendaftaran/CariPasienKunci";
 import { FormPasienBaru } from "@/components/pendaftaran/FormPasienBaru";
 import { DataKlinisForm } from "@/components/pendaftaran/DataKlinisForm";
@@ -589,17 +588,21 @@ function PendaftaranPage() {
         description="Formulir permintaan pemeriksaan (MI 2) · cari pasien, isi data klinis, pilih pemeriksaan"
       />
 
-      <div className="grid gap-3 pb-16 xl:grid-cols-[minmax(0,1fr)_320px] xl:pb-0">
+      <div className="grid grid-cols-1 gap-3 pb-16 xl:grid-cols-[minmax(0,1fr)_320px] xl:pb-0">
         <div className="space-y-3">
           <Panel
             step="1"
             title="Pasien"
-            description="Cari dengan NIK / No. Kartu BPJS, atau nama dan no. RM"
+            description="Satu kotak: nama, no. RM, NIK, atau No. Kartu BPJS"
           >
             <div className="space-y-2.5">
               <CariPasienKunci
                 penjamin={form.penjamin}
                 patient={patient}
+                patients={pasienList}
+                memuatPasien={loading}
+                onClear={() => setPatient(null)}
+                onNew={() => setSheetPasien(true)}
                 bolehCek={canCekPcare(user)}
                 onPilihPasien={pilihPasien}
                 onPasienBaru={isiPasienBaru}
@@ -621,14 +624,6 @@ function PendaftaranPage() {
                   }
                 />
               ) : null}
-              <PatientPicker
-                patients={pasienList}
-                loading={loading}
-                selected={patient}
-                onSelect={pilihPasien}
-                onClear={() => setPatient(null)}
-                onNew={() => setSheetPasien(true)}
-              />
             </div>
           </Panel>
 
