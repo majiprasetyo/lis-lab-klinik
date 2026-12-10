@@ -56,6 +56,8 @@ export function CariPasienKunci({
   const [kunjungan, setKunjungan] = useState([]);
   const [pcare, setPcare] = useState(null);
   const [baru, setBaru] = useState(false);
+  /** Pasien LIS dengan NIK / no. kartu yang sedang diketik (dicek otomatis). */
+  const [terdaftar, setTerdaftar] = useState({ kunci: "", pasien: [] });
 
   async function pilih(p) {
     setDaftar([]);
@@ -86,7 +88,9 @@ export function CariPasienKunci({
     const kata = kunci.trim().toLowerCase();
     if (kata.length < 2 || nomorKunci) return [];
     const angkaKata = angkaSaja(kata);
+    const sudah = new Set();
     return patients
+      .filter((p) => (p.id && !sudah.has(p.id) ? sudah.add(p.id) : false))
       .filter((p) =>
         [p.nama, p.no_rm, p.nik, p.no_kartu_bpjs].some((v) => {
           const isi = String(v || "").toLowerCase();
@@ -97,6 +101,24 @@ export function CariPasienKunci({
   }, [patients, kunci, nomorKunci]);
 
   useEffect(() => setFokusDaftar(0), [kunci]);
+
+  // NIK 16 digit / kartu 13 digit lengkap: langsung cek apakah sudah terdaftar di LIS.
+  useEffect(() => {
+    if (patient || !nomorKunci) return undefined;
+    let hidup = true;
+    const t = setTimeout(() => {
+      cariKunci({ data: { kunci: angkaKetik } })
+        .then((res) => hidup && setTerdaftar({ kunci: angkaKetik, pasien: res?.pasien || [] }))
+        .catch(() => hidup && setTerdaftar({ kunci: "", pasien: [] }));
+    }, 250);
+    return () => {
+      hidup = false;
+      clearTimeout(t);
+    };
+  }, [patient, nomorKunci, angkaKetik, cariKunci]);
+
+  const sudahTerdaftar = nomorKunci && terdaftar.kunci === angkaKetik ? terdaftar.pasien : [];
+  const jenisNomor = angkaKetik.length === 16 ? "NIK" : "No. Kartu BPJS";
 
   async function jalankan(e) {
     e?.preventDefault();
@@ -229,13 +251,23 @@ export function CariPasienKunci({
           </label>
           <div className="flex gap-2">
             <Button type="submit" className="h-10 gap-1.5 text-[13px]" disabled={memuat}>
-              {memuat ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              {memuat ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Search className="h-4 w-4" />
+              )}
               Cari
             </Button>
             <Button
               type="button"
               variant="outline"
               className="h-10 gap-1.5 text-[13px]"
+              disabled={sudahTerdaftar.length > 0}
+              title={
+                sudahTerdaftar.length
+                  ? `${jenisNomor} sudah terdaftar — pilih pasien yang ada`
+                  : undefined
+              }
               onClick={() => onNew?.()}
             >
               <UserPlus className="h-4 w-4" />
@@ -251,6 +283,45 @@ export function CariPasienKunci({
           </p>
         </form>
       )}
+
+      {!patient && sudahTerdaftar.length && daftar.length < 2 ? (
+        <div
+          role="alert"
+          className="rounded border border-red-300 bg-red-50 px-2.5 py-2 text-[12px] text-red-900"
+        >
+          <p className="flex items-start gap-1.5 font-semibold">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              {jenisNomor} {angkaKetik} sudah terdaftar
+              {sudahTerdaftar.length > 1
+                ? ` pada ${sudahTerdaftar.length} pasien (kemungkinan data ganda)`
+                : ""}
+              . Pilih pasien di bawah — tidak bisa dibuat pasien baru.
+            </span>
+          </p>
+          <ul className="mt-1.5 divide-y divide-red-200 rounded border border-red-200 bg-white">
+            {sudahTerdaftar.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onClick={() => pilih(p)}
+                  className="flex min-h-11 w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-foreground hover:bg-accent"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13.5px] font-semibold">{p.nama}</span>
+                    <span className="tnum block text-[11.5px] text-muted-foreground">
+                      {p.no_rm || "tanpa RM"} · {formatTanggal(p.tgl_lahir)} · {p.jenis_kelamin}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[12px] font-semibold text-primary">
+                    Pilih pasien ini
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {!patient && memuatPasien && kunci.trim().length >= 2 && !nomorKunci ? (
         <p className="px-1 text-[12px] text-muted-foreground">Memuat data pasien…</p>
@@ -321,9 +392,7 @@ export function CariPasienKunci({
 
       {baru ? (
         <div className="rounded border border-dashed border-border bg-muted/60 px-2.5 py-2">
-          <p className="text-[12px] font-semibold text-foreground">
-            Pasien baru — isi data manual
-          </p>
+          <p className="text-[12px] font-semibold text-foreground">Pasien baru — isi data manual</p>
           <p className="text-[11px] text-muted-foreground">
             NIK/kartu tidak ditemukan di data LIS
             {pcare && !pcare.ok ? ` maupun PCare (${pcare.message || "tidak ditemukan"})` : ""}.
