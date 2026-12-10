@@ -18,38 +18,78 @@ const POLA = [
   "211214", "211232", "2331112",
 ];
 
-/** Lebar bar/space bergantian untuk teks Code128-B. */
-function lebarModul(teks) {
-  const nilai = String(teks)
+const START_B = 104;
+const START_C = 105;
+const KE_B = 100;
+const KE_C = 99;
+const STOP = 106;
+
+/** Panjang deret angka mulai posisi i. */
+function deretAngka(teks, i) {
+  let n = 0;
+  while (i + n < teks.length && teks[i + n] >= "0" && teks[i + n] <= "9") n += 1;
+  return n;
+}
+
+/**
+ * Nilai simbol Code128: subset C (dua angka per simbol) untuk deret angka panjang,
+ * subset B untuk sisanya. Barcode jadi lebih pendek sehingga garisnya lebih lebar.
+ */
+export function simbolCode128(teksMentah) {
+  const teks = String(teksMentah || "")
     .split("")
-    .map((c) => c.charCodeAt(0) - 32)
-    .filter((v) => v >= 0 && v <= 95);
+    .filter((c) => c.charCodeAt(0) >= 32 && c.charCodeAt(0) <= 127)
+    .join("");
+  const kode = [];
+  let subset = "";
+  let i = 0;
+  while (i < teks.length) {
+    const angka = deretAngka(teks, i);
+    const awal = i === 0;
+    const akhir = i + angka === teks.length;
+    const cukup = angka >= (awal || akhir ? 4 : 6) || (awal && akhir && angka >= 2);
+    if (subset === "C" ? angka >= 2 : cukup) {
+      if (subset !== "C") kode.push(awal ? START_C : KE_C);
+      subset = "C";
+      const pasang = angka - (angka % 2);
+      for (let j = 0; j < pasang; j += 2) kode.push(Number(teks.slice(i + j, i + j + 2)));
+      i += pasang;
+      continue;
+    }
+    if (subset !== "B") kode.push(i === 0 ? START_B : KE_B);
+    subset = "B";
+    kode.push(teks.charCodeAt(i) - 32);
+    i += 1;
+  }
+  if (!kode.length) kode.push(START_B);
+  const cek = kode.reduce((n, v, idx) => n + v * (idx === 0 ? 1 : idx), 0) % 103;
+  kode.push(cek, STOP);
+  return kode;
+}
 
-  const kode = [104, ...nilai];
-  let jumlah = 104;
-  nilai.forEach((v, i) => {
-    jumlah += v * (i + 1);
-  });
-  kode.push(jumlah % 103, 106);
-
+/** Lebar bar/space bergantian. */
+function lebarModul(teks) {
   const lebar = [];
-  kode.forEach((k) => {
+  simbolCode128(teks).forEach((k) => {
     for (const ch of POLA[k]) lebar.push(Number(ch));
   });
   lebar.push(2);
   return lebar;
 }
 
+/** Zona sepi (putih) di kiri-kanan barcode, dalam modul; scanner perlu minimal 10. */
+const ZONA_SEPI = 10;
+
 export function Code128({ value, height = 38, className = "" }) {
   const { bar, total } = useMemo(() => {
     const lebar = lebarModul(value || "");
     const hasil = [];
-    let x = 0;
+    let x = ZONA_SEPI;
     lebar.forEach((w, i) => {
       if (i % 2 === 0) hasil.push({ x, w });
       x += w;
     });
-    return { bar: hasil, total: x };
+    return { bar: hasil, total: x + ZONA_SEPI };
   }, [value]);
 
   return (
@@ -61,6 +101,7 @@ export function Code128({ value, height = 38, className = "" }) {
       aria-label={`Barcode ${value}`}
       shapeRendering="crispEdges"
     >
+      <rect x={0} y={0} width={total} height={height} fill="#ffffff" />
       {bar.map((b, i) => (
         <rect key={i} x={b.x} y={0} width={b.w} height={height} fill="#000000" />
       ))}

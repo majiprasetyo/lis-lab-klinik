@@ -56,6 +56,28 @@ export function barcodeSpesimen(noLab, kode) {
 }
 
 /**
+ * Isi batang barcode di label: versi ringkas tanpa "LK-" dan tanda hubung
+ * (LK-261209-0004-DAR → 2612090004DAR). Angka dikodekan dua per simbol sehingga
+ * garis cukup lebar untuk scanner 1D dan printer label 203 dpi.
+ */
+export function isiBarcodeLabel(barcode) {
+  return String(barcode || "")
+    .trim()
+    .toUpperCase()
+    .replace(/^LK-(\d{6})-(\d{4})(?:-|$)/, "$1$2");
+}
+
+/** Kebalikan isiBarcodeLabel: hasil pindai ringkas → barcode/no. lab lengkap. */
+export function barcodeDariPindaian(teks) {
+  const kode = String(teks || "")
+    .trim()
+    .toUpperCase();
+  const m = kode.match(/^(\d{6})(\d{4})(.*)$/);
+  if (!m) return kode;
+  return `LK-${m[1]}-${m[2]}${m[3] ? `-${m[3].replace(/^-/, "")}` : ""}`;
+}
+
+/**
  * Pemeriksaan langsung tanpa spesimen (mis. tinggi/berat badan, tensi, tes Ishihara):
  * ditandai lewat Jenis spesimen di master pemeriksaan. Item seperti ini tidak dibuatkan
  * spesimen/label dan langsung tampil di worklist setelah order dibayar.

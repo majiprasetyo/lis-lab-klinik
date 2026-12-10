@@ -1,13 +1,13 @@
 import { base44 } from "@/api/base44Client";
 import { daftarAktif, satuRecord } from "@/lib/lab-api";
-import { urutSpesimen } from "@/lib/spesimen";
+import { barcodeDariPindaian, urutSpesimen } from "@/lib/spesimen";
 
 /**
  * Cari order dari hasil pindai barcode spesimen atau ketikan no. lab.
  * Mengembalikan { order, patient, specimens, fokus } atau null.
  */
 export async function cariOrderDariKode(teks) {
-  const kode = String(teks || "").trim().toUpperCase();
+  const kode = barcodeDariPindaian(teks);
   if (!kode) return null;
 
   const fokus = await satuRecord("Specimen", { barcode: kode });

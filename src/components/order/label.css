@@ -13,7 +13,6 @@
   overflow: hidden;
   background: #ffffff;
   color: #000000;
-  border: 0.2mm solid #000000;
   page-break-after: always;
   break-after: page;
 }
@@ -46,8 +45,16 @@
 
 .lbl-bc {
   display: block;
-  width: 100%;
+  width: calc(100% + 3.6mm);
+  margin: 0 -1.8mm;
   height: 8.5mm;
+}
+
+.lbl-kode {
+  margin: 0;
+  text-align: center;
+  font: 6pt/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.4pt;
 }
 
 .lbl-nama {
@@ -66,8 +73,12 @@
   text-overflow: ellipsis;
 }
 
+/* Bingkai hanya di pratinjau layar: garis hitam yang tercetak di dekat barcode
+   mengacaukan zona sepi dan membuat scanner gagal membaca. */
 @media screen {
   .lbl {
+    outline: 0.2mm solid #000000;
+    outline-offset: -0.2mm;
     margin: 4mm auto;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
   }
