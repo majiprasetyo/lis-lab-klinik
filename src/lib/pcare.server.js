@@ -416,7 +416,7 @@ export function petakanPeserta(mentah, noKartu) {
     aktif,
     ket_aktif: ketAktif || null,
     jenis_peserta: teks(jenis.keterangan || jenis.nama || jenis.kode || jenisTeks) || null,
-    kelas: teks(kelas.kelas || kelas.kode || kelasTeks) || null,
+    kelas: teks(kelas.kelas || kelas.nama || kelas.kode || kelasTeks) || null,
     faskes_terdaftar: [kodeFaskes, namaFaskes].filter(Boolean).join(" — ") || null,
     faskes_kode: kodeFaskes || null,
     faskes_nama: namaFaskes || null,
@@ -424,6 +424,8 @@ export function petakanPeserta(mentah, noKartu) {
     // Kepesertaan program: Prolanis (DM/HT) dan Program Rujuk Balik. Kosong bila bukan.
     prolanis: teks(typeof d.pstProl === "object" ? objek(d.pstProl).nama : d.pstProl) || "",
     prb: teks(typeof d.pstPrb === "object" ? objek(d.pstPrb).nama : d.pstPrb) || "",
+    // Contoh respons /peserta/nik/{nik} tidak memuat pstProl/pstPrb; false → perlu cek no. kartu.
+    program_terbaca: "pstProl" in d || "pstPrb" in d,
   };
 }
 
@@ -529,7 +531,7 @@ export async function cekPesertaPcare(base44, { no_kartu, paksa }) {
   };
 }
 
-// TODO: cocokkan dengan katalog WS PCare v4 — pencarian peserta berdasarkan NIK.
+// Katalog WS PCare: GET /peserta/{jenisKartu}/{nomor}, jenisKartu = nik | noka.
 function endpointPesertaNik(nik) {
   return `/peserta/nik/${nik}`;
 }
@@ -591,6 +593,22 @@ export async function cekPesertaPcareNik(base44, { nik, paksa }) {
   }
 
   const data = petakanPeserta(res.data, "");
+
+  // Status Prolanis/PRB hanya pasti ada di GET /peserta/{noKartu}: lengkapi dari sana.
+  if (!data.program_terbaca && /^\d{13}$/.test(String(data.no_kartu || ""))) {
+    const kartu = await cekPesertaPcare(base44, { no_kartu: data.no_kartu }).catch(() => null);
+    if (kartu?.ok && kartu.data) {
+      data.prolanis = kartu.data.prolanis || "";
+      data.prb = kartu.data.prb || "";
+      data.program_terbaca = !!kartu.data.program_terbaca;
+      if (!data.faskes_kode && kartu.data.faskes_kode) {
+        data.faskes_kode = kartu.data.faskes_kode;
+        data.faskes_nama = kartu.data.faskes_nama;
+        data.faskes_terdaftar = kartu.data.faskes_terdaftar;
+      }
+    }
+  }
+
   const waktu = new Date().toISOString();
   await simpanCache(svc, kunciCache, data).catch(() => {});
 
