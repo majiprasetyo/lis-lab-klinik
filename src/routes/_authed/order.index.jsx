@@ -192,6 +192,9 @@ function OrderPage() {
                 {metaBayar(r.status_bayar).label}
               </StatusBadge>
             ) : null}
+            {r.penjamin === "fktp_mitra" ? (
+              <StatusBadge tone="orange">FKTP mitra</StatusBadge>
+            ) : null}
             {r.penjamin === "bpjs" ? (
               <StatusBadge tone={metaPcare(r.pcare_cek_status).tone}>
                 {metaPcare(r.pcare_cek_status).label}

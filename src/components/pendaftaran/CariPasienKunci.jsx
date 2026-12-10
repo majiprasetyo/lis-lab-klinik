@@ -143,8 +143,8 @@ export function CariPasienKunci({
 
       if (ketemu.length === 1) await pilih(ketemu[0]);
 
-      // PCare: penjamin BPJS, atau pasien tidak ditemukan di data LIS.
-      if (penjamin !== "bpjs" && ketemu.length) return;
+      // PCare selalu dicek untuk NIK/kartu lengkap: peserta Prolanis/PRB aktif membuat
+      // penjamin otomatis BPJS (lihat halaman pendaftaran).
 
       if (!bolehCek) {
         if (!ketemu.length) {

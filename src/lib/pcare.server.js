@@ -381,9 +381,11 @@ function objek(v) {
 export function petakanPeserta(mentah, noKartu) {
   const sumber = objek(mentah);
   const d = objek(sumber.peserta || sumber);
-  const jenis = objek(d.jenisPeserta);
-  const kelas = objek(d.kelasTanggungan);
-  const faskes = objek(d.provUmum || d.fktp);
+  // Nama field mengikuti respons /peserta PCare (jnsPeserta, jnsKelas, kdProviderPst,
+  // noKTP, pstProl, pstPrb) dengan cadangan untuk bentuk lama.
+  const jenis = objek(d.jenisPeserta || d.jnsPeserta);
+  const kelas = objek(d.kelasTanggungan || d.jnsKelas);
+  const faskes = objek(d.provUmum || d.fktp || d.kdProviderPst);
   const jenisTeks = typeof d.jenisPeserta === "string" ? d.jenisPeserta : "";
   const kelasTeks =
     typeof d.kelasTanggungan === "string"
@@ -408,7 +410,7 @@ export function petakanPeserta(mentah, noKartu) {
   return {
     nama: teks(d.nama) || null,
     no_kartu: teks(d.noKartu) || teks(noKartu) || null,
-    nik: teks(d.nik) || null,
+    nik: teks(d.nik || d.noKTP) || null,
     jenis_kelamin: normalJk(d.sex || d.jenisKelamin || d.kdSex) || null,
     tgl_lahir: normalTanggal(d.tglLahir || d.tanggalLahir) || null,
     aktif,
@@ -419,6 +421,9 @@ export function petakanPeserta(mentah, noKartu) {
     faskes_kode: kodeFaskes || null,
     faskes_nama: namaFaskes || null,
     no_hp: teks(d.noHP || d.noHp || d.no_hp) || null,
+    // Kepesertaan program: Prolanis (DM/HT) dan Program Rujuk Balik. Kosong bila bukan.
+    prolanis: teks(typeof d.pstProl === "object" ? objek(d.pstProl).nama : d.pstProl) || "",
+    prb: teks(typeof d.pstPrb === "object" ? objek(d.pstPrb).nama : d.pstPrb) || "",
   };
 }
 
@@ -477,7 +482,9 @@ export async function cekPesertaPcare(base44, { no_kartu, paksa }) {
   if (!paksa) {
     const cache = await bacaCache(svc, noKartu);
     const waktuCache = cache?.waktu ? new Date(cache.waktu).getTime() : 0;
-    if (cache?.data && waktuCache && Date.now() - waktuCache < CACHE_MS) {
+    // Cache lama (sebelum data Prolanis/PRB dipetakan) dianggap kedaluwarsa.
+    const segar = cache?.data && "prolanis" in cache.data;
+    if (segar && waktuCache && Date.now() - waktuCache < CACHE_MS) {
       return {
         ok: true,
         code: "200",
@@ -550,7 +557,9 @@ export async function cekPesertaPcareNik(base44, { nik, paksa }) {
   if (!paksa) {
     const cache = await bacaCache(svc, kunciCache);
     const waktuCache = cache?.waktu ? new Date(cache.waktu).getTime() : 0;
-    if (cache?.data && waktuCache && Date.now() - waktuCache < CACHE_MS) {
+    // Cache lama (sebelum data Prolanis/PRB dipetakan) dianggap kedaluwarsa.
+    const segar = cache?.data && "prolanis" in cache.data;
+    if (segar && waktuCache && Date.now() - waktuCache < CACHE_MS) {
       return {
         ok: true,
         code: "200",

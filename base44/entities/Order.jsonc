@@ -77,13 +77,27 @@
       "title": "Penjamin",
       "enum": [
         "umum",
-        "bpjs"
+        "bpjs",
+        "fktp_mitra"
       ],
       "enumColors": [
         "gray",
-        "green"
+        "green",
+        "orange"
       ],
       "default": "umum"
+    },
+    "fktp_mitra_id": {
+      "type": "string",
+      "title": "ID FKTP mitra (Instansi) penanggung tes tercakup"
+    },
+    "fktp_mitra_nama": {
+      "type": "string",
+      "title": "Nama FKTP mitra"
+    },
+    "no_rujukan": {
+      "type": "string",
+      "title": "Nomor rujukan FKTP"
     },
     "no_kartu_bpjs": {
       "type": "string",

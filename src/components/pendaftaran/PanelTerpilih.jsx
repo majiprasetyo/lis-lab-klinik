@@ -11,6 +11,7 @@ export function PanelTerpilih({
   dariPaket,
   penjamin = "umum",
   biaya,
+  cakupan = null,
   onHapusTes,
   onHapusPaket,
   onKosongkan,
@@ -149,6 +150,18 @@ export function PanelTerpilih({
         </span>
         <span className="tnum text-[13px] font-bold">Rp {rupiah(total)}</span>
       </div>
+      {penjamin === "fktp_mitra" && cakupan ? (
+        <div className="tnum space-y-0.5 text-[11px]">
+          <div className="flex justify-between gap-2">
+            <span className="text-muted-foreground">Ditagihkan ke FKTP</span>
+            <span>Rp {rupiah(cakupan.totalFktp)}</span>
+          </div>
+          <div className="flex justify-between gap-2 font-semibold">
+            <span>Dibayar pasien</span>
+            <span>Rp {rupiah(cakupan.totalPasien)}</span>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 
@@ -168,7 +181,12 @@ export function PanelTerpilih({
             <p className="truncate text-[11px] font-semibold">
               {tes.length} tes · {jumlahLabel(spesimen.map(([sp]) => sp))} label
             </p>
-            <p className="tnum text-[11px] text-muted-foreground">Rp {rupiah(total)}</p>
+            <p className="tnum text-[11px] text-muted-foreground">
+              Rp {rupiah(total)}
+              {penjamin === "fktp_mitra" && cakupan
+                ? ` · pasien Rp ${rupiah(cakupan.totalPasien)}`
+                : ""}
+            </p>
           </div>
           <Button
             type="button"

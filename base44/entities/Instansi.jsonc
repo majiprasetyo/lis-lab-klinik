@@ -14,6 +14,26 @@
       "type": "string",
       "title": "Kontak"
     },
+    "jenis": {
+      "type": "string",
+      "title": "Jenis instansi",
+      "enum": [
+        "umum",
+        "fktp_mitra"
+      ],
+      "default": "umum"
+    },
+    "kode_faskes": {
+      "type": "string",
+      "title": "Kode faskes BPJS (kdProvider PCare) — untuk FKTP mitra"
+    },
+    "tes_dicover": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Kode tes/paket yang ditanggung FKTP (sisanya dibayar pasien)"
+    },
     "aktif": {
       "type": "boolean",
       "default": true,

@@ -2,10 +2,12 @@ import { AlertCircle } from "lucide-react";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { formatTanggal } from "@/lib/format";
 import { tampilPcare } from "@/lib/pcare";
+import { labelProgram, programProlanis } from "@/lib/prolanis";
 
 /** Kartu status peserta hasil cek PCare — dipakai di pendaftaran & pencarian NIK. */
 export function KartuStatusPeserta({ status, hasil, dariCache = false }) {
   if (status === "aktif") {
+    const program = programProlanis(hasil);
     return (
       <div className="rounded border border-emerald-300 bg-emerald-50/70 p-2.5">
         <div className="flex items-start justify-between gap-2">
@@ -32,6 +34,12 @@ export function KartuStatusPeserta({ status, hasil, dariCache = false }) {
             <span className="text-emerald-700">FKTP terdaftar: </span>
             {hasil?.faskes_terdaftar || "—"}
           </p>
+          {program.ikut ? (
+            <p className="col-span-2 font-semibold">
+              <span className="font-normal text-emerald-700">Program: </span>
+              {labelProgram(program)}
+            </p>
+          ) : null}
         </div>
         {dariCache ? (
           <p className="mt-1 text-[10px] text-emerald-700">

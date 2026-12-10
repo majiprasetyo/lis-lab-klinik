@@ -20,7 +20,7 @@ import { seragamkanPasien } from "@/lib/pasien-seragam.server";
 import { saranAsalRuang } from "@/lib/quicktext.server";
 import { saranDokterPengirim } from "@/lib/pengirim.server";
 import { daftarKontakFaskes } from "@/lib/faskes.server";
-import { riwayatBpjsPasien } from "@/lib/bpjs.server";
+import { klinisTerakhirPasien, riwayatBpjsPasien } from "@/lib/bpjs.server";
 import { buatOrderLengkap } from "@/lib/order.server";
 import {
   buatKolektif,
@@ -318,7 +318,10 @@ const DataOrder = z.object({
     .enum(["belum_kawin", "kawin", "cerai_hidup", "cerai_mati", ""])
     .optional(),
   sumber_permintaan: z.enum(["pengantar_luar", "konsul_dokter_jaga"]),
-  penjamin: z.enum(["umum", "bpjs"]).optional(),
+  penjamin: z.enum(["umum", "bpjs", "fktp_mitra"]).optional(),
+  fktp_mitra_id: z.string().max(80).optional(),
+  fktp_mitra_nama: z.string().max(200).optional(),
+  no_rujukan: z.string().max(60).optional(),
   no_kartu_bpjs: z.string().max(30).optional(),
   jenis_layanan_bpjs: z.enum(["prolanis_prb", "skrining", ""]).optional(),
   pcare_cek_status: z.enum(["belum_dicek", "aktif", "tidak_aktif", "gagal"]).optional(),
@@ -399,6 +402,12 @@ export const riwayatBpjsFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ patient_id: z.string().min(1) }))
   .handler(async ({ data, context }) => riwayatBpjsPasien(context.getBase44(), data));
+
+/** Diagnosis & obat dari order terakhir pasien (isi awal order Prolanis). */
+export const klinisTerakhirFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ patient_id: z.string().min(1).max(80) }))
+  .handler(async ({ data, context }) => klinisTerakhirPasien(context.getBase44(), data));
 
 /** Nomor telepon terbaru faskes perujuk (hasil koreksi petugas menimpa daftar Maps). */
 export const daftarKontakFaskesFn = createServerFn({ method: "GET" })
@@ -1484,6 +1493,9 @@ export const simpanInstansiFn = createServerFn({ method: "POST" })
       nama: z.string().min(1).max(200),
       alamat: z.string().max(500).optional(),
       kontak: z.string().max(160).optional(),
+      jenis: z.enum(["umum", "fktp_mitra"]).optional(),
+      kode_faskes: z.string().max(40).optional(),
+      tes_dicover: z.array(z.string().max(40)).max(200).optional(),
       aktif: z.boolean().optional(),
     })
   )
