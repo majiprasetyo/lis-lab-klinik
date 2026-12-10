@@ -119,6 +119,7 @@ import { daftarkanLocation, infoDaftarLocation } from "@/lib/satusehat-location.
 import { pratinjauSelesaiKunjungan, selesaikanKunjungan } from "@/lib/satusehat-kunjungan.server";
 import { cekNikSatusehat } from "@/lib/satusehat-mpi.server";
 import { cariLoinc } from "@/lib/loinc.server";
+import { simpanLoincMassal, usulkanLoincMassal } from "@/lib/loinc-massal.server";
 import {
   cekDiagnosticReport,
   perbaruiDiagnosticReport,
@@ -223,6 +224,29 @@ export const cariLoincFn = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data }) => cariLoinc(data));
+
+/** Usulan LOINC otomatis untuk semua tes aktif (admin/mutu). */
+export const usulkanLoincMassalFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => usulkanLoincMassal(context.getBase44()));
+
+/** Simpan kode LOINC hasil pemetaan massal (maks. 100 tes per panggilan). */
+export const simpanLoincMassalFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      items: z
+        .array(
+          z.object({
+            id: z.string().min(1),
+            loinc_code: z.string().max(20),
+            loinc_display: z.string().max(300),
+          })
+        )
+        .max(100),
+    })
+  )
+  .handler(async ({ data, context }) => simpanLoincMassal(context.getBase44(), data));
 
 /** Cek NIK 16 digit ke Master Patient Index SATUSEHAT (baca saja, cache 10 menit). */
 export const cekNikSatusehatFn = createServerFn({ method: "POST" })
