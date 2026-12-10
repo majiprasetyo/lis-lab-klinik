@@ -593,7 +593,7 @@ function PendaftaranPage() {
           <Panel
             step="1"
             title="Pasien"
-            description="Satu kotak: nama, no. RM, NIK, atau No. Kartu BPJS"
+            description="Cari pasien lama atau daftar baru"
           >
             <div className="space-y-2.5">
               <CariPasienKunci

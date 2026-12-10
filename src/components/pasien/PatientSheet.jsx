@@ -329,7 +329,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
               {dasar ? `Ubah pasien · ${dasar.no_rm || ""}` : "Pasien baru"}
             </DialogTitle>
             <DialogDescription className="text-[12px]">
-              Isi dari atas ke bawah: NIK, identitas, lalu alamat &amp; kontak.
+              Mulai dari NIK.
             </DialogDescription>
           </DialogHeader>
 
@@ -341,7 +341,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
               </div>
             ) : (
               <p className="rounded border border-dashed border-border px-2 py-1.5 text-[12px] text-muted-foreground">
-                Nomor rekam medis dibuat otomatis (RM-000001) saat data disimpan.
+                No. RM dibuat otomatis saat disimpan.
               </p>
             )}
 
@@ -382,13 +382,12 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                 id="pasien-nik"
                 value={form.nik}
                 inputMode="numeric"
-                placeholder="Ketik 16 digit NIK sesuai KTP/KK"
+                placeholder="16 digit NIK"
                 onChange={(e) => ubahNik(e.target.value)}
               />
               <span className="mt-1 flex items-start justify-between gap-2 text-[11px]">
                 <span className="text-muted-foreground">
-                  Wajib &amp; harus benar — NIK dipakai untuk mencocokkan pasien di SATUSEHAT
-                  Kemenkes. NIK salah = data hasil lab tidak terkirim.
+                  Wajib, sesuai KTP/KK
                 </span>
                 <span
                   className={`tnum shrink-0 font-semibold ${
@@ -494,11 +493,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                 </Field>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <Field
-                    label="Tanggal lahir"
-                    required
-                    hint="Tanyakan tanggal lahirnya, atau lihat KTP"
-                  >
+                  <Field label="Tanggal lahir" required>
                     <TanggalLahirField
                       value={form.tgl_lahir || ""}
                       dariNik={dariNik}
@@ -508,11 +503,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                       }}
                     />
                   </Field>
-                  <Field
-                    label="Jenis kelamin"
-                    required
-                    hint="Tanyakan: “Laki-laki atau perempuan?”"
-                  >
+                  <Field label="Jenis kelamin" required>
                     <select
                       className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
                       value={form.jenis_kelamin}
@@ -532,7 +523,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                   <Field
                     label="Status perkawinan"
                     required
-                    hint="Tanyakan: “Sudah menikah atau belum?” — dasar sapaan Ny./Nn."
+                    hint="Untuk sapaan Ny./Nn."
                   >
                     <select
                       className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"

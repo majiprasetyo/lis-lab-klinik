@@ -99,7 +99,7 @@ export function TanggalLahirField({ value, onChange, dariNik }) {
       </div>
 
       <span className="mt-1 flex items-center justify-between gap-2 text-[11px]">
-        <span className="text-muted-foreground">Ketik 8 angka, contoh 15081990</span>
+        <span className="text-muted-foreground">Contoh: 15081990</span>
         {usia ? <span className="tnum font-semibold text-foreground">{usia}</span> : null}
       </span>
       {pesan ? (
@@ -107,7 +107,7 @@ export function TanggalLahirField({ value, onChange, dariNik }) {
       ) : null}
       {dariNik && iso && !pesan ? (
         <span className="mt-0.5 block text-[11px] text-muted-foreground">
-          diisi dari NIK, cek kembali
+          Dari NIK — cek lagi
         </span>
       ) : null}
     </>

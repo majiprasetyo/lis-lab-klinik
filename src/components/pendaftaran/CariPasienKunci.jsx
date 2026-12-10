@@ -231,7 +231,7 @@ export function CariPasienKunci({
                 autoComplete="off"
                 enterKeyHint="search"
                 aria-describedby="petunjuk-cari-pasien"
-                placeholder="Nama, no. RM, NIK, atau No. Kartu BPJS"
+                placeholder="Nama, RM, NIK, atau no. BPJS"
                 onChange={(e) => {
                   setKunci(e.target.value.slice(0, 80));
                   setPesan("");
@@ -277,9 +277,9 @@ export function CariPasienKunci({
           <p id="petunjuk-cari-pasien" className="w-full text-[11.5px] text-muted-foreground">
             {nomorKunci
               ? angkaKetik.length === 16
-                ? "NIK lengkap — tekan Cari untuk mencari di LIS dan cek data BPJS."
-                : "No. Kartu BPJS lengkap — tekan Cari untuk cek peserta BPJS."
-              : "Ketik nama atau no. RM untuk pasien lama. NIK 16 digit / No. Kartu BPJS 13 digit akan dicek ke BPJS."}
+                ? "Tekan Cari untuk cek NIK di LIS & BPJS."
+                : "Tekan Cari untuk cek peserta BPJS."
+              : "NIK 16 digit / kartu 13 digit ikut dicek ke BPJS."}
           </p>
         </form>
       )}
