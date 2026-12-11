@@ -457,9 +457,9 @@ function OrderDetail() {
 
         <Panel
           title="Persetujuan tindakan"
-          description="Formulir persetujuan setelah order disimpan, dapat dicetak"
+          description="Diisi di ruang sampling sebelum pengambilan sampel — dapat dicetak"
           actions={
-            boleh ? (
+            boleh || canSpecimen ? (
               <Button
                 variant={consent ? "outline" : "default"}
                 size="sm"

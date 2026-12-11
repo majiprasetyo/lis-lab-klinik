@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowLeft, Loader2, ScanLine } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileSignature, Loader2, ScanLine } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -10,6 +10,9 @@ import { IdentitasPasien } from "@/components/specimen/IdentitasPasien";
 import { RingkasOrder } from "@/components/specimen/RingkasOrder";
 import { CekIdentitas } from "@/components/specimen/CekIdentitas";
 import { DaftarMenungguSampling } from "@/components/specimen/DaftarMenungguSampling";
+import { ConsentForm } from "@/components/order/ConsentForm";
+import { daftarAktif } from "@/lib/lab-api";
+import { formatTanggalWaktu } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/common/Field";
 import { useAuth } from "@/lib/AuthContext";
@@ -39,9 +42,18 @@ function SamplingPage() {
   const [volume, setVolume] = useState({});
   const [saving, setSaving] = useState(false);
   const [segarkan, setSegarkan] = useState(0);
+  const [consent, setConsent] = useState(null);
+  const [sheetKonsen, setSheetKonsen] = useState(false);
+
+  async function muatConsent(orderId) {
+    const c = await daftarAktif("Consent", { order_id: orderId }, { limit: 1 }).catch(() => []);
+    setConsent(c[0] || null);
+  }
 
   function terapkan(res) {
     setHasil(res);
+    setConsent(null);
+    muatConsent(res.order.id);
     setIdentitas([]);
     setLokasi(res.order.lokasi_pengambilan || LOKASI_DEFAULT);
     setVolume(Object.fromEntries(res.specimens.map((s) => [s.id, s.volume || ""])));
@@ -94,6 +106,10 @@ function SamplingPage() {
   const menunggu = hasil ? hasil.specimens.filter((s) => s.status === "menunggu_sampling") : [];
 
   async function simpan() {
+    if (!consent) {
+      toast.error("Isi persetujuan tindakan dulu sebelum sampling");
+      return;
+    }
     if (identitas.length !== 2) {
       toast.error("Centang tepat 2 identitas yang sudah dicocokkan dengan pasien");
       return;
@@ -218,6 +234,41 @@ function SamplingPage() {
 
           {boleh ? (
             <>
+              <div
+                className={
+                  consent
+                    ? "flex flex-wrap items-center gap-2 rounded border border-green-200 bg-green-50 px-3 py-2"
+                    : "flex flex-wrap items-center gap-2 rounded border border-amber-300 bg-amber-50 px-3 py-2"
+                }
+              >
+                {consent ? (
+                  <CheckCircle2 className="h-4 w-4 text-green-700" />
+                ) : (
+                  <FileSignature className="h-4 w-4 text-amber-700" />
+                )}
+                <div className="min-w-0 flex-1 text-[12px]">
+                  <p className="font-semibold">
+                    {consent
+                      ? "Persetujuan tindakan sudah ditandatangani"
+                      : "Persetujuan tindakan belum diisi"}
+                  </p>
+                  <p className="text-muted-foreground">
+                    {consent
+                      ? `${consent.nama_penandatangan} (${consent.hubungan_dengan_pasien}) · ${formatTanggalWaktu(consent.waktu)}`
+                      : "Jelaskan tindakan ke pasien, lalu minta tanda tangan sebelum sampel diambil."}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant={consent ? "outline" : "default"}
+                  className="gap-1.5"
+                  onClick={() => setSheetKonsen(true)}
+                >
+                  <FileSignature className="h-3.5 w-3.5" />
+                  {consent ? "Ubah" : "Isi persetujuan"}
+                </Button>
+              </div>
+
               <CekIdentitas value={identitas} onChange={setIdentitas} />
 
               <div className="flex flex-wrap items-end gap-2 rounded border border-border bg-card p-3">
@@ -230,15 +281,16 @@ function SamplingPage() {
                 </Field>
                 <Button
                   className="ml-auto gap-1.5"
-                  disabled={saving || identitas.length !== 2 || !menunggu.length}
+                  disabled={saving || !consent || identitas.length !== 2 || !menunggu.length}
                   onClick={simpan}
                 >
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   Simpan sampling
                 </Button>
-                {identitas.length !== 2 ? (
+                {!consent || identitas.length !== 2 ? (
                   <p className="w-full text-[11px] text-muted-foreground">
-                    Tombol aktif setelah tepat 2 identitas dicentang.
+                    Tombol aktif setelah persetujuan tindakan ditandatangani dan tepat 2 identitas
+                    dicentang.
                   </p>
                 ) : null}
               </div>
@@ -249,6 +301,16 @@ function SamplingPage() {
             </p>
           )}
         </div>
+      ) : null}
+
+      {hasil ? (
+        <ConsentForm
+          open={sheetKonsen}
+          onOpenChange={setSheetKonsen}
+          order={hasil.order}
+          consent={consent}
+          onSaved={() => muatConsent(hasil.order.id)}
+        />
       ) : null}
     </div>
   );
