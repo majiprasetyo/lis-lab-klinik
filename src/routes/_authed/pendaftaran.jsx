@@ -638,7 +638,6 @@ function PendaftaranPage() {
       navigate({
         to: "/order/$orderId",
         params: { orderId: res.id },
-        search: konsul ? {} : { konsen: 1 },
       });
     } catch (err) {
       toast.error(err?.message || "Gagal menyimpan order");

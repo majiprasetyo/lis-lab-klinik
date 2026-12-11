@@ -125,6 +125,11 @@
           "user_condition": {
             "data.lab_role": "pendaftaran"
           }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
         }
       ]
     },
@@ -143,6 +148,11 @@
         {
           "user_condition": {
             "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
           }
         }
       ]

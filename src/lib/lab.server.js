@@ -10,7 +10,7 @@ const IZIN_TULIS = {
   Patient: ["admin", "pendaftaran"],
   Order: ["admin", "pendaftaran", "dokter", "kasir"],
   OrderItem: ["admin", "pendaftaran", "analis", "validator", "dokter"],
-  Consent: ["admin", "pendaftaran"],
+  Consent: ["admin", "pendaftaran", "analis"],
   Specimen: ["admin", "pendaftaran", "analis"],
   Result: ["admin", "analis", "validator"],
   ResultRevision: ["admin", "validator"],

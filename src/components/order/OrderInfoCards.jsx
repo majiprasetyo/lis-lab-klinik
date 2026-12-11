@@ -53,7 +53,9 @@ export function OrderInfoCards({ order }) {
             )
           }
         />
-        <Baris label="Disetujui" value={order.diagnosis_disetujui_oleh} />
+        {order.diagnosis_disetujui_oleh ? (
+          <Baris label="Disetujui" value={order.diagnosis_disetujui_oleh} />
+        ) : null}
         <Baris label="Obat" value={order.obat_dikonsumsi} />
         <Baris label="Lama obat" value={order.lama_konsumsi_obat} />
         <Baris label="Catatan" value={order.info_tambahan} />
