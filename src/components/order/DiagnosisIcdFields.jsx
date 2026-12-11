@@ -2,8 +2,8 @@ import { Field, Input, Select } from "@/components/common/Field";
 import { PILIHAN_CEPAT_ICD10 } from "@/lib/icd10";
 
 /**
- * Isian diagnosis ICD-10 order — kode, nama diagnosis, dan dokter yang menyetujui.
- * Tanpa nilai bawaan: kode harus dipilih/diisi pengguna (boleh lewat pilihan cepat).
+ * Isian diagnosis ICD-10 order — kode dan nama diagnosis.
+ * Order baru di pendaftaran terisi bawaan Z01.7 (pemeriksaan laboratorium).
  */
 export function DiagnosisIcdFields({ nilai, onUbah }) {
   const kode = nilai.diagnosis_icd10_kode || "";
@@ -31,7 +31,7 @@ export function DiagnosisIcdFields({ nilai, onUbah }) {
           ))}
         </Select>
       </Field>
-      <Field label="Kode ICD-10" required hint="Contoh: Z01.7">
+      <Field label="Kode ICD-10" required hint="Bawaan Z01.7 — ganti bila pengantar menyebut diagnosis lain">
         <Input
           value={kode}
           onChange={(e) => onUbah("diagnosis_icd10_kode", e.target.value.toUpperCase())}
@@ -43,17 +43,6 @@ export function DiagnosisIcdFields({ nilai, onUbah }) {
           value={nilai.diagnosis_icd10_display || ""}
           onChange={(e) => onUbah("diagnosis_icd10_display", e.target.value)}
           placeholder="Laboratory examination"
-        />
-      </Field>
-      <Field
-        label="Diagnosis disetujui oleh"
-        hint="Nama dokter yang menyetujui diagnosis"
-        className="md:col-span-2"
-      >
-        <Input
-          value={nilai.diagnosis_disetujui_oleh || ""}
-          onChange={(e) => onUbah("diagnosis_disetujui_oleh", e.target.value)}
-          placeholder="mis. dr. Nama Dokter, Sp.PK"
         />
       </Field>
     </div>

@@ -18,7 +18,6 @@ function awal(order) {
   return {
     diagnosis_icd10_kode: order?.diagnosis_icd10_kode || "",
     diagnosis_icd10_display: order?.diagnosis_icd10_display || "",
-    diagnosis_disetujui_oleh: order?.diagnosis_disetujui_oleh || "",
   };
 }
 
