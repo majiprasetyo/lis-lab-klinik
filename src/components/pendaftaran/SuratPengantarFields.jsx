@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Field, Input, Select } from "@/components/common/Field";
-import QuickTextTextarea from "@/components/quicktext/QuickTextTextarea";
 import { PengirimPicker } from "@/components/pendaftaran/PengirimPicker";
 import { SaranDokterPengirim } from "@/components/pendaftaran/SaranDokterPengirim";
 import { ASAL_PERUJUK, labelAsalPerujuk } from "@/lib/konsul";
@@ -99,28 +98,6 @@ export function SuratPengantarFields({ form, set }) {
           onChange={(e) => set("tanggal_surat", e.target.value)}
         />
       </Field>
-
-      <div className="rounded border border-dashed border-border bg-muted/30 p-3 md:col-span-2">
-        <label className="flex items-start gap-2 text-[12px] font-semibold text-foreground">
-          <input
-            type="checkbox"
-            className="mt-0.5 h-3.5 w-3.5 accent-teal-600"
-            checked={!!form.pengantar_klarifikasi}
-            onChange={(e) => set("pengantar_klarifikasi", e.target.checked)}
-          />
-          Pengantar perlu klarifikasi
-        </label>
-        {form.pengantar_klarifikasi ? (
-          <QuickTextTextarea
-            kunci="order.catatan_klarifikasi"
-            rows={2}
-            className="mt-2"
-            value={form.catatan_klarifikasi || ""}
-            onChange={(v) => set("catatan_klarifikasi", v)}
-            placeholder="Tulis hal yang perlu diklarifikasi ke pengirim"
-          />
-        ) : null}
-      </div>
     </>
   );
 }
