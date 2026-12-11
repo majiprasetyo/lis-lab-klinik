@@ -51,8 +51,6 @@ const KLINIS_KOSONG = {
   dokter_pengirim: "",
   nomor_surat: "",
   tanggal_surat: "",
-  surat_pengantar: "",
-  surat_pengantar_nama: "",
   pengantar_klarifikasi: false,
   catatan_klarifikasi: "",
   diagnosis_klinis: "",
@@ -542,7 +540,6 @@ function PendaftaranPage() {
       WAJIB_PENGANTAR.forEach(([k, label]) => {
         if (!String(form[k] || "").trim()) arr.push(label);
       });
-      if (!form.surat_pengantar) arr.push("foto surat pengantar");
       if (!tes.length) arr.push("pemeriksaan");
       if (form.lokasi_pengambilan === LOKASI_SAMPEL_KIRIMAN) {
         if (!form.waktu_ambil_luar) arr.push("waktu pengambilan sampel");
@@ -585,8 +582,6 @@ function PendaftaranPage() {
             dokter_pengirim: form.dokter_pengirim,
             nomor_surat: form.nomor_surat,
             tanggal_surat: form.tanggal_surat,
-            surat_pengantar: form.surat_pengantar,
-            surat_pengantar_nama: form.surat_pengantar_nama,
             pengantar_klarifikasi: !!form.pengantar_klarifikasi,
             catatan_klarifikasi: form.catatan_klarifikasi,
             diagnosis_klinis: form.diagnosis_klinis,

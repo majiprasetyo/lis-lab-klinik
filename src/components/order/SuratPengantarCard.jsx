@@ -31,10 +31,12 @@ export function SuratPengantarCard({ order }) {
         <Baris label="Dokter pengirim" value={order.dokter_pengirim} />
         <Baris label="No. surat" value={order.nomor_surat} />
         <Baris label="Tanggal surat" value={formatTanggal(order.tanggal_surat)} />
-        <div>
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Berkas</p>
-          <BukaBerkas value={order.surat_pengantar} nama={order.surat_pengantar_nama} />
-        </div>
+        {order.surat_pengantar ? (
+          <div>
+            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Berkas</p>
+            <BukaBerkas value={order.surat_pengantar} nama={order.surat_pengantar_nama} />
+          </div>
+        ) : null}
         {order.pengantar_klarifikasi && order.catatan_klarifikasi ? (
           <div className="sm:col-span-2">
             <p className="text-[10px] uppercase tracking-wide text-muted-foreground">

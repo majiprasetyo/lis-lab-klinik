@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Field, Input, Select } from "@/components/common/Field";
 import QuickTextTextarea from "@/components/quicktext/QuickTextTextarea";
-import { BerkasField } from "@/components/staff/BerkasField";
 import { PengirimPicker } from "@/components/pendaftaran/PengirimPicker";
 import { SaranDokterPengirim } from "@/components/pendaftaran/SaranDokterPengirim";
 import { ASAL_PERUJUK, labelAsalPerujuk } from "@/lib/konsul";
@@ -100,20 +99,6 @@ export function SuratPengantarFields({ form, set }) {
           onChange={(e) => set("tanggal_surat", e.target.value)}
         />
       </Field>
-
-      <div className="md:col-span-2">
-        <BerkasField
-          label="Foto surat pengantar"
-          accept="image/*,application/pdf"
-          value={form.surat_pengantar || ""}
-          nama={form.surat_pengantar_nama || ""}
-          onChange={({ berkas, nama }) => {
-            set("surat_pengantar", berkas);
-            set("surat_pengantar_nama", nama);
-          }}
-          hint="Unggah foto/scan surat pengantar (stored privately)."
-        />
-      </div>
 
       <div className="rounded border border-dashed border-border bg-muted/30 p-3 md:col-span-2">
         <label className="flex items-start gap-2 text-[12px] font-semibold text-foreground">
