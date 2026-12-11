@@ -31,6 +31,7 @@ import { seringDipakaiFn } from "@/lib/sering-fns";
 import { periksaFrekuensiBpjs } from "@/lib/frekuensi-bpjs";
 import { kodeDicover, pisahCakupan } from "@/lib/fktp-mitra";
 import { labelProgram, programProlanis, saranKlinisProlanis } from "@/lib/prolanis";
+import { ICD10_BAWAAN } from "@/lib/icd10";
 import { useAuth } from "@/lib/AuthContext";
 import { canCekPcare, canRegister } from "@/lib/roles";
 
@@ -52,9 +53,9 @@ const KLINIS_KOSONG = {
   nomor_surat: "",
   tanggal_surat: "",
   diagnosis_klinis: "",
-  diagnosis_icd10_kode: "",
-  diagnosis_icd10_display: "",
-  diagnosis_disetujui_oleh: "",
+  // Bawaan Z01.7 (pemeriksaan laboratorium); bisa diganti bila pengantar menyebut diagnosis lain.
+  diagnosis_icd10_kode: ICD10_BAWAAN.kode,
+  diagnosis_icd10_display: ICD10_BAWAAN.display,
   obat_dikonsumsi: "",
   lama_konsumsi_obat: "",
   pengirim_nama: "",
@@ -583,7 +584,6 @@ function PendaftaranPage() {
             diagnosis_klinis: form.diagnosis_klinis,
             diagnosis_icd10_kode: form.diagnosis_icd10_kode.trim(),
             diagnosis_icd10_display: form.diagnosis_icd10_display.trim(),
-            diagnosis_disetujui_oleh: form.diagnosis_disetujui_oleh.trim(),
             obat_dikonsumsi: form.obat_dikonsumsi,
             lama_konsumsi_obat: form.lama_konsumsi_obat,
             pengirim_nama: form.dokter_pengirim,
