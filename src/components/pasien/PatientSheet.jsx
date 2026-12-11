@@ -35,7 +35,14 @@ import { Field, Input } from "@/components/common/Field";
 import { cariDuplikatFn, cariPasienNikFn, cekNikSatusehatFn, simpanData } from "@/lib/server-fns";
 import { StatusNikSatusehat } from "@/components/pasien/StatusNikSatusehat";
 import { SalinKontakDialog } from "@/components/pasien/SalinKontakDialog";
-import { AlamatFields } from "@/components/pasien/AlamatFields";
+import { AlamatPasien } from "@/components/pasien/AlamatPasien";
+import {
+  KOLOM_ALAMAT,
+  ambilAlamat,
+  dataAlamat,
+  domisiliBeda,
+  domisiliKosong,
+} from "@/lib/domisili";
 import { TanggalLahirField } from "@/components/pasien/TanggalLahirField";
 import {
   LABEL_STATUS_KAWIN,
@@ -58,7 +65,7 @@ import {
 } from "@/lib/pasien";
 import { formatTanggal, tautanWa } from "@/lib/format";
 import { usiaTeks } from "@/lib/waktu";
-import { WILAYAH_DEFAULT, gabungAlamat } from "@/lib/wilayah";
+import { WILAYAH_DEFAULT } from "@/lib/wilayah";
 import { rapikanAlamat, rapikanJalan } from "@/lib/jalan";
 
 const KOSONG = {
@@ -253,7 +260,11 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
         : "";
   const hpPeringatan = !hpSalah && hpDigit >= 4 && !prefiksUmum(form.no_hp);
   const waLink = hpDigit && hpValid(form.no_hp) ? tautanWa(form.no_hp) : "";
-  const alamatKurang = !manual && (!form.kecamatan_kode || !form.desa_kode);
+  const alamatKurang =
+    !manual &&
+    (!form.kecamatan_kode ||
+      !form.desa_kode ||
+      (domisiliBeda(form) && (!form.domisili_kecamatan_kode || !form.domisili_desa_kode)));
   const nikTerpakai = Boolean(temuan && temuan.id !== dasar?.id);
   const kotor = JSON.stringify(form) !== awal;
   const belumLengkap =
@@ -287,7 +298,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
       return;
     }
     if (alamatKurang) {
-      toast.error("Lengkapi pilihan kecamatan dan desa/kelurahan");
+      toast.error("Lengkapi pilihan kecamatan dan desa/kelurahan (KTP dan domisili)");
       return;
     }
     setSaving(true);
@@ -308,20 +319,10 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
         tgl_lahir: form.tgl_lahir,
         jenis_kelamin: form.jenis_kelamin,
         status_perkawinan: dewasa ? form.status_perkawinan || "" : "",
-        alamat: manual
-          ? rapikanAlamat(form.alamat)
-          : gabungAlamat({ ...form, alamat_jalan: jalan }),
-        alamat_jalan: jalan,
-        rt: form.rt || "",
-        rw: form.rw || "",
-        provinsi_kode: form.provinsi_kode || "",
-        provinsi: form.provinsi || "",
-        kabupaten_kode: form.kabupaten_kode || "",
-        kabupaten: form.kabupaten || "",
-        kecamatan_kode: form.kecamatan_kode || "",
-        kecamatan: form.kecamatan || "",
-        desa_kode: form.desa_kode || "",
-        desa: form.desa || "",
+        ...dataAlamat({ ...form, alamat_jalan: jalan }, "", manual),
+        ...(domisiliBeda(form)
+          ? { domisili_sama: false, ...dataAlamat(form, "domisili_", manual) }
+          : domisiliKosong()),
         no_hp: form.no_hp || "",
       };
       const mpiCocok = mpi.nik === form.nik && mpi.hasil?.status === "ditemukan" && mpi.hasil.ihs;
@@ -623,7 +624,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
               </div>
 
               <div className="space-y-3">
-                <AlamatFields
+                <AlamatPasien
                   form={form}
                   set={set}
                   setPatch={setPatch}
@@ -735,22 +736,17 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
         open={salin}
         onOpenChange={setSalin}
         onPick={(p) => {
-          setForm((f) => ({
-            ...f,
-            alamat: p.alamat || f.alamat,
-            alamat_jalan: p.alamat_jalan || "",
-            rt: p.rt || "",
-            rw: p.rw || "",
-            provinsi_kode: p.provinsi_kode || f.provinsi_kode,
-            provinsi: p.provinsi || f.provinsi,
-            kabupaten_kode: p.kabupaten_kode || f.kabupaten_kode,
-            kabupaten: p.kabupaten || f.kabupaten,
-            kecamatan_kode: p.kecamatan_kode || "",
-            kecamatan: p.kecamatan || "",
-            desa_kode: p.desa_kode || "",
-            desa: p.desa || "",
-            no_hp: p.no_hp || f.no_hp,
-          }));
+          // Alamat tinggal keluarga (domisili bila ada) → blok yang sedang diisi.
+          setForm((f) => {
+            const sumber = ambilAlamat(p, domisiliBeda(p) ? "domisili_" : "");
+            const awalan = domisiliBeda(f) ? "domisili_" : "";
+            const isi = {};
+            for (const k of KOLOM_ALAMAT) {
+              const wilayahAtas = /^(provinsi|kabupaten)/.test(k);
+              isi[awalan + k] = sumber[k] || (wilayahAtas ? f[awalan + k] || "" : "");
+            }
+            return { ...f, ...isi, no_hp: p.no_hp || f.no_hp };
+          });
           toast.success(`Alamat & no. HP disalin dari ${p.nama}`);
         }}
       />

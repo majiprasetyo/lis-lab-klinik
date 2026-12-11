@@ -522,6 +522,13 @@ function PendaftaranPage() {
         ) {
           arr.push("alamat pasien baru");
         }
+        if (
+          pasienBaru.domisili_sama === false &&
+          !String(pasienBaru.domisili_desa_kode || "").trim() &&
+          !String(pasienBaru.domisili_alamat || "").trim()
+        ) {
+          arr.push("alamat domisili pasien baru");
+        }
         if (!String(pasienBaru.no_hp || "").trim()) arr.push("no. HP pasien baru");
       }
     }

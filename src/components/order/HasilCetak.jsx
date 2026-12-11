@@ -1,4 +1,5 @@
 import { Fragment, useMemo } from "react";
+import { alamatTinggal } from "@/lib/domisili";
 import "./hasil-cetak.css";
 import { QrVerifikasi } from "@/components/common/QrVerifikasi";
 import { formatTanggal, formatTanggalWaktu } from "@/lib/format";
@@ -117,7 +118,7 @@ export function HasilCetak({ data, job }) {
             />
           </tr>
           <tr>
-            <Baris label="Alamat" value={patient?.alamat} span={4} />
+            <Baris label="Alamat" value={alamatTinggal(patient)} span={4} />
           </tr>
           <tr>
             <Baris label="Dokter pengirim" value={order.pengirim_nama} />

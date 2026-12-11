@@ -86,14 +86,14 @@ export function JalanField({ value, onChange, desaKode, perlu }) {
   return (
     <Field
       label="Jalan/Kampung"
-      hint="Nama kampung/jalan/gang — lihat KTP baris Alamat"
+      hint="Kampung, jalan, gang, atau nomor rumah"
     >
       <div>
         <Input
           value={value || ""}
           autoComplete="off"
           className={perlu ? "border-yellow-400 bg-yellow-50/50" : ""}
-          placeholder="misal Kp. Babakan"
+          placeholder="Mis. Kp. Babakan / Jl. Merdeka 5"
           onChange={(e) => {
             setTerbuka(true);
             setSaran("");

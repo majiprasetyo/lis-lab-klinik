@@ -99,6 +99,59 @@
       "type": "string",
       "title": "Desa/kelurahan"
     },
+    "domisili_sama": {
+      "type": "boolean",
+      "default": true,
+      "title": "Domisili sama dengan alamat KTP"
+    },
+    "domisili_alamat": {
+      "type": "string",
+      "title": "Alamat domisili lengkap (gabungan otomatis)"
+    },
+    "domisili_alamat_jalan": {
+      "type": "string",
+      "title": "Domisili: jalan / kampung / blok"
+    },
+    "domisili_rt": {
+      "type": "string",
+      "title": "Domisili: RT"
+    },
+    "domisili_rw": {
+      "type": "string",
+      "title": "Domisili: RW"
+    },
+    "domisili_provinsi_kode": {
+      "type": "string",
+      "title": "Domisili: kode provinsi"
+    },
+    "domisili_provinsi": {
+      "type": "string",
+      "title": "Domisili: provinsi"
+    },
+    "domisili_kabupaten_kode": {
+      "type": "string",
+      "title": "Domisili: kode kabupaten/kota"
+    },
+    "domisili_kabupaten": {
+      "type": "string",
+      "title": "Domisili: kabupaten/kota"
+    },
+    "domisili_kecamatan_kode": {
+      "type": "string",
+      "title": "Domisili: kode kecamatan"
+    },
+    "domisili_kecamatan": {
+      "type": "string",
+      "title": "Domisili: kecamatan"
+    },
+    "domisili_desa_kode": {
+      "type": "string",
+      "title": "Domisili: kode desa/kelurahan"
+    },
+    "domisili_desa": {
+      "type": "string",
+      "title": "Domisili: desa/kelurahan"
+    },
     "no_hp": {
       "type": "string",
       "title": "No. HP"

@@ -1,4 +1,5 @@
 import { kunciJalan } from "@/lib/jalan";
+import { ambilAlamat, domisiliKosong, kolomDomisili } from "@/lib/domisili";
 import { auditedWrite } from "@/lib/lab.server";
 import { gabungAlamat } from "@/lib/wilayah";
 
@@ -51,6 +52,7 @@ export async function cariPasienKontak(base44, { q } = {}) {
       tgl_lahir: p.tgl_lahir,
       jenis_kelamin: p.jenis_kelamin,
       alamat: p.alamat || "",
+      ...kolomDomisili(p),
       alamat_jalan: p.alamat_jalan || "",
       rt: p.rt || "",
       rw: p.rw || "",
@@ -126,6 +128,7 @@ export async function cariPasienNik(base44, { nik } = {}) {
     jenis_kelamin: p.jenis_kelamin || "",
     status_perkawinan: p.status_perkawinan || "",
     alamat: p.alamat || "",
+    ...kolomDomisili(p),
     alamat_jalan: p.alamat_jalan || "",
     rt: p.rt || "",
     rw: p.rw || "",
@@ -153,6 +156,7 @@ function lengkapPasien(p) {
     jenis_kelamin: p.jenis_kelamin || "",
     status_perkawinan: p.status_perkawinan || "",
     alamat: p.alamat || "",
+    ...kolomDomisili(p),
     alamat_jalan: p.alamat_jalan || "",
     rt: p.rt || "",
     rw: p.rw || "",
@@ -251,6 +255,14 @@ export async function pastikanPasien(base44, { me, data } = {}) {
     nik: nik.length === 16 ? nik : "",
     no_kartu_bpjs: String(data?.no_kartu_bpjs || "").replace(/\D/g, "").slice(0, 13),
     alamat: gabungAlamat(data) || String(data?.alamat || "").trim(),
+    ...(data?.domisili_sama === false
+      ? {
+          domisili_sama: false,
+          domisili_alamat:
+            gabungAlamat(ambilAlamat(data, "domisili_")) ||
+            String(data?.domisili_alamat || "").trim(),
+        }
+      : domisiliKosong()),
   };
 
   const { id } = await auditedWrite(base44, {
