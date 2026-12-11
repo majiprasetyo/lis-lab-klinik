@@ -25,6 +25,7 @@ export function OrderSummary({
   onSave,
   saving,
   pcare = null,
+  fktpNama = "",
 }) {
   const spesimen = useMemo(() => {
     const map = new Map();
@@ -110,8 +111,18 @@ export function OrderSummary({
         <div className="col-span-2">
           <p className="uppercase tracking-wide text-muted-foreground">Penjamin</p>
           <p className="truncate font-semibold">
-            {bpjs ? "BPJS Kesehatan" : "Umum / mandiri"}
+            {bpjs
+              ? "BPJS Kesehatan"
+              : form.penjamin === "fktp_mitra"
+                ? "FKTP mitra"
+                : "Umum / mandiri"}
           </p>
+          {form.penjamin === "fktp_mitra" ? (
+            <p className="truncate text-muted-foreground">
+              {fktpNama || "FKTP belum dipilih"}
+              {form.no_rujukan ? ` · rujukan ${form.no_rujukan}` : ""}
+            </p>
+          ) : null}
           {bpjs ? (
             <>
               <p className="tnum truncate text-muted-foreground">

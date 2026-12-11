@@ -86,14 +86,14 @@ export function JalanField({ value, onChange, desaKode, perlu }) {
   return (
     <Field
       label="Jalan/Kampung"
-      hint="Nama kampung/jalan/gang — lihat KTP baris Alamat"
+      hint="Kampung, jalan, gang, atau nomor rumah"
     >
-      <div>
+      <div className="relative">
         <Input
           value={value || ""}
           autoComplete="off"
           className={perlu ? "border-yellow-400 bg-yellow-50/50" : ""}
-          placeholder="misal Kp. Babakan"
+          placeholder="Mis. Kp. Babakan / Jl. Merdeka 5"
           onChange={(e) => {
             setTerbuka(true);
             setSaran("");
@@ -102,14 +102,15 @@ export function JalanField({ value, onChange, desaKode, perlu }) {
           onFocus={() => setTerbuka(true)}
           onBlur={saatBlur}
         />
-        {terbuka && kunciKetik.length >= 2 ? (
-          <div className="mt-1 w-full overflow-hidden rounded border border-border bg-white shadow-sm">
+        {/* Saran melayang di atas isian berikutnya: tata letak tidak bergeser saat muncul/hilang. */}
+        {terbuka && desaKode && kunciKetik.length >= 2 && (memuat || cocok.length) ? (
+          <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded border border-border bg-white shadow-md">
             {memuat ? (
               <p className="flex items-center gap-1.5 px-2 py-1.5 text-[11px] text-muted-foreground">
                 <Loader2 className="h-3 w-3 animate-spin" />
                 Memuat saran…
               </p>
-            ) : cocok.length ? (
+            ) : (
               cocok.map((d) => (
                 <button
                   key={d.teks}
@@ -124,10 +125,6 @@ export function JalanField({ value, onChange, desaKode, perlu }) {
                   </span>
                 </button>
               ))
-            ) : (
-              <p className="px-2 py-1.5 text-[11px] text-muted-foreground">
-                Belum ada nama serupa di desa ini
-              </p>
             )}
           </div>
         ) : null}

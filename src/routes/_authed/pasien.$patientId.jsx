@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { alamatTinggal, domisiliBeda } from "@/lib/domisili";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -143,7 +144,10 @@ function PasienDetail() {
           <Baris label="Usia" value={usiaTeks(pasien.tgl_lahir)} />
           <Baris label="Kelamin" value={labelJk(pasien.jenis_kelamin)} />
           <Baris label="No. HP" value={<span className="tnum">{pasien.no_hp}</span>} />
-          <Baris label="Alamat" value={pasien.alamat} />
+          <Baris label={domisiliBeda(pasien) ? "Alamat KTP" : "Alamat"} value={pasien.alamat} />
+          {domisiliBeda(pasien) ? (
+            <Baris label="Domisili" value={alamatTinggal(pasien)} />
+          ) : null}
           {bolehSatusehat ? (
             <div className="mt-2 border-t border-border pt-2">
               <p className="mb-1 text-[11px] uppercase tracking-wide text-muted-foreground">

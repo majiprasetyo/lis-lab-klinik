@@ -48,6 +48,22 @@ export async function buatOrderLengkap(
     throw new Error("Order BPJS wajib memuat nomor kartu dan jenis layanan BPJS.");
   }
 
+  // FKTP mitra: nama diambil dari master instansi, bukan dari isian browser.
+  if (order.penjamin === "fktp_mitra") {
+    const fktp = order.fktp_mitra_id
+      ? await svc.entities.Instansi.get(order.fktp_mitra_id).catch(() => null)
+      : null;
+    if (!fktp || fktp.is_deleted || fktp.aktif === false || fktp.jenis !== "fktp_mitra") {
+      throw new Error("Pilih FKTP mitra yang terdaftar di master instansi.");
+    }
+    order.fktp_mitra_nama = fktp.nama;
+    order.no_rujukan = String(order.no_rujukan || "").trim();
+  } else {
+    order.fktp_mitra_id = "";
+    order.fktp_mitra_nama = "";
+    order.no_rujukan = "";
+  }
+
   if (!konsul) {
     const kurang = WAJIB_PENGANTAR.filter(([k]) => !String(order[k] || "").trim()).map(
       ([, label]) => label

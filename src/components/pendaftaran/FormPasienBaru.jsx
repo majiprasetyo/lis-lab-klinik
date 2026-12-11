@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Field, Input, Select } from "@/components/common/Field";
-import { AlamatFields } from "@/components/pasien/AlamatFields";
+import { AlamatPasien } from "@/components/pasien/AlamatPasien";
 import { TanggalLahirField } from "@/components/pasien/TanggalLahirField";
 import { rapikanNama } from "@/lib/pasien";
 
@@ -68,7 +68,7 @@ export function FormPasienBaru({ data, set, setPatch }) {
         </Field>
       </div>
 
-      <AlamatFields
+      <AlamatPasien
         form={data}
         set={set}
         setPatch={setPatch}

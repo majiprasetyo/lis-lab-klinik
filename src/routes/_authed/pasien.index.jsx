@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { alamatTinggal } from "@/lib/domisili";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -82,7 +83,7 @@ function PasienPage() {
     {
       key: "alamat",
       header: "Alamat",
-      render: (r) => <span className="block max-w-[260px] truncate">{r.alamat || "—"}</span>,
+      render: (r) => <span className="block max-w-[260px] truncate">{alamatTinggal(r) || "—"}</span>,
     },
   ];
 

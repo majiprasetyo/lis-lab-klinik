@@ -2,6 +2,8 @@
 // dan tagihan instansi. Semua penulisan lewat auditedWrite (AuditLog).
 import { auditedWrite } from "@/lib/lab.server";
 import { tanggalJakarta } from "@/lib/waktu";
+import { kodeDicover, pisahCakupan } from "@/lib/fktp-mitra";
+import { lolosSyaratKlinis } from "@/lib/order-status";
 
 const daftar = (res) => (Array.isArray(res) ? res : res?.items || []);
 const angka = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -120,6 +122,18 @@ async function rincianOrder(svc, items) {
   return { rincian, total, itemIds };
 }
 
+/** Order FKTP mitra: instansi penanggung + kode tes yang ditanggung (null bila bukan). */
+async function cakupanFktp(svc, order) {
+  if (order?.penjamin !== "fktp_mitra") return null;
+  const instansi = order.fktp_mitra_id
+    ? await svc.entities.Instansi.get(order.fktp_mitra_id).catch(() => null)
+    : null;
+  if (!instansi || instansi.is_deleted) {
+    throw new Error("FKTP mitra pada order ini tidak ditemukan di master instansi.");
+  }
+  return { instansi, kode: kodeDicover(instansi) };
+}
+
 async function nomorKwitansi(svc) {
   const bulan = tanggalJakarta(new Date()).slice(0, 7).replace("-", "");
   const ada = daftar(
@@ -140,6 +154,8 @@ export async function muatKasir(base44, { order_id }) {
 
   const belum = await itemBelumDitagih(svc, order_id);
   const { rincian, total } = await rincianOrder(svc, belum);
+  const cakupan = await cakupanFktp(svc, order);
+  const bagian = pisahCakupan(rincian, cakupan?.kode);
 
   const [pembayaran, alasan, instansi, setting] = await Promise.all([
     svc.entities.Payment.filter(
@@ -161,6 +177,17 @@ export async function muatKasir(base44, { order_id }) {
     order,
     rincian,
     total,
+    // Order FKTP mitra: bagian yang ditagihkan ke FKTP; sisanya dibayar pasien.
+    fktp: cakupan
+      ? {
+          id: cakupan.instansi.id,
+          nama: cakupan.instansi.nama,
+          rincian: bagian.fktp,
+          total: bagian.totalFktp,
+        }
+      : null,
+    rincianPasien: bagian.pasien,
+    totalPasien: bagian.totalPasien,
     jumlahItemBaru: belum.length,
     pembayaran: daftar(pembayaran),
     alasan: daftar(alasan),
@@ -191,9 +218,23 @@ export async function simpanPembayaran(base44, data) {
     throw new Error("Kas hari ini sudah ditutup. Hubungi admin untuk koreksi.");
   }
 
+  // Cek syarat sampling lebih dulu agar tidak ada pembayaran tercatat tanpa order berpindah.
+  if (["terdaftar", "menunggu_bayar"].includes(order.status) && !lolosSyaratKlinis(order)) {
+    throw new Error(
+      "Order belum dapat masuk sampling: lengkapi identitas peminta, keterangan klinis, dan hasil klarifikasi pengantar."
+    );
+  }
+
   const belum = await itemBelumDitagih(svc, order.id);
   if (!belum.length) throw new Error("Tidak ada pemeriksaan yang perlu ditagihkan.");
-  const { rincian, total, itemIds } = await rincianOrder(svc, belum);
+  const { rincian } = await rincianOrder(svc, belum);
+
+  // FKTP mitra: tes yang ditanggung FKTP otomatis ditagihkan ke FKTP (tarif umum),
+  // sisanya dibayar pasien dengan jenis pembayaran yang dipilih kasir.
+  const cakupan = await cakupanFktp(svc, order);
+  const bagian = pisahCakupan(rincian, cakupan?.kode);
+  const barisPasien = bagian.pasien;
+  const total = bagian.totalPasien;
 
   let status = "lunas";
   let diterima = total;
@@ -203,7 +244,9 @@ export async function simpanPembayaran(base44, data) {
   let alasanNama = "";
   let instansiNama = "";
 
-  if (data.jenis_bayar === "bayar_langsung") {
+  if (!barisPasien.length) {
+    // Semua tes ditanggung FKTP: tidak ada pembayaran pasien.
+  } else if (data.jenis_bayar === "bayar_langsung") {
     if (!["tunai", "qris", "transfer"].includes(metode)) {
       throw new Error("Pilih metode pembayaran.");
     }
@@ -244,45 +287,88 @@ export async function simpanPembayaran(base44, data) {
     throw new Error("Jenis pembayaran tidak dikenal.");
   }
 
-  const no_kwitansi = await nomorKwitansi(svc);
   const waktu = new Date().toISOString();
-
-  const { id } = await auditedWrite(base44, {
-    tabel: "Payment",
-    aksi: "create",
-    me,
-    data: {
-      order_id: order.id,
-      no_lab: order.no_lab,
-      patient_id: order.patient_id,
-      nama_pasien: order.nama_pasien,
-      rincian: rincian.map((r) => ({ kode: r.kode, nama: r.nama, tarif: r.tarif })),
-      order_item_ids: itemIds,
-      subtotal: total,
-      total,
-      jenis_bayar: data.jenis_bayar,
-      metode,
-      jumlah_diterima: diterima,
-      kembalian,
-      no_referensi: referensi,
-      bukti_bayar: data.bukti_bayar || "",
-      bukti_bayar_nama: data.bukti_bayar_nama || "",
-      no_kwitansi,
-      status,
-      kasir_email: me.email,
-      waktu_bayar: waktu,
-      alasan_pembebasan_id: data.jenis_bayar === "dibebaskan" ? data.alasan_pembebasan_id : "",
-      alasan_pembebasan_nama: alasanNama,
-      keterangan_bebas:
-        data.jenis_bayar === "dibebaskan" ? String(data.keterangan_bebas || "").trim() : "",
-      pemberi_persetujuan:
-        data.jenis_bayar === "dibebaskan" ? String(data.pemberi_persetujuan || "").trim() : "",
-      instansi_id: data.jenis_bayar === "tagihan_instansi" ? data.instansi_id : "",
-      instansi_nama: instansiNama,
-    },
+  const dasar = {
+    order_id: order.id,
+    no_lab: order.no_lab,
+    patient_id: order.patient_id,
+    nama_pasien: order.nama_pasien,
+    kasir_email: me.email,
+    waktu_bayar: waktu,
+    bukti_bayar: "",
+    bukti_bayar_nama: "",
+    alasan_pembebasan_id: "",
+    alasan_pembebasan_nama: "",
+    keterangan_bebas: "",
+    pemberi_persetujuan: "",
+  };
+  const isiBaris = (rows) => ({
+    rincian: rows.map((r) => ({ kode: r.kode, nama: r.nama, tarif: r.tarif })),
+    order_item_ids: rows.flatMap((r) => r.item_ids || []),
+    subtotal: rows.reduce((n, r) => n + angka(r.tarif), 0),
+    total: rows.reduce((n, r) => n + angka(r.tarif), 0),
   });
 
-  const ubahOrder = { status_bayar: status };
+  const hasil = [];
+
+  if (bagian.fktp.length) {
+    const no_kwitansi = await nomorKwitansi(svc);
+    const { id } = await auditedWrite(base44, {
+      tabel: "Payment",
+      aksi: "create",
+      me,
+      data: {
+        ...dasar,
+        ...isiBaris(bagian.fktp),
+        jenis_bayar: "tagihan_instansi",
+        metode: "",
+        jumlah_diterima: 0,
+        kembalian: 0,
+        no_referensi: String(order.no_rujukan || "").trim(),
+        no_kwitansi,
+        status: "ditagihkan",
+        instansi_id: cakupan.instansi.id,
+        instansi_nama: cakupan.instansi.nama,
+      },
+    });
+    hasil.push({ id, no_kwitansi, status: "ditagihkan", total: bagian.totalFktp });
+  }
+
+  if (barisPasien.length) {
+    const no_kwitansi = await nomorKwitansi(svc);
+    const { id } = await auditedWrite(base44, {
+      tabel: "Payment",
+      aksi: "create",
+      me,
+      data: {
+        ...dasar,
+        ...isiBaris(barisPasien),
+        jenis_bayar: data.jenis_bayar,
+        metode,
+        jumlah_diterima: diterima,
+        kembalian,
+        no_referensi: referensi,
+        bukti_bayar: data.bukti_bayar || "",
+        bukti_bayar_nama: data.bukti_bayar_nama || "",
+        no_kwitansi,
+        status,
+        alasan_pembebasan_id:
+          data.jenis_bayar === "dibebaskan" ? data.alasan_pembebasan_id : "",
+        alasan_pembebasan_nama: alasanNama,
+        keterangan_bebas:
+          data.jenis_bayar === "dibebaskan" ? String(data.keterangan_bebas || "").trim() : "",
+        pemberi_persetujuan:
+          data.jenis_bayar === "dibebaskan" ? String(data.pemberi_persetujuan || "").trim() : "",
+        instansi_id: data.jenis_bayar === "tagihan_instansi" ? data.instansi_id : "",
+        instansi_nama: instansiNama,
+      },
+    });
+    hasil.push({ id, no_kwitansi, status, total });
+  }
+
+  // Status bayar order mengikuti bagian pasien; bila semua ditanggung FKTP → ditagihkan.
+  const statusOrder = barisPasien.length ? status : "ditagihkan";
+  const ubahOrder = { status_bayar: statusOrder };
   if (["terdaftar", "menunggu_bayar"].includes(order.status)) ubahOrder.status = "sampling";
   await auditedWrite(base44, {
     tabel: "Order",
@@ -292,7 +378,15 @@ export async function simpanPembayaran(base44, data) {
     data: ubahOrder,
   });
 
-  return { id, no_kwitansi, status, total };
+  // Kwitansi yang ditampilkan: milik pasien bila ada, selain itu tagihan FKTP.
+  const utama = hasil[hasil.length - 1];
+  return {
+    id: utama.id,
+    no_kwitansi: utama.no_kwitansi,
+    status: statusOrder,
+    total: utama.total,
+    pembayaran: hasil,
+  };
 }
 
 /** Kasir mengajukan pembatalan pembayaran (perlu persetujuan admin/pimpinan). */
@@ -516,6 +610,12 @@ export async function simpanInstansi(base44, data) {
       nama: String(data.nama).trim(),
       alamat: String(data.alamat || "").trim(),
       kontak: String(data.kontak || "").trim(),
+      jenis: data.jenis === "fktp_mitra" ? "fktp_mitra" : "umum",
+      kode_faskes: data.jenis === "fktp_mitra" ? String(data.kode_faskes || "").trim() : "",
+      tes_dicover:
+        data.jenis === "fktp_mitra"
+          ? [...new Set((data.tes_dicover || []).map((k) => String(k).trim()).filter(Boolean))]
+          : [],
       aktif: data.aktif !== false,
     },
   });

@@ -80,6 +80,15 @@ export function OrderInfoCards({ order }) {
             {labelPrioritas(order.prioritas)}
           </StatusBadge>
         </div>
+        {order.penjamin === "fktp_mitra" ? (
+          <div className="flex items-center gap-2 pt-0.5">
+            <span className="w-[74px] shrink-0 text-[11px] text-muted-foreground">FKTP mitra</span>
+            <span className="text-[12px]">
+              {order.fktp_mitra_nama || "—"}
+              {order.no_rujukan ? ` · rujukan ${order.no_rujukan}` : ""}
+            </span>
+          </div>
+        ) : null}
         {order.penjamin === "bpjs" ? (
           <div className="flex items-center gap-2 pt-0.5">
             <span className="w-[74px] shrink-0 text-[11px] text-muted-foreground">PCare</span>

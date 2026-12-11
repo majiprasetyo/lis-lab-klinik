@@ -46,7 +46,7 @@ export function ComboboxCari({
             )}
           >
             <span className={cn("truncate", !nama && "text-slate-400")}>
-              {nama || (disabled ? "Pilih jenjang di atas" : placeholder)}
+              {nama || placeholder}
             </span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           </button>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { alamatTinggal } from "@/lib/domisili";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Search } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -93,7 +94,7 @@ export function SalinKontakDialog({ open, onOpenChange, onPick }) {
                       {p.no_hp || "no. HP —"}
                     </span>
                     <span className="block truncate text-[11px] text-muted-foreground">
-                      {p.alamat || "alamat —"}
+                      {alamatTinggal(p) || "alamat —"}
                     </span>
                   </span>
                   <span className="shrink-0 text-[11px] font-semibold text-primary">Salin</span>

@@ -118,6 +118,9 @@ function KasirDetailPage() {
   }
 
   const { order, rincian, total, jumlahItemBaru, pembayaran, alasan: masterAlasan, instansi, setting } = data;
+  const fktp = data.fktp || null;
+  const kodeFktp = new Set((fktp?.rincian || []).map((r) => r.kode));
+  const totalPasien = fktp ? Number(data.totalPasien) || 0 : total;
   const st = metaOrder(order.status);
   const bayar = metaBayar(order.status_bayar);
   const bisaBayar = transaksi && jumlahItemBaru > 0 && order.status !== "batal";
@@ -165,7 +168,14 @@ function KasirDetailPage() {
               <tbody>
                 {rincian.map((r, i) => (
                   <tr key={`${r.kode}-${i}`} className="border-t border-border">
-                    <td className="py-1.5 pr-2">{r.nama}</td>
+                    <td className="py-1.5 pr-2">
+                      {r.nama}
+                      {fktp && kodeFktp.has(r.kode) ? (
+                        <span className="ml-1.5 rounded bg-orange-100 px-1 py-0.5 text-[10px] font-semibold text-orange-900">
+                          FKTP
+                        </span>
+                      ) : null}
+                    </td>
                     <td className="tnum py-1.5 text-right">{rupiah(r.tarif)}</td>
                   </tr>
                 ))}
@@ -175,6 +185,18 @@ function KasirDetailPage() {
                   <td className="py-1.5">Total</td>
                   <td className="tnum py-1.5 text-right">{rupiah(total)}</td>
                 </tr>
+                {fktp ? (
+                  <>
+                    <tr className="text-muted-foreground">
+                      <td className="py-0.5">Ditagihkan ke {fktp.nama}</td>
+                      <td className="tnum py-0.5 text-right">{rupiah(fktp.total)}</td>
+                    </tr>
+                    <tr className="font-semibold">
+                      <td className="py-0.5">Dibayar pasien</td>
+                      <td className="tnum py-0.5 text-right">{rupiah(totalPasien)}</td>
+                    </tr>
+                  </>
+                ) : null}
               </tfoot>
             </table>
           )}
@@ -198,7 +220,35 @@ function KasirDetailPage() {
               Anda hanya dapat melihat data pembayaran.
             </p>
           ) : bisaBayar ? (
-            <FormBayar data={{ total, alasan: masterAlasan, instansi }} busy={busy} onSimpan={simpan} />
+            <div className="space-y-3">
+              {fktp && fktp.rincian.length ? (
+                <p className="rounded border border-orange-300 bg-orange-50 px-2.5 py-2 text-[12px] text-orange-900">
+                  Rp {rupiah(fktp.total)} otomatis ditagihkan ke <strong>{fktp.nama}</strong>{" "}
+                  (masuk tagihan instansi bulanan).
+                  {order.no_rujukan ? ` No. rujukan ${order.no_rujukan}.` : ""}
+                </p>
+              ) : null}
+              {fktp && !fktp.rincian.length ? (
+                <p className="rounded border border-border bg-muted/50 px-2.5 py-2 text-[12px] text-muted-foreground">
+                  Tidak ada tes yang ditanggung {fktp.nama} — seluruhnya dibayar pasien.
+                </p>
+              ) : null}
+              {totalPasien > 0 || !fktp ? (
+                <FormBayar
+                  data={{ total: totalPasien, alasan: masterAlasan, instansi }}
+                  busy={busy}
+                  onSimpan={simpan}
+                />
+              ) : (
+                <Button
+                  onClick={() => simpan({ jenis_bayar: "tagihan_instansi" })}
+                  disabled={busy}
+                >
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  Catat tagihan ke FKTP
+                </Button>
+              )}
+            </div>
           ) : (
             <p className="text-[13px] text-muted-foreground">
               {order.status === "batal"

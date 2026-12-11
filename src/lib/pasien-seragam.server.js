@@ -9,12 +9,21 @@ export function rapikanDataPasien(p = {}) {
   const patch = {};
   const nama = rapikanNama(p.nama).trim();
   if (nama !== String(p.nama ?? "")) patch.nama = nama;
-  for (const k of ["alamat", "alamat_jalan"]) {
+  for (const k of ["alamat", "alamat_jalan", "domisili_alamat", "domisili_alamat_jalan"]) {
     const lama = String(p[k] ?? "");
     const baru = rapikanAlamat(lama);
     if (baru !== lama) patch[k] = baru;
   }
-  for (const k of ["provinsi", "kabupaten", "kecamatan", "desa"]) {
+  for (const k of [
+    "provinsi",
+    "kabupaten",
+    "kecamatan",
+    "desa",
+    "domisili_provinsi",
+    "domisili_kabupaten",
+    "domisili_kecamatan",
+    "domisili_desa",
+  ]) {
     const lama = String(p[k] ?? "");
     const baru = rapikanWilayah(lama);
     if (baru !== lama) patch[k] = baru;

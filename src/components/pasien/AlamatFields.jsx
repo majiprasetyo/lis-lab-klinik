@@ -14,6 +14,7 @@ import {
   samaNama,
   wilayahDariNik,
 } from "@/lib/wilayah";
+import { ambilAlamat } from "@/lib/domisili";
 
 /** Muat satu jenjang wilayah; `kode` kosong berarti belum bisa dimuat. */
 function useDaftarWilayah(pengambil, kode, ulang) {
@@ -50,8 +51,28 @@ function useDaftarWilayah(pengambil, kode, ulang) {
   return { data, memuat, gagal };
 }
 
-/** Alamat terstruktur: Provinsi → Kabupaten/Kota → Kecamatan → Desa/Kelurahan. */
-export function AlamatFields({ form, set, setPatch, alamatLama, manual, setManual, aksi }) {
+/**
+ * Alamat terstruktur: Provinsi → Kabupaten/Kota → Kecamatan → Desa/Kelurahan.
+ * `awalan` "domisili_" memakai kolom domisili (tanpa isi otomatis dari NIK).
+ */
+export function AlamatFields({
+  form: formAsli,
+  set: setAsli,
+  setPatch: setPatchAsli,
+  alamatLama,
+  manual,
+  setManual,
+  aksi,
+  awalan = "",
+  judul = "Alamat sesuai KTP",
+  keterangan = "Salin dari KTP pasien",
+}) {
+  const form = awalan ? ambilAlamat(formAsli, awalan) : formAsli;
+  const set = (k, v) => setAsli(awalan + k, v);
+  const setPatch = (obj) =>
+    setPatchAsli(
+      awalan ? Object.fromEntries(Object.entries(obj).map(([k, v]) => [awalan + k, v])) : obj
+    );
   const [ulang, setUlang] = useState(0);
   const [dariNik, setDariNik] = useState(false);
   const [bukaWilayah, setBukaWilayah] = useState(false);
@@ -125,10 +146,7 @@ export function AlamatFields({ form, set, setPatch, alamatLama, manual, setManua
     ) {
       return undefined;
     }
-    if (
-      form.provinsi_kode &&
-      polos(form.provinsi_kode) !== polos(WILAYAH_DEFAULT.provinsi_kode)
-    ) {
+    if (form.provinsi_kode && polos(form.provinsi_kode) !== polos(WILAYAH_DEFAULT.provinsi_kode)) {
       return undefined;
     }
     if (sudahIsi.current === nik) return undefined;
@@ -178,14 +196,16 @@ export function AlamatFields({ form, set, setPatch, alamatLama, manual, setManua
   if (manual) {
     return (
       <div className="space-y-2">
-        <div className="flex items-start gap-2 rounded border border-yellow-300 bg-yellow-50 p-2.5 text-[12px] text-yellow-900">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>
-            Data wilayah tidak dapat dimuat (jaringan/offline). Isi alamat lengkap secara manual
-            untuk sementara.
-          </span>
-        </div>
-        <Field label="Alamat lengkap" required>
+        {awalan ? null : (
+          <div className="flex items-start gap-2 rounded border border-yellow-300 bg-yellow-50 p-2.5 text-[12px] text-yellow-900">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              Data wilayah tidak dapat dimuat (jaringan/offline). Isi alamat lengkap secara manual
+              untuk sementara.
+            </span>
+          </div>
+        )}
+        <Field label={`${judul} (lengkap)`} required>
           <Textarea
             rows={2}
             value={form.alamat || ""}
@@ -193,14 +213,16 @@ export function AlamatFields({ form, set, setPatch, alamatLama, manual, setManua
             onChange={(e) => set("alamat", e.target.value)}
           />
         </Field>
-        <button
-          type="button"
-          onClick={cobaLagi}
-          className="inline-flex items-center gap-1 rounded border border-border bg-white px-2 py-1 text-[11px] font-semibold text-primary hover:bg-accent"
-        >
-          <RotateCw className="h-3 w-3" />
-          Muat ulang data wilayah
-        </button>
+        {awalan ? null : (
+          <button
+            type="button"
+            onClick={cobaLagi}
+            className="inline-flex items-center gap-1 rounded border border-border bg-white px-2 py-1 text-[11px] font-semibold text-primary hover:bg-accent"
+          >
+            <RotateCw className="h-3 w-3" />
+            Muat ulang data wilayah
+          </button>
+        )}
       </div>
     );
   }
@@ -228,15 +250,16 @@ export function AlamatFields({ form, set, setPatch, alamatLama, manual, setManua
       {dariNik ? (
         <p className="flex items-start gap-1.5 rounded border border-sky-200 bg-sky-50 px-2 py-1.5 text-[12px] text-sky-900">
           <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>
-            Kecamatan &amp; kabupaten terisi dari NIK — tinggal pilih desa.
-          </span>
+          <span>Kecamatan &amp; kabupaten terisi dari NIK — tinggal pilih desa.</span>
         </p>
       ) : null}
 
       <div className="rounded-lg border border-border bg-white p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-[13px] font-bold text-foreground">Alamat tempat tinggal pasien</h3>
+          <div className="min-w-0">
+            <h3 className="text-[13px] font-bold text-foreground">{judul}</h3>
+            {keterangan ? <p className="text-[11px] text-muted-foreground">{keterangan}</p> : null}
+          </div>
           {aksi}
         </div>
 
@@ -258,8 +281,7 @@ export function AlamatFields({ form, set, setPatch, alamatLama, manual, setManua
             <div className="space-y-2">
               <ComboboxCari
                 label="Provinsi"
-                placeholder="Pilih provinsi…"
-                hint="Lihat KTP baris Provinsi"
+                placeholder="Cari provinsi…"
                 perlu={perlu("provinsi_kode")}
                 value={form.provinsi_kode}
                 nama={form.provinsi}
@@ -281,8 +303,7 @@ export function AlamatFields({ form, set, setPatch, alamatLama, manual, setManua
               />
               <ComboboxCari
                 label="Kabupaten/Kota"
-                placeholder="Pilih kabupaten/kota…"
-                hint="Lihat KTP baris Kab/Kota"
+                placeholder="Cari kabupaten/kota…"
                 perlu={perlu("kabupaten_kode")}
                 value={form.kabupaten_kode}
                 nama={form.kabupaten}
@@ -315,8 +336,7 @@ export function AlamatFields({ form, set, setPatch, alamatLama, manual, setManua
           <div className="grid grid-cols-2 gap-2">
             <ComboboxCari
               label="Kecamatan"
-              placeholder="Pilih kecamatan…"
-              hint="Lihat KTP baris Kec."
+              placeholder="Cari kecamatan…"
               perlu={perlu("kecamatan_kode")}
               value={form.kecamatan_kode}
               nama={form.kecamatan}
@@ -334,8 +354,7 @@ export function AlamatFields({ form, set, setPatch, alamatLama, manual, setManua
             />
             <ComboboxCari
               label="Desa/Kelurahan"
-              placeholder="Ketik nama desa…"
-              hint="Lihat KTP baris Kel/Desa"
+              placeholder={form.kecamatan_kode ? "Cari desa…" : "Pilih kec. dulu"}
               perlu={perlu("desa_kode")}
               value={form.desa_kode}
               nama={form.desa}
@@ -354,19 +373,19 @@ export function AlamatFields({ form, set, setPatch, alamatLama, manual, setManua
           />
 
           <div className="grid grid-cols-2 gap-2">
-            <Field label="RT" hint="Lihat KTP baris RT/RW">
+            <Field label="RT">
               <Input
                 inputMode="numeric"
-                placeholder="002"
+                placeholder="mis. 02"
                 className={perlu("rt") ? kuning : ""}
                 value={form.rt || ""}
                 onChange={(e) => set("rt", e.target.value.replace(/\D/g, "").slice(0, 3))}
               />
             </Field>
-            <Field label="RW" hint="Lihat KTP baris RT/RW">
+            <Field label="RW">
               <Input
                 inputMode="numeric"
-                placeholder="003"
+                placeholder="mis. 05"
                 className={perlu("rw") ? kuning : ""}
                 value={form.rw || ""}
                 onChange={(e) => set("rw", e.target.value.replace(/\D/g, "").slice(0, 3))}

@@ -22,12 +22,15 @@ import { WILAYAH_DEFAULT } from "@/lib/wilayah";
 import { tanggalJakarta } from "@/lib/waktu";
 import {
   buatOrderFn,
+  klinisTerakhirFn,
   riwayatBpjsFn,
   saranAsalRuangFn,
   simpanData,
 } from "@/lib/server-fns";
 import { seringDipakaiFn } from "@/lib/sering-fns";
 import { periksaFrekuensiBpjs } from "@/lib/frekuensi-bpjs";
+import { kodeDicover, pisahCakupan } from "@/lib/fktp-mitra";
+import { labelProgram, programProlanis, saranKlinisProlanis } from "@/lib/prolanis";
 import { useAuth } from "@/lib/AuthContext";
 import { canCekPcare, canRegister } from "@/lib/roles";
 
@@ -41,13 +44,13 @@ const KLINIS_KOSONG = {
   penjamin: "umum",
   no_kartu_bpjs: "",
   jenis_layanan_bpjs: "",
+  fktp_mitra_id: "",
+  no_rujukan: "",
   asal_perujuk: "",
   nama_faskes_perujuk: "",
   dokter_pengirim: "",
   nomor_surat: "",
   tanggal_surat: "",
-  surat_pengantar: "",
-  surat_pengantar_nama: "",
   pengantar_klarifikasi: false,
   catatan_klarifikasi: "",
   diagnosis_klinis: "",
@@ -108,12 +111,14 @@ function PendaftaranPage() {
   const buatOrder = useServerFn(buatOrderFn);
   const saranAsal = useServerFn(saranAsalRuangFn);
   const muatRiwayatBpjs = useServerFn(riwayatBpjsFn);
+  const muatKlinisTerakhir = useServerFn(klinisTerakhirFn);
   const muatSering = useServerFn(seringDipakaiFn);
   const simpanPasien = useServerFn(simpanData);
 
   const [pasienList, setPasienList] = useState([]);
   const [tests, setTests] = useState([]);
   const [paketMaster, setPaketMaster] = useState([]);
+  const [fktpList, setFktpList] = useState([]);
   const [seringKode, setSeringKode] = useState([]);
   const [seringPaketKode, setSeringPaketKode] = useState([]);
   const [dokter, setDokter] = useState([]);
@@ -144,13 +149,19 @@ function PendaftaranPage() {
   const muat = useCallback(async () => {
     setLoading(true);
     try {
-      const [p, t, pk, d, saran] = await Promise.all([
+      const [p, t, pk, d, saran, fk] = await Promise.all([
         daftarAktif("Patient", {}, { sort: "nama", limit: 500 }),
         daftarAktif("Test", {}, { sort: "urutan", limit: 500 }),
         daftarAktif("Paket", { aktif: { $ne: false } }, { sort: "nama", limit: 300 }),
         daftarDokter(),
         saranAsal().catch(() => ({ instansi: [], faskes: [] })),
+        daftarAktif(
+          "Instansi",
+          { jenis: "fktp_mitra", aktif: { $ne: false } },
+          { sort: "nama", limit: 100 }
+        ).catch(() => []),
       ]);
+      setFktpList(fk);
       setPasienList(p);
       setTests(t);
       setPaketMaster(pk);
@@ -289,6 +300,45 @@ function PendaftaranPage() {
     });
   }, []);
 
+  // Peserta Prolanis/PRB aktif (dari cek PCare via NIK / no. kartu): penjamin BPJS +
+  // jenis layanan Prolanis/PRB otomatis, diagnosis & obat diisi awal bila masih kosong.
+  const prolanisRef = useRef("");
+  useEffect(() => {
+    const hasil = pcare?.hasil;
+    const prog = programProlanis(hasil);
+    if (!hasil?.aktif || !prog.ikut) return;
+    const kunci = `${hasil.no_kartu || ""}|${patient?.id || ""}`;
+    if (prolanisRef.current === kunci) return;
+    prolanisRef.current = kunci;
+
+    const saran = saranKlinisProlanis(prog);
+    setForm((f) => {
+      const isi = { ...f, penjamin: "bpjs", jenis_layanan_bpjs: "prolanis_prb" };
+      if (!String(f.diagnosis_klinis || "").trim()) Object.assign(isi, saran);
+      return isi;
+    });
+    toast.success(`Peserta ${labelProgram(prog)} — penjamin BPJS (Prolanis/PRB) diisi otomatis.`);
+
+    if (!patient?.id) return;
+    muatKlinisTerakhir({ data: { patient_id: patient.id } })
+      .then((lalu) => {
+        if (!lalu || !String(lalu.obat_dikonsumsi || "").trim()) return;
+        setForm((f) =>
+          String(f.obat_dikonsumsi || "").trim()
+            ? f
+            : {
+                ...f,
+                obat_dikonsumsi: lalu.obat_dikonsumsi,
+                lama_konsumsi_obat: f.lama_konsumsi_obat || lalu.lama_konsumsi_obat || "",
+              }
+        );
+        toast.info(
+          `Obat diisi dari order ${lalu.no_lab || "sebelumnya"} — cek lagi dengan pasien.`
+        );
+      })
+      .catch(() => {});
+  }, [pcare?.hasil, patient?.id, muatKlinisTerakhir]);
+
   /** Gulir & fokus ke bagian form berikutnya setelah data pasien terisi. */
   function fokusKe(id) {
     setTimeout(() => {
@@ -420,6 +470,28 @@ function PendaftaranPage() {
 
   const konsul = form.sumber_permintaan === "konsul_dokter_jaga";
 
+  /** FKTP mitra: pisah tagihan tes yang ditanggung FKTP dan yang dibayar pasien. */
+  const cakupanFktp = useMemo(() => {
+    if (form.penjamin !== "fktp_mitra") return null;
+    const fktp = fktpList.find((f) => f.id === form.fktp_mitra_id);
+    if (!fktp) return null;
+    const dicover = kodeDicover(fktp);
+    const baris = [
+      ...Object.values(paketDipilih).map((p) => ({ kode: p.kode, tarif: p.tarif })),
+      ...Object.values(selected)
+        .filter((t) => !dariPaket.has(t.kode))
+        .map((t) => ({ kode: t.kode, tarif: t.tarif })),
+    ];
+    const nama = new Map([
+      ...tests.map((t) => [t.kode, t.nama]),
+      ...paketMaster.map((p) => [p.kode, `Paket ${p.nama}`]),
+    ]);
+    return {
+      ...pisahCakupan(baris, dicover),
+      namaDicover: [...dicover].map((k) => nama.get(k) || k).join(", "),
+    };
+  }, [form.penjamin, form.fktp_mitra_id, fktpList, paketDipilih, selected, dariPaket, tests, paketMaster]);
+
   /** Peringatan frekuensi klaim non kapitasi (hanya informasi). */
   const peringatanBpjs = useMemo(
     () =>
@@ -448,6 +520,13 @@ function PendaftaranPage() {
         ) {
           arr.push("alamat pasien baru");
         }
+        if (
+          pasienBaru.domisili_sama === false &&
+          !String(pasienBaru.domisili_desa_kode || "").trim() &&
+          !String(pasienBaru.domisili_alamat || "").trim()
+        ) {
+          arr.push("alamat domisili pasien baru");
+        }
         if (!String(pasienBaru.no_hp || "").trim()) arr.push("no. HP pasien baru");
       }
     }
@@ -456,11 +535,11 @@ function PendaftaranPage() {
       if (!String(form.no_kartu_bpjs || "").trim()) arr.push("nomor kartu BPJS");
       if (!form.jenis_layanan_bpjs) arr.push("jenis layanan BPJS");
     }
+    if (form.penjamin === "fktp_mitra" && !form.fktp_mitra_id) arr.push("FKTP mitra");
     if (form.sumber_permintaan === "pengantar_luar") {
       WAJIB_PENGANTAR.forEach(([k, label]) => {
         if (!String(form[k] || "").trim()) arr.push(label);
       });
-      if (!form.surat_pengantar) arr.push("foto surat pengantar");
       if (!tes.length) arr.push("pemeriksaan");
       if (form.lokasi_pengambilan === LOKASI_SAMPEL_KIRIMAN) {
         if (!form.waktu_ambil_luar) arr.push("waktu pengambilan sampel");
@@ -491,6 +570,8 @@ function PendaftaranPage() {
             no_kartu_bpjs: form.penjamin === "bpjs" ? form.no_kartu_bpjs : "",
             jenis_layanan_bpjs:
               form.penjamin === "bpjs" ? form.jenis_layanan_bpjs : "",
+            fktp_mitra_id: form.penjamin === "fktp_mitra" ? form.fktp_mitra_id : "",
+            no_rujukan: form.penjamin === "fktp_mitra" ? form.no_rujukan : "",
             pcare_cek_status:
               form.penjamin === "bpjs" ? pcare.status : "belum_dicek",
             pcare_cek_waktu: form.penjamin === "bpjs" ? pcare.waktu : "",
@@ -501,8 +582,6 @@ function PendaftaranPage() {
             dokter_pengirim: form.dokter_pengirim,
             nomor_surat: form.nomor_surat,
             tanggal_surat: form.tanggal_surat,
-            surat_pengantar: form.surat_pengantar,
-            surat_pengantar_nama: form.surat_pengantar_nama,
             pengantar_klarifikasi: !!form.pengantar_klarifikasi,
             catatan_klarifikasi: form.catatan_klarifikasi,
             diagnosis_klinis: form.diagnosis_klinis,
@@ -643,7 +722,7 @@ function PendaftaranPage() {
           <Panel
             step="3"
             title="Penjamin"
-            description="Umum atau BPJS Kesehatan — menentukan tarif dan aturan frekuensi klaim"
+            description="Umum, BPJS (Prolanis/skrining), atau FKTP mitra — menentukan siapa yang membayar"
           >
             <PenjaminBpjsField
               form={form}
@@ -653,6 +732,8 @@ function PendaftaranPage() {
               setPcare={setPcare}
               onTerapkan={terapkanPcare}
               bolehCek={canCekPcare(user)}
+              fktpList={fktpList}
+              cakupan={cakupanFktp}
             />
           </Panel>
 
@@ -726,6 +807,7 @@ function PendaftaranPage() {
               dariPaket={dariPaket}
               penjamin={form.penjamin}
               biaya={biaya}
+              cakupan={cakupanFktp}
               onHapusTes={hapusTes}
               onHapusPaket={togglePaket}
               onKosongkan={kosongkanPemeriksaan}
@@ -743,6 +825,7 @@ function PendaftaranPage() {
             onSave={simpan}
             saving={saving}
             pcare={pcare}
+            fktpNama={fktpList.find((f) => f.id === form.fktp_mitra_id)?.nama || ""}
           />
         </div>
       </div>

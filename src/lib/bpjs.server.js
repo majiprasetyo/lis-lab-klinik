@@ -42,3 +42,28 @@ export async function riwayatBpjsPasien(base44, { patient_id }) {
     }))
     .filter((r) => r.tanggal);
 }
+/** Data klinis order terakhir pasien (diagnosis & obat) untuk mengisi awal order Prolanis. */
+export async function klinisTerakhirPasien(base44, { patient_id }) {
+  const me = await base44.auth.me();
+  const boleh = me?.role === "admin" || ["admin", "pendaftaran"].includes(me?.lab_role);
+  if (!boleh) throw Object.assign(new Error("Tidak berwenang."), { status: 403 });
+  const orders = barisDari(
+    await base44.asServiceRole.entities.Order.filter(
+      { patient_id, is_deleted: { $ne: true }, status: { $ne: "batal" } },
+      { sort: "-tgl_permintaan", limit: 20 }
+    )
+  );
+  const o = orders.find(
+    (r) => String(r.obat_dikonsumsi || "").trim() || String(r.diagnosis_klinis || "").trim()
+  );
+  if (!o) return null;
+  return {
+    tgl_order: o.tgl_order || "",
+    no_lab: o.no_lab || "",
+    diagnosis_klinis: o.diagnosis_klinis || "",
+    diagnosis_icd10_kode: o.diagnosis_icd10_kode || "",
+    diagnosis_icd10_display: o.diagnosis_icd10_display || "",
+    obat_dikonsumsi: o.obat_dikonsumsi || "",
+    lama_konsumsi_obat: o.lama_konsumsi_obat || "",
+  };
+}

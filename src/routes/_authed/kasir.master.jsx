@@ -5,7 +5,9 @@ import { toast } from "sonner";
 import { Loader2, Plus, Save } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
-import { Field, Input, Textarea } from "@/components/common/Field";
+import { Field, Input, Select, Textarea } from "@/components/common/Field";
+import { PilihTesDicover } from "@/components/kasir/PilihTesDicover";
+import { LABEL_JENIS_INSTANSI } from "@/lib/fktp-mitra";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/lib/AuthContext";
@@ -19,7 +21,16 @@ export const Route = createFileRoute("/_authed/kasir/master")({
 });
 
 const ALASAN_KOSONG = { id: "", nama: "", keterangan: "", urutan: "", aktif: true };
-const INSTANSI_KOSONG = { id: "", nama: "", alamat: "", kontak: "", aktif: true };
+const INSTANSI_KOSONG = {
+  id: "",
+  nama: "",
+  alamat: "",
+  kontak: "",
+  jenis: "umum",
+  kode_faskes: "",
+  tes_dicover: [],
+  aktif: true,
+};
 
 function MasterKasirPage() {
   const { user } = useAuth();
@@ -30,18 +41,24 @@ function MasterKasirPage() {
 
   const [alasan, setAlasan] = useState([]);
   const [instansi, setInstansi] = useState([]);
+  const [tests, setTests] = useState([]);
+  const [paket, setPaket] = useState([]);
   const [formAlasan, setFormAlasan] = useState(ALASAN_KOSONG);
   const [formInstansi, setFormInstansi] = useState(INSTANSI_KOSONG);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
   const muat = useCallback(async () => {
-    const [a, i] = await Promise.all([
+    const [a, i, t, pk] = await Promise.all([
       daftarAktif("AlasanPembebasan", {}, { sort: "urutan", limit: 200 }),
       daftarAktif("Instansi", {}, { sort: "nama", limit: 200 }),
+      daftarAktif("Test", {}, { sort: "urutan", limit: 500 }),
+      daftarAktif("Paket", {}, { sort: "nama", limit: 300 }),
     ]);
     setAlasan(a);
     setInstansi(i);
+    setTests(t);
+    setPaket(pk);
     setLoading(false);
   }, []);
 
@@ -80,6 +97,9 @@ function MasterKasirPage() {
           nama: formInstansi.nama,
           alamat: formInstansi.alamat,
           kontak: formInstansi.kontak,
+          jenis: formInstansi.jenis,
+          kode_faskes: formInstansi.kode_faskes,
+          tes_dicover: formInstansi.tes_dicover,
           aktif: formInstansi.aktif,
         },
       });
@@ -212,6 +232,45 @@ function MasterKasirPage() {
                 onChange={(e) => setFormInstansi({ ...formInstansi, kontak: e.target.value })}
               />
             </Field>
+            <Field label="Jenis">
+              <Select
+                value={formInstansi.jenis}
+                onChange={(e) => setFormInstansi({ ...formInstansi, jenis: e.target.value })}
+              >
+                {Object.entries(LABEL_JENIS_INSTANSI).map(([nilai, label]) => (
+                  <option key={nilai} value={nilai}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            {formInstansi.jenis === "fktp_mitra" ? (
+              <>
+                <Field
+                  label="Kode faskes BPJS"
+                  hint="Kode provider PCare — untuk mengenali pasien FKTP ini saat cek peserta"
+                >
+                  <Input
+                    value={formInstansi.kode_faskes}
+                    onChange={(e) =>
+                      setFormInstansi({ ...formInstansi, kode_faskes: e.target.value })
+                    }
+                    placeholder="mis. 0123B456"
+                  />
+                </Field>
+                <Field
+                  label="Tes yang ditanggung FKTP"
+                  hint="Ditagihkan ke FKTP per bulan dengan tarif umum; tes lain dibayar pasien"
+                >
+                  <PilihTesDicover
+                    nilai={formInstansi.tes_dicover}
+                    onChange={(v) => setFormInstansi({ ...formInstansi, tes_dicover: v })}
+                    tests={tests}
+                    paket={paket}
+                  />
+                </Field>
+              </>
+            ) : null}
             <label className="flex items-center gap-2 text-[12px] font-semibold">
               <Switch
                 checked={formInstansi.aktif}
@@ -248,6 +307,9 @@ function MasterKasirPage() {
                       nama: i.nama || "",
                       alamat: i.alamat || "",
                       kontak: i.kontak || "",
+                      jenis: i.jenis === "fktp_mitra" ? "fktp_mitra" : "umum",
+                      kode_faskes: i.kode_faskes || "",
+                      tes_dicover: Array.isArray(i.tes_dicover) ? i.tes_dicover : [],
                       aktif: i.aktif !== false,
                     })
                   }
@@ -255,6 +317,11 @@ function MasterKasirPage() {
                 >
                   <span>
                     <span className="font-semibold">{i.nama}</span>
+                    {i.jenis === "fktp_mitra" ? (
+                      <span className="ml-1 text-muted-foreground">
+                        · FKTP mitra ({(i.tes_dicover || []).length} tes)
+                      </span>
+                    ) : null}
                     {i.kontak ? <span className="ml-1 text-muted-foreground">· {i.kontak}</span> : null}
                   </span>
                   <StatusBadge tone={i.aktif === false ? "gray" : "green"}>

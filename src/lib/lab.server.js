@@ -88,10 +88,19 @@ export function bersihkan(data) {
 export function rapikanPasien(data = {}) {
   const out = { ...data };
   if (typeof out.nama === "string") out.nama = rapikanNama(out.nama).trim();
-  ["alamat", "alamat_jalan"].forEach((k) => {
+  ["alamat", "alamat_jalan", "domisili_alamat", "domisili_alamat_jalan"].forEach((k) => {
     if (typeof out[k] === "string") out[k] = rapikanAlamat(out[k]);
   });
-  ["provinsi", "kabupaten", "kecamatan", "desa"].forEach((k) => {
+  [
+    "provinsi",
+    "kabupaten",
+    "kecamatan",
+    "desa",
+    "domisili_provinsi",
+    "domisili_kabupaten",
+    "domisili_kecamatan",
+    "domisili_desa",
+  ].forEach((k) => {
     if (typeof out[k] === "string") out[k] = rapikanWilayah(out[k]);
   });
   return out;
