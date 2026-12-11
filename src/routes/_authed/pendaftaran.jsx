@@ -15,7 +15,7 @@ import { PenjaminBpjsField } from "@/components/pendaftaran/PenjaminBpjsField";
 import { PeringatanBpjs } from "@/components/pendaftaran/PeringatanBpjs";
 import { PatientSheet } from "@/components/pasien/PatientSheet";
 import { daftarAktif } from "@/lib/lab-api";
-import { daftarDokter } from "@/lib/dokter";
+import { daftarDokter, dokterBawaan } from "@/lib/dokter";
 import { labelAsalPerujuk } from "@/lib/konsul";
 import { LOKASI_DEFAULT, LOKASI_SAMPEL_KIRIMAN } from "@/lib/quicktext";
 import { WILAYAH_DEFAULT } from "@/lib/wilayah";
@@ -165,6 +165,8 @@ function PendaftaranPage() {
       setTests(t);
       setPaketMaster(pk);
       setDokter(d);
+      const pj = dokterBawaan(d);
+      if (pj) setForm((f) => (f.dokter_pj_staff_id ? f : { ...f, dokter_pj_staff_id: pj.id }));
       setSaranRuang(saran || { instansi: [], faskes: [] });
     } finally {
       setLoading(false);

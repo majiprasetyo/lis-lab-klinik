@@ -9,6 +9,7 @@ import { KonfirmasiHapus } from "@/components/common/KonfirmasiHapus";
 import { simpanData } from "@/lib/server-fns";
 import { base44 } from "@/api/base44Client";
 import { LAB_ROLES } from "@/lib/roles";
+import { daftarAktif } from "@/lib/lab-api";
 
 const KOSONG = {
   nama: "",
@@ -17,6 +18,7 @@ const KOSONG = {
   profesi: "",
   nik: "",
   ihs_practitioner_id: "",
+  dokter_pj_bawaan: false,
   no_str: "",
   str_berlaku: "",
   no_sip: "",
@@ -76,6 +78,16 @@ export function StaffSheet({ open, onOpenChange, staff, onSaved }) {
       await simpan({
         data: { tabel: "Staff", aksi: staff ? "update" : "create", id: staff?.id, data },
       });
+      // Hanya satu dokter PJ bawaan: lepas tanda pada dokter lain.
+      if (data.dokter_pj_bawaan === true) {
+        const lain = await daftarAktif("Staff", { dokter_pj_bawaan: true }, { limit: 50 });
+        for (const s of lain) {
+          if (s.id === staff?.id || s.nama === data.nama) continue;
+          await simpan({
+            data: { tabel: "Staff", aksi: "update", id: s.id, data: { dokter_pj_bawaan: false } },
+          });
+        }
+      }
       toast.success(staff ? "Data staff diperbarui" : "Data staff ditambahkan");
       onSaved?.();
       onOpenChange(false);
@@ -137,6 +149,23 @@ export function StaffSheet({ open, onOpenChange, staff, onSaved }) {
             </Field>
           </div>
 
+          {/^dokter/i.test(form.profesi || "") ? (
+            <label className="flex items-start gap-2 rounded border border-border bg-muted/40 p-2.5 text-[12.5px]">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={form.dokter_pj_bawaan === true}
+                onChange={(e) => set("dokter_pj_bawaan", e.target.checked)}
+              />
+              <span>
+                <span className="font-semibold">Dokter penanggung jawab bawaan</span>
+                <span className="block text-muted-foreground">
+                  Otomatis terpilih di setiap order baru pada pendaftaran (tetap bisa diganti).
+                </span>
+              </span>
+            </label>
+          ) : null}
+
           <Field label="Email pengguna" hint="Email akun LIS untuk dikaitkan dengan data staff.">
             <Input
               type="email"
@@ -154,7 +183,10 @@ export function StaffSheet({ open, onOpenChange, staff, onSaved }) {
                 onChange={(e) => set("nik", e.target.value.replace(/\D/g, ""))}
               />
             </Field>
-            <Field label="IHS Practitioner ID" hint="Terisi dari pencarian NIK di pratinjau SATUSEHAT.">
+            <Field
+              label="IHS Practitioner ID"
+              hint="Terisi dari pencarian NIK di pratinjau SATUSEHAT."
+            >
               <Input
                 value={form.ihs_practitioner_id || ""}
                 onChange={(e) => set("ihs_practitioner_id", e.target.value)}
@@ -221,7 +253,11 @@ export function StaffSheet({ open, onOpenChange, staff, onSaved }) {
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-border p-3">
-          {staff ? <KonfirmasiHapus onConfirm={hapus} judul="Tandai data staff terhapus?" /> : <span />}
+          {staff ? (
+            <KonfirmasiHapus onConfirm={hapus} judul="Tandai data staff terhapus?" />
+          ) : (
+            <span />
+          )}
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
               Batal

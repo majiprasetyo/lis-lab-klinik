@@ -209,6 +209,11 @@
       "type": "string",
       "title": "Email pengguna"
     },
+    "dokter_pj_bawaan": {
+      "type": "boolean",
+      "default": false,
+      "title": "Dokter penanggung jawab bawaan di pendaftaran"
+    },
     "ihs_practitioner_id": {
       "type": "string",
       "title": "IHS Practitioner ID (SATUSEHAT)"
