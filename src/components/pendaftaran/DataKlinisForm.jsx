@@ -21,11 +21,10 @@ export function DataKlinisForm({ form, set, dokter = [], saranAsal = [] }) {
     if (t.lama) set("lama_konsumsi_obat", t.lama);
   }
 
-  /** Diagnosis tidak tercantum: isi teks baku dan tandai pengantar perlu klarifikasi. */
+  /** Diagnosis tidak tercantum: isi teks baku (konfirmasi ke dokter pengirim dilakukan langsung). */
   function toggleTidakTercantum(checked) {
     if (checked) {
       set("diagnosis_klinis", TIDAK_TERCANTUM);
-      set("pengantar_klarifikasi", true);
     } else if (tidakTercantum) {
       set("diagnosis_klinis", "");
     }
@@ -78,12 +77,6 @@ export function DataKlinisForm({ form, set, dokter = [], saranAsal = [] }) {
           />
           Tidak tercantum di pengantar
         </label>
-        {tidakTercantum ? (
-          <p className="mt-1 text-[11px] text-orange-800">
-            Pengantar otomatis ditandai perlu klarifikasi — order tidak dapat masuk sampling
-            sebelum hasil klarifikasi diisi pada detail order.
-          </p>
-        ) : null}
       </div>
       <div className="rounded border border-dashed border-border bg-muted/30 p-3 md:col-span-2">
         <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
