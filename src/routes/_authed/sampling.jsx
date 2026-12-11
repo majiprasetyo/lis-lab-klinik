@@ -2,13 +2,14 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, ScanLine } from "lucide-react";
+import { ArrowLeft, Loader2, ScanLine } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { IdentitasPasien } from "@/components/specimen/IdentitasPasien";
 import { RingkasOrder } from "@/components/specimen/RingkasOrder";
 import { CekIdentitas } from "@/components/specimen/CekIdentitas";
+import { DaftarMenungguSampling } from "@/components/specimen/DaftarMenungguSampling";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/common/Field";
 import { useAuth } from "@/lib/AuthContext";
@@ -37,6 +38,7 @@ function SamplingPage() {
   const [lokasi, setLokasi] = useState("");
   const [volume, setVolume] = useState({});
   const [saving, setSaving] = useState(false);
+  const [segarkan, setSegarkan] = useState(0);
 
   function terapkan(res) {
     setHasil(res);
@@ -65,6 +67,30 @@ function SamplingPage() {
     }
   }
 
+  async function pilihDariDaftar(order) {
+    setCari(true);
+    setPesan("");
+    try {
+      const res = await cariOrderDariKode(order.no_lab);
+      if (!res) {
+        toast.error("Order tidak ditemukan — segarkan daftar");
+        return;
+      }
+      terapkan(res);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      toast.error(err?.message || "Gagal membuka order");
+    } finally {
+      setCari(false);
+    }
+  }
+
+  function kembali() {
+    setHasil(null);
+    setKode("");
+    setSegarkan((n) => n + 1);
+  }
+
   const menunggu = hasil ? hasil.specimens.filter((s) => s.status === "menunggu_sampling") : [];
 
   async function simpan() {
@@ -82,9 +108,11 @@ function SamplingPage() {
           volume,
         },
       });
-      toast.success(`Sampling tersimpan untuk ${res.jumlah} spesimen`);
-      const ulang = await cariOrderDariKode(hasil.order.no_lab);
-      if (ulang) terapkan(ulang);
+      toast.success(
+        `Sampling tersimpan untuk ${res.jumlah} spesimen — ${hasil.order.nama_pasien || ""}`
+      );
+      // Lanjut ke pasien berikutnya.
+      kembali();
     } catch (err) {
       toast.error(err?.message || "Gagal menyimpan sampling");
     } finally {
@@ -124,8 +152,16 @@ function SamplingPage() {
         </p>
       ) : null}
 
+      {!hasil ? (
+        <DaftarMenungguSampling onPilih={pilihDariDaftar} segarkanKunci={segarkan} />
+      ) : null}
+
       {hasil ? (
         <div className="space-y-3">
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={kembali}>
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Kembali ke daftar menunggu
+          </Button>
           <IdentitasPasien order={hasil.order} patient={hasil.patient} />
           <RingkasOrder order={hasil.order} />
 
@@ -168,9 +204,7 @@ function SamplingPage() {
                           <Input
                             className="h-7 w-[110px] text-[12px]"
                             value={volume[sp.id] ?? ""}
-                            onChange={(e) =>
-                              setVolume((v) => ({ ...v, [sp.id]: e.target.value }))
-                            }
+                            onChange={(e) => setVolume((v) => ({ ...v, [sp.id]: e.target.value }))}
                             placeholder="3 mL"
                           />
                         </label>
