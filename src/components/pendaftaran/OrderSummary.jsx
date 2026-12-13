@@ -1,14 +1,13 @@
 import { useMemo } from "react";
 import { Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/common/Field";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { tanggalLahirUsia } from "@/lib/waktu";
 import { rupiah } from "@/lib/format";
 import { namaBersapaan } from "@/lib/pasien";
 import { LABEL_LAYANAN_BPJS } from "@/lib/frekuensi-bpjs";
 import { metaPcare } from "@/lib/pcare";
-import { jumlahLabel, tanpaSpesimen } from "@/lib/spesimen";
+import { jumlahLabel } from "@/lib/spesimen";
 
 const BIAYA_KOSONG = { total: 0, paket: [], satuan: { jumlah: 0, total: 0 } };
 
@@ -19,8 +18,6 @@ export function OrderSummary({
   form,
   tes,
   biaya = BIAYA_KOSONG,
-  volume,
-  onVolume,
   kurang,
   onSave,
   saving,
@@ -165,17 +162,8 @@ export function OrderSummary({
                 <p className="text-[11px] font-semibold text-teal-800">{sp}</p>
                 <ul className="space-y-1">
                   {daftar.map((t) => (
-                    <li key={t.kode} className="flex items-center gap-1.5">
-                      <span className="min-w-0 flex-1 truncate text-[11px]">{t.nama}</span>
-                      {tanpaSpesimen(sp) ? null : (
-                        <Input
-                          className="h-6 w-[62px] px-1 text-[11px]"
-                          value={volume[t.kode] ?? ""}
-                          onChange={(e) => onVolume(t.kode, e.target.value)}
-                          placeholder="Vol"
-                          aria-label={`Volume spesimen ${t.nama}`}
-                        />
-                      )}
+                    <li key={t.kode} className="truncate text-[11px]">
+                      {t.nama}
                     </li>
                   ))}
                 </ul>

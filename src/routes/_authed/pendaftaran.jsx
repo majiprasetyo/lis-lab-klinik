@@ -132,7 +132,6 @@ function PendaftaranPage() {
   }));
   const [selected, setSelected] = useState({});
   const [paketDipilih, setPaketDipilih] = useState({});
-  const [volume, setVolume] = useState({});
   const [sheetPasien, setSheetPasien] = useState(false);
   const [saving, setSaving] = useState(false);
   const [riwayatBpjs, setRiwayatBpjs] = useState([]);
@@ -613,7 +612,6 @@ function PendaftaranPage() {
                 paket_nama: paketPerKode.get(t.kode)?.nama || "",
                 bagian: t.bagian || "",
                 jenis_spesimen: t.jenis_spesimen || "",
-                volume_spesimen: volume[t.kode] || "",
               })),
           sampel_luar:
             form.lokasi_pengambilan === LOKASI_SAMPEL_KIRIMAN
@@ -816,8 +814,6 @@ function PendaftaranPage() {
             form={form}
             tes={tes}
             biaya={biaya}
-            volume={volume}
-            onVolume={(kode, v) => setVolume((prev) => ({ ...prev, [kode]: v }))}
             kurang={kurang}
             onSave={simpan}
             saving={saving}
