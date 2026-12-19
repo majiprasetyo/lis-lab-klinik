@@ -302,7 +302,7 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
                   className={cn(
                     "grid w-full grid-cols-2 items-center gap-x-3 gap-y-1 px-3 py-2 text-left hover:bg-muted/60 sm:grid-cols-[minmax(0,1fr)_170px_110px_150px]",
                     aktifId === o.id && "bg-accent/50",
-                    samaDenganAtas && "border-l-4 border-l-sky-300 pl-2"
+                    samaDenganAtas && "bg-sky-50/60"
                   )}
                 >
                   <span className="col-span-2 min-w-0 sm:col-span-1">

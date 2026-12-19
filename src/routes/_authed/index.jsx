@@ -53,7 +53,7 @@ function HeroBeranda({ loading }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[12px] text-slate-400">
+          <span className="text-[12px] text-slate-500">
             {loading ? "Memuat data…" : dimuat ? `Diperbarui ${formatJamMenit(dimuat)}` : ""}
           </span>
           <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[12px] font-semibold text-slate-800 shadow-sm">
