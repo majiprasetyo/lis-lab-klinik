@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { daftarAktif } from "@/lib/lab-api";
 import { hariIniJakarta } from "@/lib/format";
 import { STATUS_TERBUKA, hitungAntrean } from "@/lib/beranda-operasional";
@@ -8,11 +16,9 @@ const SEGARKAN_MS = 60_000;
 /** Ambil data; kegagalan satu tabel (mis. izin peran) tidak menggagalkan seluruh dasbor. */
 const aman = (p) => p.catch(() => []);
 
-/**
- * Angka antrean harian untuk dasbor Beranda.
- * Disegarkan otomatis tiap 60 detik dan saat tab peramban kembali aktif.
- */
-export function useAntreanHarian() {
+const AntreanCtx = createContext(null);
+
+function useAntreanState() {
   const [angka, setAngka] = useState(null);
   const [memuat, setMemuat] = useState(true);
   const [diperbarui, setDiperbarui] = useState(null);
@@ -99,4 +105,20 @@ export function useAntreanHarian() {
   }, [muat]);
 
   return { angka, memuat, diperbarui, segarkan: muat };
+}
+
+/** Provider bersama di AppShell agar Sidebar & Beranda berbagi 1 polling antrean. */
+export function AntreanHarianProvider({ children }) {
+  const nilai = useAntreanState();
+  return createElement(AntreanCtx.Provider, { value: nilai }, children);
+}
+
+/**
+ * Angka antrean harian untuk Sidebar & Beranda.
+ * Memakai context bersama bila di dalam AntreanHarianProvider.
+ */
+export function useAntreanHarian() {
+  const ctx = useContext(AntreanCtx);
+  if (ctx) return ctx;
+  return { angka: null, memuat: false, diperbarui: null, segarkan: () => {} };
 }
