@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowRight, CheckCheck, Loader2, Save } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCheck,
+  Loader2,
+  Save,
+} from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -19,6 +25,7 @@ import {
   deltaSignifikan,
   diLuarLinearitas,
   hitungFlag,
+  isKritisFlag,
   metaHasilStatus,
 } from "@/lib/hasil";
 import { autoLanjutHasilAktif, setAutoLanjutHasil } from "@/lib/worklist";
@@ -67,7 +74,11 @@ export function FormHasilOrder({
   }, [orderId]);
 
   useEffect(() => {
-    daftarAktif("Instrument", { status: "aktif" }, { sort: "nama_alat", limit: 500 })
+    daftarAktif(
+      "Instrument",
+      { status: "aktif" },
+      { sort: "nama_alat", limit: 500 },
+    )
       .then(setAlatList)
       .catch(() => setAlatList([]));
     ambilReagen()
@@ -85,11 +96,15 @@ export function FormHasilOrder({
         awal[it.id] = {
           angka: it.hasil?.nilai_angka ?? "",
           // Belum ada hasil: nilai bawaan master (mis. "Normal" untuk pemeriksaan fisik).
-          teks: it.hasil ? (it.hasil.nilai_teks ?? "") : it.test?.nilai_bawaan || "",
+          teks: it.hasil
+            ? (it.hasil.nilai_teks ?? "")
+            : it.test?.nilai_bawaan || "",
           catatan: it.hasil?.catatan ?? "",
           alat: it.hasil?.alat ?? it.test?.alat ?? "",
           // Belum ada hasil: pakai lot terakhir tes ini (analis ganti bila kit/lot baru).
-          lot_reagen: it.hasil ? it.hasil.lot_reagen || "" : it.lot_terakhir || "",
+          lot_reagen: it.hasil
+            ? it.hasil.lot_reagen || ""
+            : it.lot_terakhir || "",
         };
       });
       setForm(awal);
@@ -113,7 +128,8 @@ export function FormHasilOrder({
       for (const it of data.items) {
         if (it.hasil || prev[it.id]?.lot_reagen) continue;
         const cocok = reagenList.filter(
-          (r) => Array.isArray(r.test_kode) && r.test_kode.includes(it.test?.kode)
+          (r) =>
+            Array.isArray(r.test_kode) && r.test_kode.includes(it.test?.kode),
         );
         if (cocok.length !== 1) continue;
         ubahan = ubahan || { ...prev };
@@ -127,7 +143,7 @@ export function FormHasilOrder({
 
   const bisaUbah = useCallback(
     (it) => bolehInput && (!it.hasil || it.hasil.status === "diperiksa"),
-    [bolehInput]
+    [bolehInput],
   );
 
   const ringkas = useMemo(() => {
@@ -136,10 +152,84 @@ export function FormHasilOrder({
       total: items.length,
       belum: items.filter((i) => !i.hasil).length,
       diperiksa: items.filter((i) => i.hasil?.status === "diperiksa").length,
-      diverifikasi: items.filter((i) => i.hasil?.status === "diverifikasi").length,
+      diverifikasi: items.filter((i) => i.hasil?.status === "diverifikasi")
+        .length,
       divalidasi: items.filter((i) => i.hasil?.status === "divalidasi").length,
     };
   }, [data]);
+
+  // Hitung sorotan klinis real-time saat analis mengetik agar nilai keluar rujukan langsung terlihat.
+  const sorotan = useMemo(() => {
+    let kritis = 0;
+    let abnormal = 0;
+    let delta = 0;
+    for (const it of data?.items || []) {
+      const v = form[it.id] || {};
+      const kualitatif = it.test?.tipe_hasil === "kualitatif";
+      const kosong = kualitatif
+        ? !String(v.teks ?? "").trim()
+        : v.angka === null || v.angka === undefined || v.angka === "";
+      if (kosong) continue;
+      const flag =
+        it.hasil?.status === "divalidasi"
+          ? it.hasil.flag
+          : hitungFlag({
+              test: it.test,
+              angka: v.angka,
+              teks: v.teks,
+              rujukan: it.rujukan,
+              kritis: it.kritis,
+            }).flag;
+      if (isKritisFlag(flag)) kritis += 1;
+      else if (flag === "H" || flag === "L") abnormal += 1;
+      if (
+        !kualitatif &&
+        it.sebelumnya &&
+        deltaSignifikan(deltaPersen(it.sebelumnya.nilai_angka, v.angka))
+      ) {
+        delta += 1;
+      }
+    }
+    return { kritis, abnormal, delta };
+  }, [data, form]);
+
+  const tbodyRef = useRef(null);
+  const fokusOrderRef = useRef("");
+
+  const pindahBaris = useCallback((elSekarang, arah) => {
+    const root = tbodyRef.current;
+    if (!root) return;
+    const daftar = Array.from(
+      root.querySelectorAll('[data-hasil-nilai="1"]:not(:disabled)'),
+    );
+    const idx = daftar.indexOf(elSekarang);
+    if (idx < 0) return;
+    const target = daftar[idx + arah];
+    if (!target) return;
+    target.focus();
+    if (target.tagName === "INPUT") target.select?.();
+    target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, []);
+
+  // Fokus otomatis ke kotak nilai kosong pertama saat order baru selesai dimuat.
+  useEffect(() => {
+    if (loading || !data?.items?.length || !bolehInput) return;
+    if (fokusOrderRef.current === orderId) return;
+    fokusOrderRef.current = orderId;
+    const frame = requestAnimationFrame(() => {
+      const root = tbodyRef.current;
+      if (!root) return;
+      const daftar = Array.from(
+        root.querySelectorAll('[data-hasil-nilai="1"]:not(:disabled)'),
+      );
+      if (!daftar.length) return;
+      const pertama =
+        daftar.find((el) => !String(el.value || "").trim()) || daftar[0];
+      pertama.focus();
+      if (pertama.tagName === "INPUT") pertama.select?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loading, data, bolehInput, orderId]);
 
   function ubah(id, patch) {
     setForm((prev) => ({ ...prev, [id]: { ...(prev[id] || {}), ...patch } }));
@@ -153,10 +243,17 @@ export function FormHasilOrder({
       if (!bisaUbah(it)) continue;
       const v = form[it.id] || {};
       const kualitatif = it.test?.tipe_hasil === "kualitatif";
-      const adaNilai = kualitatif ? String(v.teks || "").trim() : String(v.angka ?? "").trim();
+      const adaNilai = kualitatif
+        ? String(v.teks || "").trim()
+        : String(v.angka ?? "").trim();
       if (!adaNilai) continue;
-      if (!kualitatif && diLuarLinearitas(it.test, v.angka) && !String(v.catatan || "").trim()) {
-        galat[it.id] = "Di luar batas linearitas. Isi catatan, mis. pengenceran.";
+      if (
+        !kualitatif &&
+        diLuarLinearitas(it.test, v.angka) &&
+        !String(v.catatan || "").trim()
+      ) {
+        galat[it.id] =
+          "Di luar batas linearitas. Isi catatan, mis. pengenceran.";
         continue;
       }
       kirim.push({
@@ -176,7 +273,8 @@ export function FormHasilOrder({
   const { kirim: kirimSekarang } = data ? kumpulkan() : { kirim: [] };
   // Semua hasil sudah diverifikasi/divalidasi: tidak ada yang bisa disimpan lagi
   const adaYangBisaDiubah = (data?.items || []).some((it) => bisaUbah(it));
-  const bisaVerifikasi = bolehInput && (ringkas.diperiksa > 0 || kirimSekarang.length > 0);
+  const bisaVerifikasi =
+    bolehInput && (ringkas.diperiksa > 0 || kirimSekarang.length > 0);
 
   async function simpanSemua() {
     const { kirim, galat } = kumpulkan();
@@ -210,7 +308,7 @@ export function FormHasilOrder({
   async function cekOtomatis(kirim) {
     const baru = new Map(kirim.map((k) => [k.order_item_id, k]));
     const target = (data?.items || []).filter(
-      (it) => baru.has(it.id) || it.hasil?.status === "diperiksa"
+      (it) => baru.has(it.id) || it.hasil?.status === "diperiksa",
     );
     const daftar = [];
     for (const it of target) {
@@ -255,7 +353,9 @@ export function FormHasilOrder({
     const numerik = target.filter((it) => it.test?.tipe_hasil !== "kualitatif");
     if (numerik.length) {
       try {
-        const qc = await cekQc({ data: { kodes: numerik.map((it) => it.test_kode) } });
+        const qc = await cekQc({
+          data: { kodes: numerik.map((it) => it.test_kode) },
+        });
         const sudah = new Set();
         for (const it of numerik) {
           const st = qc?.[it.test_kode];
@@ -264,13 +364,18 @@ export function FormHasilOrder({
           daftar.push({
             jenis: "QC",
             teks: `${it.test_nama || it.test_kode}: ${
-              st === "ditolak" ? "QC hari ini ditolak" : "belum ada QC diterima hari ini"
+              st === "ditolak"
+                ? "QC hari ini ditolak"
+                : "belum ada QC diterima hari ini"
             }.`,
             merah: st === "ditolak",
           });
         }
       } catch {
-        daftar.push({ jenis: "QC", teks: "Status QC hari ini tidak dapat diperiksa." });
+        daftar.push({
+          jenis: "QC",
+          teks: "Status QC hari ini tidak dapat diperiksa.",
+        });
       }
     }
     return daftar;
@@ -310,12 +415,16 @@ export function FormHasilOrder({
       berhasil = true;
       const sisa =
         ringkas.belum -
-        kirim.filter((k) => !data.items.find((i) => i.id === k.order_item_id)?.hasil).length;
-      const akanLanjut = Boolean(autoLanjut && berikutnya && onLanjutBerikutnya);
+        kirim.filter(
+          (k) => !data.items.find((i) => i.id === k.order_item_id)?.hasil,
+        ).length;
+      const akanLanjut = Boolean(
+        autoLanjut && berikutnya && onLanjutBerikutnya,
+      );
       toast.success(
         akanLanjut
           ? `${data?.order?.no_lab || ""}: ${res.jumlah} hasil diverifikasi → membuka ${berikutnya.no_lab}`
-          : `${res.jumlah} hasil diverifikasi${sisa > 0 ? ` · ${sisa} pemeriksaan masih dalam proses` : ""}`
+          : `${res.jumlah} hasil diverifikasi${sisa > 0 ? ` · ${sisa} pemeriksaan masih dalam proses` : ""}`,
       );
       setPeringatan(null);
       onChanged?.();
@@ -328,7 +437,7 @@ export function FormHasilOrder({
       toast.error(
         tersimpan
           ? `Hasil tersimpan, tetapi verifikasi gagal: ${err?.message || ""}`
-          : err?.message || "Gagal memverifikasi hasil"
+          : err?.message || "Gagal memverifikasi hasil",
       );
       setPeringatan(null);
       await isi();
@@ -356,7 +465,11 @@ export function FormHasilOrder({
   }, []);
 
   if (loading) {
-    return <p className="text-[13px] text-muted-foreground">Memuat hasil pemeriksaan…</p>;
+    return (
+      <p className="text-[13px] text-muted-foreground">
+        Memuat hasil pemeriksaan…
+      </p>
+    );
   }
   if (!data) {
     return (
@@ -367,17 +480,22 @@ export function FormHasilOrder({
   }
 
   const order = data.order;
-  const akanAutoLanjut = Boolean(autoLanjut && berikutnya && onLanjutBerikutnya);
+  const akanAutoLanjut = Boolean(
+    autoLanjut && berikutnya && onLanjutBerikutnya,
+  );
 
   return (
     <div className="space-y-3">
       <div className="rounded border border-border bg-card px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <p className="tnum text-[13px] font-bold">{order.no_lab}</p>
-          {order.prioritas === "cito" ? <StatusBadge tone="red">Cito</StatusBadge> : null}
+          {order.prioritas === "cito" ? (
+            <StatusBadge tone="red">Cito</StatusBadge>
+          ) : null}
           <p className="text-[13px] font-semibold">{order.nama_pasien}</p>
           <span className="text-[11px] text-muted-foreground">
-            {order.no_rm} · {order.jenis_kelamin === "P" ? "Perempuan" : "Laki-laki"} ·{" "}
+            {order.no_rm} ·{" "}
+            {order.jenis_kelamin === "P" ? "Perempuan" : "Laki-laki"} ·{" "}
             {usiaTeks(order.tgl_lahir)}
           </span>
           <span className="ml-auto text-[11px] text-muted-foreground">
@@ -395,11 +513,22 @@ export function FormHasilOrder({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-        <span className="font-semibold text-foreground">{ringkas.total} pemeriksaan</span>
+        <span className="font-semibold text-foreground">
+          {ringkas.total} pemeriksaan
+        </span>
         <span>· belum diisi {ringkas.belum}</span>
         <span>· diperiksa {ringkas.diperiksa}</span>
         <span>· diverifikasi {ringkas.diverifikasi}</span>
         <span>· divalidasi {ringkas.divalidasi}</span>
+        {sorotan.kritis > 0 ? (
+          <StatusBadge tone="red">{sorotan.kritis} kritis</StatusBadge>
+        ) : null}
+        {sorotan.abnormal > 0 ? (
+          <StatusBadge tone="yellow">{sorotan.abnormal} abnormal</StatusBadge>
+        ) : null}
+        {sorotan.delta > 0 ? (
+          <StatusBadge tone="yellow">{sorotan.delta} delta &gt;50%</StatusBadge>
+        ) : null}
       </div>
 
       {!bolehInput ? (
@@ -408,18 +537,20 @@ export function FormHasilOrder({
         </p>
       ) : null}
 
-      <div className="overflow-x-auto rounded border border-border">
+      <div className="max-h-[65vh] overflow-auto rounded-lg border border-border">
         <table className="w-full text-[12px]">
-          <thead>
-            <tr className="border-b border-border bg-muted/60 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+          <thead className="sticky top-0 z-10 bg-slate-100/95 backdrop-blur">
+            <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
               <th className="px-2.5 py-1.5 font-semibold">Pemeriksaan</th>
               <th className="px-2.5 py-1.5 font-semibold">Hasil</th>
               <th className="px-2.5 py-1.5 font-semibold">Rujukan</th>
               <th className="px-2.5 py-1.5 font-semibold">Sebelumnya</th>
-              <th className="px-2.5 py-1.5 font-semibold">Catatan / Alat / Lot</th>
+              <th className="px-2.5 py-1.5 font-semibold">
+                Catatan / Alat / Lot
+              </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={tbodyRef}>
             {data.items.map((it) => {
               const ubahBoleh = bisaUbah(it);
               const status = it.hasil ? metaHasilStatus(it.hasil.status) : null;
@@ -434,6 +565,7 @@ export function FormHasilOrder({
                   status={status}
                   instruments={alatList}
                   reagen={reagenList}
+                  onPindahBaris={pindahBaris}
                 />
               );
             })}
@@ -484,12 +616,16 @@ export function FormHasilOrder({
               ) : (
                 <CheckCheck className="h-3.5 w-3.5" />
               )}
-              {akanAutoLanjut ? "Simpan, verifikasi & lanjut" : "Simpan & verifikasi"}
+              {akanAutoLanjut
+                ? "Simpan, verifikasi & lanjut"
+                : "Simpan & verifikasi"}
               {akanAutoLanjut ? <ArrowRight className="h-3.5 w-3.5" /> : null}
             </Button>
           ) : null}
 
-          {berikutnya && onLanjutBerikutnya && (!bolehInput || !akanAutoLanjut || !adaYangBisaDiubah) ? (
+          {berikutnya &&
+          onLanjutBerikutnya &&
+          (!bolehInput || !akanAutoLanjut || !adaYangBisaDiubah) ? (
             <Button
               type="button"
               variant="outline"
@@ -528,11 +664,14 @@ export function FormHasilOrder({
         <p className="text-[11px] text-muted-foreground">
           {bolehInput && !adaYangBisaDiubah
             ? "Semua hasil sudah diverifikasi atau divalidasi, jadi tidak bisa diubah di sini."
-            : "Pintasan Ctrl+Enter untuk Simpan & verifikasi. Verifikasi boleh per bagian, validasi oleh validator ber-SIP."}
+            : "Pintasan: Enter / ↑↓ pindah baris hasil · Shift+Enter baris sebelumnya · Ctrl+Enter Simpan & verifikasi."}
         </p>
       </div>
 
-      <Dialog open={!!peringatan} onOpenChange={(v) => !v && setPeringatan(null)}>
+      <Dialog
+        open={!!peringatan}
+        onOpenChange={(v) => !v && setPeringatan(null)}
+      >
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-[15px]">
@@ -540,7 +679,8 @@ export function FormHasilOrder({
               Cek otomatis sebelum verifikasi
             </DialogTitle>
             <DialogDescription className="text-[12px]">
-              Tinjau temuan berikut. Verifikasi berarti Anda menyatakan hasil sudah diperiksa ulang.
+              Tinjau temuan berikut. Verifikasi berarti Anda menyatakan hasil
+              sudah diperiksa ulang.
             </DialogDescription>
           </DialogHeader>
           <ul className="max-h-[50vh] space-y-1.5 overflow-y-auto text-[12px]">
@@ -572,7 +712,9 @@ export function FormHasilOrder({
               disabled={memverifikasi}
               onClick={() => jalankanVerifikasi(peringatan?.kirim || [])}
             >
-              {memverifikasi ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+              {memverifikasi ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : null}
               Tetap verifikasi
             </Button>
           </DialogFooter>
