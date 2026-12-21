@@ -33,11 +33,81 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
 
+  build-wa-gateway:
+    name: Build biner wa-gateway
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cek apakah biner wa-gateway perlu dibuild ulang
+        id: cek
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TREE=$(git rev-parse --short HEAD:wa-gateway)
+          echo "tree=$TREE" >> "$GITHUB_OUTPUT"
+          LAMA=$(curl -fsSL "https://github.com/${{ github.repository }}/releases/download/wa-gateway-bin/wa-gateway-tree.txt" 2>/dev/null | tr -d '[:space:]' || true)
+          ADA_BIN=$(curl -fsSLI "https://github.com/${{ github.repository }}/releases/download/wa-gateway-bin/lis-wa-gateway-linux-amd64" >/dev/null 2>&1 && echo 1 || echo 0)
+          echo "Tree saat ini: $TREE | Tree di release: ${LAMA:-belum ada} | Biner ada: $ADA_BIN"
+          if [ "$LAMA" = "$TREE" ] && [ "$ADA_BIN" = "1" ]; then
+            echo "perlu=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "perlu=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Cache dependensi Cargo
+        if: steps.cek.outputs.perlu == '1'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo-wa/registry/index
+            ~/.cargo-wa/registry/cache
+            ~/.cargo-wa/git/db
+            wa-gateway/target
+          key: wa-gateway-bookworm-${{ hashFiles('wa-gateway/Cargo.toml') }}
+          restore-keys: |
+            wa-gateway-bookworm-
+
+      - name: Kompilasi biner Linux (rust:1.95-bookworm)
+        if: steps.cek.outputs.perlu == '1'
+        run: |
+          mkdir -p "$HOME/.cargo-wa"
+          docker run --rm \
+            -e CARGO_HOME=/cargo-cache \
+            -v "$PWD/wa-gateway:/build" \
+            -v "$HOME/.cargo-wa:/cargo-cache" \
+            -w /build \
+            rust:1.95-bookworm \
+            bash -lc "apt-get update && apt-get install -y --no-install-recommends pkg-config libsqlite3-dev && cargo build --release"
+          sudo chown -R "$(id -u):$(id -g)" "$HOME/.cargo-wa" wa-gateway/target
+          ls -lh wa-gateway/target/release/lis-wa-gateway
+
+      - name: Unggah biner ke GitHub Release (wa-gateway-bin)
+        if: steps.cek.outputs.perlu == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp wa-gateway/target/release/lis-wa-gateway /tmp/lis-wa-gateway-linux-amd64
+          printf '%s\n' "${{ steps.cek.outputs.tree }}" > /tmp/wa-gateway-tree.txt
+          if ! gh release view wa-gateway-bin -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release create wa-gateway-bin -R "${{ github.repository }}" \
+              --title "WA Gateway Binary (Auto-built)" \
+              --notes "Biner Linux prebuilt untuk sidecar wa-gateway (dibuild otomatis oleh GitHub Actions agar VPS tidak perlu kompilasi Rust)." \
+              /tmp/lis-wa-gateway-linux-amd64 /tmp/wa-gateway-tree.txt
+          else
+            gh release upload wa-gateway-bin -R "${{ github.repository }}" --clobber \
+              /tmp/lis-wa-gateway-linux-amd64 /tmp/wa-gateway-tree.txt
+          fi
+
   deploy:
     name: Deploy ke VPS
-    needs: build
+    needs: [build, build-wa-gateway]
+    if: always() && needs.build.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     environment: produksi
     steps:
       - name: Cek konfigurasi
