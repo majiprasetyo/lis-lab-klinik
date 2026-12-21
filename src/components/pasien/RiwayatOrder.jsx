@@ -38,7 +38,7 @@ export function RiwayatOrder({ orders, loading }) {
                 <td className="max-w-[240px] truncate px-2.5 py-1.5">{o.bagian || "—"}</td>
                 <td className="px-2.5 py-1.5">
                   <StatusBadge tone={o.prioritas === "cito" ? "red" : "gray"}>
-                    {o.prioritas === "cito" ? "Cito" : "Rutin"}
+                    {o.prioritas === "cito" ? "CITO" : "Rutin"}
                   </StatusBadge>
                 </td>
                 <td className="px-2.5 py-1.5">

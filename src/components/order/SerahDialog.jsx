@@ -226,7 +226,7 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
                   <Input
                     className="h-8 max-w-[190px] bg-white text-[12px]"
                     value={noWa || skmSelesai.no_hp || ""}
-                    placeholder="0812xxxxxxxx"
+                    placeholder="Contoh: 0812xxxxxxxx"
                     onChange={(e) => setNoWa(e.target.value)}
                   />
                   <Button
@@ -385,7 +385,7 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
                 <Input
                   value={noWa}
                   maxLength={30}
-                  placeholder="0812xxxxxxxx (diambil otomatis dari data pasien)"
+                  placeholder="Contoh: 0812xxxxxxxx (otomatis dari data pasien)"
                   onChange={(e) => setNoWa(e.target.value)}
                 />
               </Field>

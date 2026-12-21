@@ -57,7 +57,7 @@ export function BatalKonsulDialog({ order, onSelesai }) {
           rows={3}
           value={alasan}
           onChange={setAlasan}
-          placeholder="mis. pasien menolak pemeriksaan dan pulang"
+          placeholder="Contoh: pasien menolak pemeriksaan dan pulang"
         />
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={() => setOpen(false)} disabled={saving}>

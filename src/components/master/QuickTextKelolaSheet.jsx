@@ -210,7 +210,7 @@ export default function QuickTextKelolaSheet({ open, onOpenChange, field, chips 
                     tambah();
                   }
                 }}
-                placeholder="mis. Tidak ada"
+                placeholder="Contoh: Tidak ada"
               />
             </Field>
             <Button onClick={tambah} disabled={sibuk === "tambah"} className="gap-1.5">

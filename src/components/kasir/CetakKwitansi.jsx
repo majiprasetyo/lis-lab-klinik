@@ -167,7 +167,7 @@ export function CetakKwitansi({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Kwitansi {payment.no_kwitansi}</DialogTitle>
+            <DialogTitle>Kuitansi {payment.no_kwitansi}</DialogTitle>
             <DialogDescription>
               Pratinjau kwitansi. Pilihan ukuran kertas diingat di komputer ini.
             </DialogDescription>
@@ -203,7 +203,7 @@ export function CetakKwitansi({
 
           {salinan ? (
             <p className="rounded border border-yellow-300 bg-yellow-50 px-2.5 py-1.5 text-[12px] text-yellow-900">
-              Kwitansi ini sudah pernah dicetak {berikutnya - 1}×
+              Kuitansi ini sudah pernah dicetak {berikutnya - 1}×
               {terakhir
                 ? ` (terakhir ${formatTanggalWaktu(terakhir.waktu)} oleh ${
                     terakhir.oleh_nama || terakhir.oleh_email

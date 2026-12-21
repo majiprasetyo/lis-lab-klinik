@@ -349,7 +349,7 @@ function WhatsappPage() {
                     <div className="flex gap-2">
                       <Input
                         value={noPair}
-                        placeholder="0812xxxxxxxx / 62812xxxxxxxx"
+                        placeholder="Contoh: 0812xxxxxxxx atau 62812xxxxxxxx"
                         onChange={(e) => setNoPair(e.target.value)}
                       />
                       <Button
@@ -509,7 +509,7 @@ function WhatsappPage() {
               <Field label="Nomor WhatsApp tujuan">
                 <Input
                   value={noTes}
-                  placeholder="0812xxxxxxxx"
+                  placeholder="Contoh: 0812xxxxxxxx"
                   onChange={(e) => setNoTes(e.target.value)}
                 />
               </Field>

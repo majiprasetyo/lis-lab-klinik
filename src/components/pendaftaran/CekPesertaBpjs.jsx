@@ -76,7 +76,7 @@ export function CekPesertaBpjs({ form, set, patient, pcare, setPcare, onTerapkan
             value={noKartu}
             inputMode="numeric"
             maxLength={13}
-            placeholder="0001234567890"
+            placeholder="13 digit no. kartu BPJS"
             onChange={(e) => set("no_kartu_bpjs", e.target.value.replace(/[^\d]/g, ""))}
           />
           {boleh ? (

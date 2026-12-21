@@ -190,7 +190,7 @@ function OrderPage() {
         <div className="space-y-1">
           <p className="flex items-center gap-1.5 whitespace-nowrap">
             <span className="tnum font-semibold">{r.no_lab}</span>
-            {r.prioritas === "cito" ? <StatusBadge tone="red">Cito</StatusBadge> : null}
+            {r.prioritas === "cito" ? <StatusBadge tone="red">CITO</StatusBadge> : null}
           </p>
           {kritisBelum.has(r.id) ? (
             <span className="block whitespace-nowrap">
@@ -383,7 +383,7 @@ function OrderPage() {
               onChange={(e) => setPrioritas(e.target.value)}
             >
               <option value="all">Semua</option>
-              <option value="cito">Cito</option>
+              <option value="cito">CITO</option>
               <option value="rutin">Rutin</option>
             </select>
           </Field>
@@ -442,7 +442,7 @@ function OrderPage() {
       ) : null}
 
       <DataTable
-        title="Order laboratorium"
+        title="Daftar kunjungan & order"
         meta={
           mode === "aktif"
             ? `${tampil.length} order belum selesai (semua tanggal)`

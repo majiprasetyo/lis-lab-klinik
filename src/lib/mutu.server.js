@@ -804,12 +804,12 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
         { sort: "-waktu", limit: 800 }
       );
       tambah(
-        "Pemantauan suhu dan kelembaban",
+        "Pemantauan suhu dan kelembapan",
         [
           { key: "waktu", label: "Waktu" },
           { key: "lokasi", label: "Lokasi" },
           { key: "suhu", label: "Suhu (°C)" },
-          { key: "kelembaban", label: "Kelembaban (%)" },
+          { key: "kelembaban", label: "Kelembapan (%)" },
           { key: "batas", label: "Batas" },
           { key: "status", label: "Status" },
           { key: "tindakan", label: "Tindakan" },

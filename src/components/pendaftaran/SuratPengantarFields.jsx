@@ -68,7 +68,7 @@ export function SuratPengantarFields({ form, set }) {
         <Input
           value={form.dokter_pengirim || ""}
           onChange={(e) => set("dokter_pengirim", e.target.value)}
-          placeholder="mis. dr. Andi Saputra"
+          placeholder="Contoh: dr. Andi Saputra"
         />
         {String(form.dokter_pengirim || "").trim() && !namaDokterValid(form.dokter_pengirim) ? (
           <span className="mt-1 block text-[11px] font-medium text-red-600">
@@ -93,7 +93,7 @@ export function SuratPengantarFields({ form, set }) {
         <Input
           value={form.nomor_surat || ""}
           onChange={(e) => set("nomor_surat", e.target.value)}
-          placeholder="mis. 445/123/PKM/2026"
+          placeholder="Contoh: 445/123/PKM/2026"
         />
       </Field>
 

@@ -117,7 +117,7 @@ export function FormRisiko({ open, onOpenChange, risiko, awal, onSaved }) {
               maxLength={600}
               value={form.risiko}
               onChange={(e) => set("risiko", e.target.value)}
-              placeholder="Mis. spesimen tertukar antar pasien"
+              placeholder="Contoh: spesimen tertukar antar pasien"
             />
           </Field>
 

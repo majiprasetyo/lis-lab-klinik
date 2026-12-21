@@ -271,7 +271,7 @@ export function PcareSettingsCard() {
                 value={kartu}
                 inputMode="numeric"
                 maxLength={13}
-                placeholder="0001234567890"
+                placeholder="13 digit no. kartu BPJS"
                 onChange={(e) => setKartu(e.target.value.replace(/[^\d]/g, ""))}
               />
             </Field>

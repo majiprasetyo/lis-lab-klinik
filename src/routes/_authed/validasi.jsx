@@ -82,7 +82,7 @@ function KartuOrder({
       <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3.5 py-2.5">
         <p className="tnum text-[13px] font-bold">{order.no_lab}</p>
         {order.prioritas === "cito" ? (
-          <StatusBadge tone="red">Cito</StatusBadge>
+          <StatusBadge tone="red">CITO</StatusBadge>
         ) : null}
         <p className="text-[13px] font-semibold">{order.nama_pasien}</p>
         <span className="text-[11px] text-muted-foreground">
@@ -174,7 +174,7 @@ function KartuOrder({
 const SARING = [
   ["semua", "Semua"],
   ["normal", "Semua normal"],
-  ["cito", "Cito"],
+  ["cito", "CITO"],
   ["kritis", "Ada kritis"],
   ["abnormal", "Perlu tinjauan"],
 ];
@@ -625,7 +625,7 @@ function ValidasiPage() {
                         {o.nama_pasien}
                       </span>
                       {o.prioritas === "cito" ? (
-                        <StatusBadge tone="red">Cito</StatusBadge>
+                        <StatusBadge tone="red">CITO</StatusBadge>
                       ) : null}
                       <span className="tnum text-[11px] text-muted-foreground">
                         {ringkas.target.length} hasil

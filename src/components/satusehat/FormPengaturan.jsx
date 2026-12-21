@@ -146,7 +146,7 @@ export function FormPengaturan({ pengaturan, kredensial, onSaved }) {
                 value={locationId}
                 maxLength={120}
                 onChange={(e) => setLocationId(e.target.value)}
-                placeholder="mis. 7c3a1e2f-…"
+                placeholder="Contoh: 7c3a1e2f-…"
               />
             </label>
             <Button

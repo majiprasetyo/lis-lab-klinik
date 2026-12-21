@@ -221,7 +221,7 @@ function SuratSehatPage() {
                   value={edit.nama}
                   maxLength={120}
                   onChange={(e) => set("nama", e.target.value)}
-                  placeholder="mis. Tes keseimbangan (Romberg)"
+                  placeholder="Contoh: Tes keseimbangan (Romberg)"
                 />
               </Field>
               <div className="grid grid-cols-2 gap-3">
@@ -239,7 +239,7 @@ function SuratSehatPage() {
                     value={edit.satuan}
                     maxLength={30}
                     onChange={(e) => set("satuan", e.target.value)}
-                    placeholder="mis. cm, mmHg"
+                    placeholder="Contoh: cm, mmHg"
                   />
                 </Field>
               </div>
@@ -248,7 +248,7 @@ function SuratSehatPage() {
                   value={edit.metode}
                   maxLength={80}
                   onChange={(e) => set("metode", e.target.value)}
-                  placeholder="mis. Snellen, garpu tala"
+                  placeholder="Contoh: Snellen, garpu tala"
                 />
               </Field>
               {edit.tipe_hasil === "kualitatif" ? (

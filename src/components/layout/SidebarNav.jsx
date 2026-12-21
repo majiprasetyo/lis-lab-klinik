@@ -179,7 +179,7 @@ export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
                   setCari("");
                 }
               }}
-              placeholder="Cari menu..."
+              placeholder="Cari menu…"
               aria-label="Cari menu navigasi"
               className="h-8 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-8 pr-7 text-[12.5px] text-slate-800 placeholder:text-slate-400 focus:border-sky-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-100"
             />

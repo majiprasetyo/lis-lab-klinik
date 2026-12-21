@@ -39,7 +39,7 @@ function VerifikasiPage() {
     data?.jenis === "surat"
       ? "Verifikasi Surat Keterangan"
       : data?.jenis === "kwitansi"
-        ? "Verifikasi Kwitansi Pembayaran"
+        ? "Verifikasi Kuitansi Pembayaran"
         : "Verifikasi Keaslian Hasil";
 
   return (
@@ -230,11 +230,11 @@ function VerifikasiKwitansi({ data }) {
           <p className="text-[13.5px] font-extrabold leading-snug">
             {asli
               ? "ASLI — terdaftar di sistem kasir"
-              : "DIBATALKAN — kwitansi tidak berlaku"}
+              : "DIBATALKAN — kuitansi tidak berlaku"}
           </p>
           <p className="mt-0.5 text-[12px] leading-relaxed opacity-90">
             {asli
-              ? "Cocokkan nomor dan total di bawah dengan kwitansi yang Anda pegang. Bila berbeda, kwitansi telah diubah."
+              ? "Cocokkan nomor dan total di bawah dengan kuitansi yang Anda pegang. Bila berbeda, kuitansi telah diubah."
               : `Pembayaran ini dibatalkan${
                   data.batal_waktu
                     ? ` pada ${formatTanggalWaktu(data.batal_waktu)}`
@@ -245,7 +245,7 @@ function VerifikasiKwitansi({ data }) {
       </div>
       <div className="mt-3">
         <Baris
-          label="No. kwitansi"
+          label="No. kuitansi"
           value={<span className="tnum">{data.no_kwitansi}</span>}
         />
         <Baris

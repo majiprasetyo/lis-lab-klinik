@@ -48,7 +48,7 @@ function KonsulPage() {
       render: (r) => (
         <div className="space-y-0.5">
           <p className="tnum font-semibold">{r.no_lab}</p>
-          {r.prioritas === "cito" ? <StatusBadge tone="red">Cito</StatusBadge> : null}
+          {r.prioritas === "cito" ? <StatusBadge tone="red">CITO</StatusBadge> : null}
         </div>
       ),
     },

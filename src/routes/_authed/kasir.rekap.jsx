@@ -89,7 +89,7 @@ function RekapKasPage() {
       `rekap-kas-${tanggal}`,
       `Rekap Kas ${tanggal}`,
       [
-        "Kwitansi",
+        "Kuitansi",
         "No. lab",
         "Pasien",
         "Jenis",
@@ -132,7 +132,7 @@ function RekapKasPage() {
         `Rekap Kas Bulanan ${tanggal.slice(0, 7)}`,
         [
           "Tanggal",
-          "Kwitansi",
+          "Kuitansi",
           "No. lab",
           "Pasien",
           "Jenis",
@@ -274,7 +274,7 @@ function RekapKasPage() {
         <table className="w-full text-[12px]">
           <thead className="bg-muted/60 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
             <tr>
-              <th className="px-3 py-2">Kwitansi</th>
+              <th className="px-3 py-2">Kuitansi</th>
               <th className="px-3 py-2">No. lab / pasien</th>
               <th className="px-3 py-2">Jenis / metode</th>
               <th className="px-3 py-2 text-right">Total</th>

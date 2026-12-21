@@ -129,7 +129,7 @@ export function FormReagen({ open, onOpenChange, reagen, tests = [], onSaved }) 
             <Input
               value={form.nama}
               maxLength={160}
-              placeholder="mis. Reagen Hemoglobin"
+              placeholder="Contoh: Reagen Hemoglobin"
               onChange={(e) => set("nama", e.target.value)}
             />
           </Field>
@@ -183,14 +183,14 @@ export function FormReagen({ open, onOpenChange, reagen, tests = [], onSaved }) 
             <Field label="Syarat penyimpanan">
               <Input
                 value={form.syarat_simpan}
-                placeholder="mis. 2–8 °C"
+                placeholder="Contoh: 2–8 °C"
                 onChange={(e) => set("syarat_simpan", e.target.value)}
               />
             </Field>
             <Field label="Peringatan">
               <Input
                 value={form.peringatan}
-                placeholder="mis. toksik, mudah terbakar"
+                placeholder="Contoh: toksik, mudah terbakar"
                 onChange={(e) => set("peringatan", e.target.value)}
               />
             </Field>
@@ -222,7 +222,7 @@ export function FormReagen({ open, onOpenChange, reagen, tests = [], onSaved }) 
             <Field label="Satuan stok">
               <Input
                 value={form.satuan_stok}
-                placeholder="mis. vial, mL"
+                placeholder="Contoh: vial, mL"
                 onChange={(e) => set("satuan_stok", e.target.value)}
               />
             </Field>

@@ -7,7 +7,7 @@ export const TAHAP_ORDER = [
   { key: "daftar", label: "Daftar" },
   { key: "bayar", label: "Bayar" },
   { key: "sampling", label: "Sampling" },
-  { key: "analisa", label: "Analisa" },
+  { key: "analisa", label: "Pemeriksaan" },
   { key: "selesai", label: "Selesai" },
   { key: "diserahkan", label: "Diserahkan" },
 ];

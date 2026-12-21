@@ -133,7 +133,7 @@ export function FormNilai({ open, onOpenChange, indikator, periodeAwal, onSaved 
                 step="0.01"
                 value={form.nilai}
                 onChange={(e) => set("nilai", e.target.value)}
-                placeholder="0"
+                placeholder="Masukkan angka"
               />
             </Field>
           </div>

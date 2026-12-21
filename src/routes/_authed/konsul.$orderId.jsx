@@ -91,7 +91,7 @@ function KonsulDetail() {
         )}`}
         actions={
           <div className="flex items-center gap-1.5">
-            {order.prioritas === "cito" ? <StatusBadge tone="red">Cito</StatusBadge> : null}
+            {order.prioritas === "cito" ? <StatusBadge tone="red">CITO</StatusBadge> : null}
             <StatusBadge tone={m.tone}>{m.label}</StatusBadge>
           </div>
         }

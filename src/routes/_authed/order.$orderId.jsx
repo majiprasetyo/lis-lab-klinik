@@ -542,7 +542,7 @@ function OrderDetail() {
                   "border-emerald-200 bg-emerald-50/70 text-emerald-800",
               )}
               onClick={() => setTabAktif("riwayat")}
-              title="Lihat dan kelola pengiriman SATUSEHAT di tab Riwayat & Integrasi"
+              title="Lihat dan kelola pengiriman SATUSEHAT di tab Riwayat & SATUSEHAT"
             >
               <Share2 className="h-3.5 w-3.5" />
               {sudahTerkirim
@@ -578,7 +578,7 @@ function OrderDetail() {
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             {order.prioritas === "cito" ? (
-              <StatusBadge tone="red">Cito</StatusBadge>
+              <StatusBadge tone="red">CITO</StatusBadge>
             ) : null}
             {order.sumber_permintaan ? (
               <StatusBadge tone={metaSumber(order.sumber_permintaan).tone}>

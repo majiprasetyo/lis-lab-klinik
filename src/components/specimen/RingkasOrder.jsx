@@ -8,7 +8,7 @@ export function RingkasOrder({ order }) {
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded border border-border bg-card px-3 py-2 text-[12px]">
       <span className="tnum font-semibold">{order.no_lab}</span>
       <StatusBadge tone={m.tone}>{m.label}</StatusBadge>
-      {order.prioritas === "cito" ? <StatusBadge tone="red">Cito</StatusBadge> : null}
+      {order.prioritas === "cito" ? <StatusBadge tone="red">CITO</StatusBadge> : null}
       <span className="text-muted-foreground">
         Pengirim <span className="font-semibold text-foreground">{order.pengirim_nama || "—"}</span>
       </span>

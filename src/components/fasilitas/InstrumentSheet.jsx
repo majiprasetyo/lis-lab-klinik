@@ -115,7 +115,7 @@ export function InstrumentSheet({ open, onOpenChange, alat, onSaved }) {
             <Input
               value={form.nama_alat}
               maxLength={160}
-              placeholder="mis. Hematology Analyzer"
+              placeholder="Contoh: Hematology Analyzer"
               onChange={(e) => set("nama_alat", e.target.value)}
             />
           </Field>
@@ -160,7 +160,7 @@ export function InstrumentSheet({ open, onOpenChange, alat, onSaved }) {
             <Field label="Bagian">
               <Input
                 value={form.bagian}
-                placeholder="mis. Hematologi"
+                placeholder="Contoh: Hematologi"
                 onChange={(e) => set("bagian", e.target.value)}
               />
             </Field>

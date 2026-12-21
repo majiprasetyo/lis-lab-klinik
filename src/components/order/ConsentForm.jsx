@@ -409,7 +409,7 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
                 <Input
                   value={form.alasan_menolak}
                   maxLength={300}
-                  placeholder="mis. takut jarum, ingin periksa di tempat lain"
+                  placeholder="Contoh: takut jarum, ingin periksa di tempat lain"
                   onChange={(e) => set("alasan_menolak", e.target.value)}
                 />
               </Field>

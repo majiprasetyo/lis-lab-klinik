@@ -232,7 +232,7 @@ function KasirDetailPage() {
               <span className="rounded-md bg-sky-100 px-2 py-0.5 font-semibold text-sky-800">
                 Pasien {LABEL_PENJAMIN[order.penjamin] || "Umum"}
               </span>
-              {order.prioritas === "cito" ? <StatusBadge tone="red">Cito</StatusBadge> : null}
+              {order.prioritas === "cito" ? <StatusBadge tone="red">CITO</StatusBadge> : null}
             </div>
           </div>
         </div>
@@ -269,7 +269,7 @@ function KasirDetailPage() {
                   <tr>
                     <th className="w-12 rounded-l-md px-3 py-2">No</th>
                     <th className="px-2 py-2">Pemeriksaan</th>
-                    <th className="px-2 py-2">Kwitansi</th>
+                    <th className="px-2 py-2">Kuitansi</th>
                     <th className="rounded-r-md px-3 py-2 text-right">Tarif (Rp)</th>
                   </tr>
                 </thead>
@@ -509,7 +509,7 @@ function KasirDetailPage() {
               {order.status === "batal"
                 ? "Order dibatalkan — tidak ada tagihan."
                 : sudahDitagih
-                  ? `Tagihan order ini sudah ${metaTagihan.label.toLowerCase()}. Cetak ulang kwitansi lewat tombol Kwitansi di Riwayat pembayaran.`
+                  ? `Tagihan order ini sudah ${metaTagihan.label.toLowerCase()}. Cetak ulang kuitansi lewat tombol Kuitansi di Riwayat pembayaran.`
                   : "Tidak ada pemeriksaan yang perlu dibayar."}
             </p>
           )}
@@ -569,7 +569,7 @@ function KasirDetailPage() {
                   </div>
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" onClick={() => setCetakId(p.id)}>
-                      <Printer className="h-3.5 w-3.5" /> Kwitansi
+                      <Printer className="h-3.5 w-3.5" /> Kuitansi
                     </Button>
                     {transaksi && p.status !== "dibatalkan" && p.batal_status !== "diajukan" ? (
                       <Button
@@ -609,7 +609,7 @@ function KasirDetailPage() {
             <DialogDescription>
               Pembatalan baru berlaku setelah disetujui admin atau pimpinan (bila sampel sudah
               diambil: hanya admin). Selama menunggu, status di riwayat tertulis “Menunggu
-              persetujuan batal”. Setelah disetujui, kwitansi ditandai BATAL.
+              persetujuan batal”. Setelah disetujui, kuitansi ditandai BATAL.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">

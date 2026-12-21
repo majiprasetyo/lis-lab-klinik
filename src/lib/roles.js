@@ -1,6 +1,6 @@
 export const LAB_ROLES = [
   { value: "admin", label: "Admin", description: "Akses penuh termasuk pengguna, master, dan log audit" },
-  { value: "pendaftaran", label: "Pendaftaran", description: "Pendaftaran pasien dan penerimaan spesimen" },
+  { value: "pendaftaran", label: "Pendaftaran", description: "Pendaftaran pasien, sampling, dan serah hasil" },
   {
     value: "dokter",
     label: "Dokter",
@@ -9,7 +9,7 @@ export const LAB_ROLES = [
   {
     value: "kasir",
     label: "Kasir",
-    description: "Penerimaan pembayaran, kwitansi, dan setoran harian",
+    description: "Penerimaan pembayaran, kuitansi, dan setoran harian",
   },
   { value: "analis", label: "Analis", description: "Pemeriksaan spesimen dan input hasil" },
   { value: "validator", label: "Validator", description: "Verifikasi dan validasi hasil" },

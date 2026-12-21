@@ -1017,7 +1017,7 @@ function PendaftaranPage() {
                         onChange={(e) => set("diagnosis_klinis", e.target.value)}
                         rows={2}
                         maxLength={600}
-                        placeholder="mis. cek rutin kolesterol, syarat kerja, ingin tahu golongan darah"
+                        placeholder="Contoh: cek rutin kolesterol, syarat kerja, ingin tahu golongan darah"
                         className="mt-1 w-full rounded-md border border-input bg-white px-2.5 py-1.5 text-[13px]"
                       />
                     </label>

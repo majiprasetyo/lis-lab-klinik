@@ -100,7 +100,7 @@ export function Kwitansi({ setting, payment, order, logoUrl, ukuran = "a5", sali
 
       <div className={cn("mt-2", a5 ? "flex items-baseline justify-between" : "text-center")}>
         <p className={cn("font-bold uppercase tracking-wide", a5 ? "text-[13px]" : "text-[11px]")}>
-          Kwitansi Pembayaran
+          Kuitansi Pembayaran
         </p>
         <p className="tnum font-semibold">
           {salinan && a5 ? (
