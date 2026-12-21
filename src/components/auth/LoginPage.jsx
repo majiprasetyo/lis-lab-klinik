@@ -1,7 +1,7 @@
 import { Lock, LogIn, Mail } from "lucide-react";
 import { useState } from "react";
 import { AuthLayout } from "@/components/auth/AuthLayout";
-import { AuthError, SubmitButton } from "@/components/auth/parts";
+import { AuthError, AuthLink, SubmitButton } from "@/components/auth/parts";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { loginWithMfa } from "@/lib/authMfa";
@@ -54,7 +54,11 @@ export function LoginPage() {
         </SubmitButton>
       </form>
       <p className="mt-6 text-center text-xs text-muted-foreground">
-        Belum punya akun atau lupa password? Hubungi admin laboratorium.
+        <AuthLink to="/forgot-password" returnTo={returnTo}>
+          Lupa password?
+        </AuthLink>
+        <span className="mx-1.5">·</span>
+        Belum punya akun? Hubungi admin laboratorium.
       </p>
     </AuthLayout>
   );

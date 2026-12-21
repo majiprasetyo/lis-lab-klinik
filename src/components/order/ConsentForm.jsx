@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Ban, Copy, Loader2, Maximize2, Minimize2, RotateCw } from "lucide-react";
+import { Ban, Check, Copy, Loader2, Maximize2, Minimize2, RotateCw } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/common/Field";
@@ -349,9 +349,14 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
                     : "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
                 )}
               >
-                {poinLengkap
-                  ? "✓ Semua poin sudah dijelaskan"
-                  : "Semua poin sudah dijelaskan (tujuan, prosedur, risiko, hak menolak)"}
+                {poinLengkap ? (
+                  <>
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                    Semua poin sudah dijelaskan
+                  </>
+                ) : (
+                  "Semua poin sudah dijelaskan (tujuan, prosedur, risiko, hak menolak)"
+                )}
               </button>
               <div className="grid gap-1.5 sm:grid-cols-2">
                 {POIN_PENJELASAN.map((p) => (

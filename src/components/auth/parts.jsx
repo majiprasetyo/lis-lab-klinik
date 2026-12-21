@@ -10,7 +10,7 @@ import { returnToSearch } from "@/lib/authReturnTo";
 export function AuthError({ children }) {
   if (!children) return null;
   return (
-    <div role="alert" className="mb-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+    <div role="alert" className="mb-4 rounded-lg bg-destructive/10 p-3 text-sm font-medium text-red-700">
       {children}
     </div>
   );
