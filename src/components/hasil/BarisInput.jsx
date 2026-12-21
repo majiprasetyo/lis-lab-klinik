@@ -239,7 +239,7 @@ export function BarisInput({
               onWheel={(e) => e.currentTarget.blur()}
               onChange={(e) => onChange({ angka: e.target.value })}
               aria-label={`Hasil ${item.test_nama}${item.test?.satuan ? ` (${item.test.satuan})` : ""}`}
-              placeholder="0"
+              placeholder="Masukkan angka"
               className={cn(
                 "tnum h-8 w-full min-w-[90px] rounded border bg-white px-2 text-[12px] font-semibold focus:outline-none focus:ring-2 disabled:bg-muted",
                 kelasBatasInput,

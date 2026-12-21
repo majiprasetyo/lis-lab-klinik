@@ -76,7 +76,7 @@ export function DialogTandaiManual({ order, open, onOpenChange, onSaved }) {
               maxLength={500}
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
-              placeholder="mis. diinput manual oleh petugas PCare"
+              placeholder="Contoh: diinput manual oleh petugas PCare"
             />
           </Field>
         </div>

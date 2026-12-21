@@ -455,7 +455,7 @@ function WorklistPage() {
     <div>
       <PageHeader
         title="Worklist Hasil"
-        description="Spesimen yang sudah disampling dan pemeriksaan langsung yang sudah dibayar. Cito tampil paling atas."
+        description="Spesimen yang sudah disampling dan pemeriksaan langsung yang sudah dibayar. CITO tampil paling atas."
         actions={
           bolehInput ? (
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setImpor(true)}>
@@ -505,7 +505,7 @@ function WorklistPage() {
 
       <div style={gayaBesar(tampilan.besar)}>
         <DataTable
-          title="Worklist pemeriksaan"
+          title="Worklist hasil pemeriksaan"
           meta={`${tampil.length} order · ${TAB_WORKLIST.find((t) => t.key === tab)?.label.toLowerCase()}`}
           filters={TAB_WORKLIST.map((t) => ({
             key: t.key,

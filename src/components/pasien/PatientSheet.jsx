@@ -474,7 +474,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                         id="pasien-nik"
                         value={form.nik}
                         inputMode="numeric"
-                        placeholder="Masukkan 16 digit NIK"
+                        placeholder="16 digit NIK"
                         onChange={(e) => ubahNik(e.target.value)}
                       />
                     </KotakIkon>
@@ -679,7 +679,7 @@ export function PatientSheet({ open, onOpenChange, patient, onSaved, onPick }) {
                       <Input
                         value={form.no_hp}
                         inputMode="tel"
-                        placeholder="08xxxxxxxxxx"
+                        placeholder="Contoh: 0812xxxxxxxx"
                         onChange={(e) => set("no_hp", normalisasiHp(e.target.value))}
                       />
                     </KotakIkon>

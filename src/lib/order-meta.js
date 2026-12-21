@@ -21,7 +21,7 @@ export const ITEM_STATUS = [
 
 export const PRIORITAS = [
   { value: "rutin", label: "Rutin" },
-  { value: "cito", label: "Cito" },
+  { value: "cito", label: "CITO" },
 ];
 
 export function metaOrder(status) {

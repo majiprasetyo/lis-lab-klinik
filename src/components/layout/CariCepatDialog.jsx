@@ -175,7 +175,7 @@ export function CariCepatDialog({ user, open, onOpenChange }) {
                             {o.no_lab}
                           </span>
                           {o.prioritas === "cito" ? (
-                            <StatusBadge tone="red">Cito</StatusBadge>
+                            <StatusBadge tone="red">CITO</StatusBadge>
                           ) : null}
                           <span className="truncate text-[13px] font-medium text-slate-700">
                             {o.nama_pasien}

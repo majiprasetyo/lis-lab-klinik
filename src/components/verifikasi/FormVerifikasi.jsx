@@ -181,7 +181,7 @@ export function FormVerifikasi({ open, onOpenChange, tests = [], onSaved }) {
               value={form.rentang_terverifikasi}
               maxLength={160}
               onChange={(e) => set("rentang_terverifikasi", e.target.value)}
-              placeholder="Mis. 10–500 mg/dL"
+              placeholder="Contoh: 10–500 mg/dL"
             />
           </Field>
 

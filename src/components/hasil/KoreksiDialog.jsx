@@ -96,7 +96,7 @@ export function KoreksiDialog({ open, onOpenChange, item, onSaved }) {
               kunci="hasil.catatan"
               value={catatan}
               onChange={setCatatan}
-              placeholder="mis. Diencerkan 1:2"
+              placeholder="Contoh: Diencerkan 1:2"
             />
           </Field>
           <Field

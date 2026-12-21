@@ -264,7 +264,7 @@ export function SuratDialog({ open, onOpenChange, orderId, jenis, dokter = [], b
                     value={keperluan}
                     maxLength={200}
                     disabled={!boleh}
-                    placeholder="mis. Melamar pekerjaan"
+                    placeholder="Contoh: Melamar pekerjaan"
                     onChange={(e) => setKeperluan(e.target.value)}
                   />
                   <datalist id="keperluan-surat">

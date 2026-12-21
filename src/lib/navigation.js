@@ -160,7 +160,7 @@ export const NAV_ITEMS = [
   },
   {
     to: "/kasir/rekap",
-    label: "Rekap & Setoran",
+    label: "Rekap & Setoran Kas",
     icon: ReceiptText,
     visible: canLihatKasir,
     grup: "Kasir & Pembayaran",
@@ -188,7 +188,7 @@ export const NAV_ITEMS = [
   },
   {
     to: "/kasir/pembatalan",
-    label: "Pembatalan Bayar",
+    label: "Pembatalan Pembayaran",
     icon: Undo2,
     visible: canSetujuiBatal,
     grup: "Kasir & Pembayaran",
@@ -211,7 +211,7 @@ export const NAV_ITEMS = [
   },
   {
     to: "/laporan-tat",
-    label: "Laporan TAT",
+    label: "Laporan Waktu Tunggu (TAT)",
     icon: Timer,
     visible: canLihatTat,
     grup: "Laporan & Kritis",
@@ -369,7 +369,7 @@ export const NAV_ITEMS = [
   },
   {
     to: "/log-suhu",
-    label: "Log Suhu",
+    label: "Log Suhu & Kelembapan",
     icon: Thermometer,
     visible: canLihatFasilitas,
     grup: "Fasilitas & SDM",

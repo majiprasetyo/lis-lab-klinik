@@ -47,7 +47,7 @@ export function BarisQc({ bahan, test, run, nilai, onChange, disabled, tampilTes
           disabled={disabled}
           onChange={(e) => onChange({ nilai: e.target.value })}
           className="tnum h-8 w-24 rounded border border-input bg-white px-2 text-[12px] focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-muted"
-          placeholder="nilai"
+          placeholder="Nilai"
         />
         <input
           type="text"
@@ -55,7 +55,7 @@ export function BarisQc({ bahan, test, run, nilai, onChange, disabled, tampilTes
           disabled={disabled}
           onChange={(e) => onChange({ catatan: e.target.value })}
           className="mt-1 h-7 w-full min-w-[120px] rounded border border-input bg-white px-2 text-[11px] focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-muted"
-          placeholder="catatan (opsional)"
+          placeholder="Catatan (opsional)"
         />
       </td>
       <td className="px-2 py-1.5">

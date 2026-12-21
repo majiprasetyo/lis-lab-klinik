@@ -164,7 +164,7 @@ export function PanelQrisMasuk({ admin = false }) {
             variant={cetakOtomatis ? "default" : "outline"}
             onClick={() => setCetakOtomatisQris(!cetakOtomatis)}
             aria-pressed={cetakOtomatis}
-            title="Otomatis simpan dan cetak kwitansi begitu pembayaran QRIS masuk"
+            title="Otomatis simpan dan cetak kuitansi begitu pembayaran QRIS masuk"
           >
             <Printer className="h-4 w-4" />
             {cetakOtomatis ? "Cetak otomatis aktif" : "Cetak otomatis mati"}

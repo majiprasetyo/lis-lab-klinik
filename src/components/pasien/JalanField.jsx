@@ -93,7 +93,7 @@ export function JalanField({ value, onChange, desaKode, perlu }) {
           value={value || ""}
           autoComplete="off"
           className={perlu ? "border-yellow-400 bg-yellow-50/50" : ""}
-          placeholder="Mis. Kp. Babakan / Jl. Merdeka 5"
+          placeholder="Contoh: Kp. Babakan / Jl. Merdeka 5"
           onChange={(e) => {
             setTerbuka(true);
             setSaran("");

@@ -123,7 +123,7 @@ export function FormKeluhan({ open, onOpenChange, keluhan, tindakan = [], onSave
                 maxLength={160}
                 value={form.kategori}
                 onChange={(e) => set("kategori", e.target.value)}
-                placeholder="Mis. waktu tunggu"
+                placeholder="Contoh: waktu tunggu"
               />
             </Field>
           </div>

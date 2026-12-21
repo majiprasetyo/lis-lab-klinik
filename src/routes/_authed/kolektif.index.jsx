@@ -216,7 +216,7 @@ function KolektifPage() {
                 <Input
                   value={form.nama_kegiatan}
                   onChange={(e) => ubah("nama_kegiatan", e.target.value)}
-                  placeholder="mis. MCU Karyawan PT Contoh 2026"
+                  placeholder="Contoh: MCU Pegawai Dinas Kesehatan 2026"
                   required
                 />
               </Field>
@@ -250,7 +250,7 @@ function KolektifPage() {
                 <Input
                   value={form.dokter_pengirim}
                   onChange={(e) => ubah("dokter_pengirim", e.target.value)}
-                  placeholder="mis. dr. Ani (dokter perusahaan) / Bagian SDM"
+                  placeholder="Contoh: dr. Ani (dokter perusahaan) / Bagian SDM"
                   required
                 />
               </Field>

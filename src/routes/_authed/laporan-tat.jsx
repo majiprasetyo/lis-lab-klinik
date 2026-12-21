@@ -12,7 +12,7 @@ import { unduhExcel } from "@/lib/unduh";
 
 export const Route = createFileRoute("/_authed/laporan-tat")({
   component: LaporanTatPage,
-  head: () => ({ meta: [{ title: "Laporan Waktu Tunggu · LIS Labkes Purwakarta" }] }),
+  head: () => ({ meta: [{ title: "Laporan Waktu Tunggu (TAT) · LIS Labkes Purwakarta" }] }),
 });
 
 function awalBulan() {

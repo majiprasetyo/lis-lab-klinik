@@ -77,7 +77,7 @@ function PembatalanPage() {
         <table className="w-full text-[12px]">
           <thead className="bg-muted/60 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
             <tr>
-              <th className="px-3 py-2">Kwitansi</th>
+              <th className="px-3 py-2">Kuitansi</th>
               <th className="px-3 py-2">Pasien</th>
               <th className="px-3 py-2">Pembayaran</th>
               <th className="px-3 py-2">Alasan / refund</th>

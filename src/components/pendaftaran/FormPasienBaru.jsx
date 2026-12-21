@@ -50,7 +50,7 @@ export function FormPasienBaru({ data, set, setPatch }) {
             value={data.nik}
             inputMode="numeric"
             maxLength={16}
-            placeholder="16 digit"
+            placeholder="16 digit NIK"
             onChange={(e) => set("nik", e.target.value.replace(/\D/g, "").slice(0, 16))}
           />
         </Field>
@@ -60,7 +60,7 @@ export function FormPasienBaru({ data, set, setPatch }) {
             value={data.no_kartu_bpjs}
             inputMode="numeric"
             maxLength={13}
-            placeholder="13 digit"
+            placeholder="13 digit no. kartu BPJS"
             onChange={(e) =>
               set("no_kartu_bpjs", e.target.value.replace(/\D/g, "").slice(0, 13))
             }
@@ -82,7 +82,7 @@ export function FormPasienBaru({ data, set, setPatch }) {
           value={data.no_hp}
           inputMode="tel"
           maxLength={20}
-          placeholder="08xxxxxxxxxx"
+          placeholder="Contoh: 0812xxxxxxxx"
           onChange={(e) => set("no_hp", e.target.value)}
         />
       </Field>

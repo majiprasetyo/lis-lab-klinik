@@ -181,7 +181,7 @@ export function FormKonsul({ order, itemsLama = [], tests = [], paket = [], onSe
           rows={3}
           value={form.anamnesis}
           onChange={(v) => set("anamnesis", v)}
-          placeholder="mis. Demam 3 hari, nyeri ulu hati, tidak ada riwayat hipertensi"
+          placeholder="Contoh: Demam 3 hari, nyeri ulu hati, tidak ada riwayat hipertensi"
         />
       </Field>
 
@@ -190,7 +190,7 @@ export function FormKonsul({ order, itemsLama = [], tests = [], paket = [], onSe
           kunci="konsul.diagnosis_klinis"
           value={form.diagnosis_klinis}
           onChange={(v) => set("diagnosis_klinis", v)}
-          placeholder="mis. Demam tifoid, anemia"
+          placeholder="Contoh: Demam tifoid, anemia"
         />
       </Field>
       <div className="-mt-1.5">

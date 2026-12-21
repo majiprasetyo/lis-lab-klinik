@@ -497,7 +497,7 @@ export function FormHasilOrder({
         <div className="flex flex-wrap items-center gap-2">
           <p className="tnum text-[13px] font-bold">{order.no_lab}</p>
           {order.prioritas === "cito" ? (
-            <StatusBadge tone="red">Cito</StatusBadge>
+            <StatusBadge tone="red">CITO</StatusBadge>
           ) : null}
           <p className="text-[13px] font-semibold">{order.nama_pasien}</p>
           <span className="text-[11px] text-muted-foreground">

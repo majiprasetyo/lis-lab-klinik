@@ -86,7 +86,7 @@ function AntrianPcarePage() {
       setData(await muatFn({ data: { periode, jenis_layanan: jenis, status } }));
       setTerpilih(new Set());
     } catch (err) {
-      toast.error(err?.message || "Gagal memuat antrian PCare.");
+      toast.error(err?.message || "Gagal memuat antrean PCare.");
     } finally {
       setLoading(false);
     }

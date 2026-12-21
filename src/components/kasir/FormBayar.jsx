@@ -133,7 +133,7 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
     setUkuranKwitansi(ukuranKwitansiTersimpan());
   }, []);
 
-  // Begitu notifikasi QRIS baru masuk dengan nominal sama persis, otomatis simpan & cetak kwitansi.
+  // Begitu notifikasi QRIS baru masuk dengan nominal sama persis, otomatis simpan & cetak kuitansi.
   useEffect(() => {
     if (!modeQris || !cetakOtomatis || total <= 0) {
       terlihatQrisRef.current = null;
@@ -399,13 +399,13 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
                 <span>
                   {cetakOtomatis
                     ? qrisPembaca?.aktif
-                      ? `Menunggu QRIS Rp ${rupiah(total)} masuk — otomatis simpan & cetak kwitansi (${
+                      ? `Menunggu QRIS Rp ${rupiah(total)} masuk — otomatis simpan & cetak kuitansi (${
                           ukuranKwitansi === "thermal" ? "Struk 80mm" : "A5"
                         }).`
-                      : `Cetak kwitansi otomatis aktif setelah pembayaran QRIS disimpan (${
+                      : `Cetak kuitansi otomatis aktif setelah pembayaran QRIS disimpan (${
                           ukuranKwitansi === "thermal" ? "Struk 80mm" : "A5"
                         }).`
-                    : "Cetak kwitansi otomatis saat QRIS masuk nonaktif."}
+                    : "Cetak kuitansi otomatis saat QRIS masuk nonaktif."}
                 </span>
               </span>
               <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-foreground">

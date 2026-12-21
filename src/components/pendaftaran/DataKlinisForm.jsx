@@ -40,7 +40,7 @@ export function DataKlinisForm({ form, set, dokter = [], saranAsal = [] }) {
             kunci="order.diagnosis_klinis"
             value={form.diagnosis_klinis}
             onChange={(v) => set("diagnosis_klinis", v)}
-            placeholder="mis. Demam tifoid, anemia"
+            placeholder="Contoh: Demam tifoid, anemia"
           />
         </Field>
         <ChipDiagnosisCepat form={form} set={set} isiObat />
@@ -104,7 +104,7 @@ export function DataKlinisForm({ form, set, dokter = [], saranAsal = [] }) {
           value={form.asal_ruang}
           onChange={(v) => set("asal_ruang", v)}
           saran={saranAsal}
-          placeholder="mis. Puskesmas Munjuljaya"
+          placeholder="Contoh: Puskesmas Munjuljaya"
         />
       </Field>
       <Field label="Lokasi pengambilan sampel" required>
@@ -112,7 +112,7 @@ export function DataKlinisForm({ form, set, dokter = [], saranAsal = [] }) {
           kunci="order.lokasi_pengambilan"
           value={form.lokasi_pengambilan}
           onChange={(v) => set("lokasi_pengambilan", v)}
-          placeholder="mis. Ruang Sampling Labkes"
+          placeholder="Contoh: Ruang Sampling Labkes"
         />
       </Field>
       {sampelKiriman ? (
@@ -132,7 +132,7 @@ export function DataKlinisForm({ form, set, dokter = [], saranAsal = [] }) {
               <Input
                 value={form.pengambil_luar || ""}
                 onChange={(e) => set("pengambil_luar", e.target.value)}
-                placeholder="mis. Perawat Rina — Puskesmas Munjuljaya"
+                placeholder="Contoh: Perawat Rina — Puskesmas Munjuljaya"
               />
             </Field>
           </div>
@@ -148,7 +148,7 @@ export function DataKlinisForm({ form, set, dokter = [], saranAsal = [] }) {
           onChange={(e) => set("prioritas", e.target.value)}
         >
           <option value="rutin">Rutin</option>
-          <option value="cito">Cito</option>
+          <option value="cito">CITO</option>
         </select>
       </Field>
       <Field label="Info tambahan" className="md:col-span-2">

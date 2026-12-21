@@ -238,7 +238,7 @@ function MasterKasirPage() {
               <Input
                 value={formInstansi.no_pks}
                 onChange={(e) => setFormInstansi({ ...formInstansi, no_pks: e.target.value })}
-                placeholder="mis. 445/012/PKS/2026"
+                placeholder="Contoh: 445/012/PKS/2026"
               />
             </Field>
             <Field label="Jenis">
@@ -264,7 +264,7 @@ function MasterKasirPage() {
                     onChange={(e) =>
                       setFormInstansi({ ...formInstansi, kode_faskes: e.target.value })
                     }
-                    placeholder="mis. 0123B456"
+                    placeholder="Contoh: 0123B456"
                   />
                 </Field>
                 <Field

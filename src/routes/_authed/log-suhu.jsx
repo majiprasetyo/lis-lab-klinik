@@ -28,7 +28,7 @@ import { simpanSuhuFn } from "@/lib/server-fns";
 
 export const Route = createFileRoute("/_authed/log-suhu")({
   component: LogSuhuPage,
-  head: () => ({ meta: [{ title: "Log Suhu & Kelembaban · LIS Labkes Purwakarta" }] }),
+  head: () => ({ meta: [{ title: "Log Suhu & Kelembapan · LIS Labkes Purwakarta" }] }),
 });
 
 function LogSuhuPage() {
@@ -133,8 +133,8 @@ function LogSuhuPage() {
     }
     unduhExcel(
       `log-suhu-${bulan}`,
-      `Log suhu & kelembaban ${bulan}`,
-      ["Tanggal", "Jam", "Lokasi", "Suhu (°C)", "Kelembaban (%)", "Batas", "Di luar batas", "Tindakan", "Petugas"],
+      `Log suhu & kelembapan ${bulan}`,
+      ["Tanggal", "Jam", "Lokasi", "Suhu (°C)", "Kelembapan (%)", "Batas", "Di luar batas", "Tindakan", "Petugas"],
       logs.map((l) => [
         formatTanggal(l.tanggal),
         formatJam(l.waktu),
@@ -152,7 +152,7 @@ function LogSuhuPage() {
   return (
     <div>
       <PageHeader
-        title="Log Suhu & Kelembaban"
+        title="Log Suhu & Kelembapan"
         description="Pemantauan suhu kulkas, freezer, dan ruang laboratorium · MFK 4.4"
         actions={
           <>
@@ -188,7 +188,7 @@ function LogSuhuPage() {
                 <th className="px-2 py-1 font-semibold">Lokasi</th>
                 <th className="px-2 py-1 font-semibold">Batas</th>
                 <th className="w-24 px-2 py-1 font-semibold">Suhu °C</th>
-                <th className="w-28 px-2 py-1 font-semibold">Kelembaban %</th>
+                <th className="w-28 px-2 py-1 font-semibold">Kelembapan %</th>
                 <th className="px-2 py-1 font-semibold">Tindakan (wajib bila di luar batas)</th>
               </tr>
             </thead>

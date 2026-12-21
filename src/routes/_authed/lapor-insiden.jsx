@@ -154,7 +154,7 @@ function LaporInsidenPage() {
                 maxLength={200}
                 value={form.lokasi}
                 onChange={(e) => set("lokasi", e.target.value)}
-                placeholder="Mis. ruang sampling"
+                placeholder="Contoh: ruang sampling"
               />
             </Field>
           </div>

@@ -40,7 +40,7 @@ export function DokumenTagihan({ setting, tagihan, logoUrl }) {
             <th className="py-1">No</th>
             <th className="py-1">No. lab</th>
             <th className="py-1">Nama pasien</th>
-            <th className="py-1">Kwitansi</th>
+            <th className="py-1">Kuitansi</th>
             <th className="py-1 text-right">Jumlah (Rp)</th>
           </tr>
         </thead>

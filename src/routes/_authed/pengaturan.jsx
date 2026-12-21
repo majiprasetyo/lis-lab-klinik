@@ -266,7 +266,7 @@ function PengaturanPage() {
               />
             </Field>
             <Field
-              label="Dasar tarif (dicetak di kwitansi)"
+              label="Dasar tarif (dicetak di kuitansi)"
               hint="Opsional. Pegangan bila pasien menanyakan harga."
             >
               <Input
@@ -500,7 +500,7 @@ function PengaturanPage() {
       <div className="mt-3">
         <Panel
           title="Lokasi & batas suhu"
-          description="MFK 4.4 — batas suhu dan kelembaban tiap lokasi pemantauan"
+          description="MFK 4.4 — batas suhu dan kelembapan tiap lokasi pemantauan"
           actions={
             <Button
               variant="outline"
@@ -522,7 +522,7 @@ function PengaturanPage() {
                 <Field label="Nama lokasi" className="sm:col-span-2">
                   <Input
                     value={l.nama || ""}
-                    placeholder="mis. Kulkas Reagen 1"
+                    placeholder="Contoh: Kulkas Reagen 1"
                     onChange={(e) => ubahLokasi(i, "nama", e.target.value)}
                   />
                 </Field>
@@ -576,7 +576,7 @@ function PengaturanPage() {
               </p>
             ) : null}
             <p className="text-[11px] leading-snug text-muted-foreground">
-              Kosongkan batas kelembaban bila tidak dipantau. Lokasi ini muncul pada halaman Log
+              Kosongkan batas kelembapan bila tidak dipantau. Lokasi ini muncul pada halaman Log
               Suhu.
             </p>
           </div>

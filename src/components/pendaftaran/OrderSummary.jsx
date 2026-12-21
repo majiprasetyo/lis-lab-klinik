@@ -40,7 +40,7 @@ export function OrderSummary({
           Ringkasan order
         </p>
         <StatusBadge tone={form.prioritas === "cito" ? "red" : "gray"}>
-          {form.prioritas === "cito" ? "Cito" : "Rutin"}
+          {form.prioritas === "cito" ? "CITO" : "Rutin"}
         </StatusBadge>
       </div>
 
