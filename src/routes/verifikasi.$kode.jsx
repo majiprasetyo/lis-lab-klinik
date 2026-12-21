@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ClipboardCheck, ShieldAlert, ShieldCheck } from "lucide-react";
 import { verifikasiCetakFn } from "@/lib/server-fns";
 import { formatTanggalWaktu, rupiah } from "@/lib/format";
 import { labelJenis, labelMetode, metaBayar } from "@/lib/kasir";
@@ -29,6 +29,7 @@ function Baris({ label, value }) {
 }
 
 function VerifikasiPage() {
+  const { kode } = Route.useParams();
   const data = Route.useLoaderData();
 
   return (
@@ -130,6 +131,29 @@ function VerifikasiPage() {
           </p>
         </div>
       )}
+
+      {data ? (
+        <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50/70 p-4">
+          <div className="flex items-start gap-3">
+            <ClipboardCheck className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-bold text-sky-950">
+                Bantu kami meningkatkan pelayanan (±30 detik)
+              </p>
+              <p className="mt-0.5 text-[11.5px] text-sky-900/80">
+                Isi Survei Kepuasan Masyarakat (SKM) — profil dasar kunjungan Anda terisi otomatis.
+              </p>
+              <Link
+                to="/skm"
+                search={{ k: kode, s: "verifikasi", mode: "" }}
+                className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-3.5 py-2 text-[12.5px] font-semibold text-white transition-colors hover:bg-sky-800"
+              >
+                Isi Survei Kepuasan →
+              </Link>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <p className="mt-4 text-center text-[10px] text-muted-foreground">
         Pemerintah Kabupaten Purwakarta · Dinas Kesehatan

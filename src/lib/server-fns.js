@@ -64,6 +64,7 @@ import {
   ubahStatusAntrean,
 } from "@/lib/antrean.server";
 import { laporanTat } from "@/lib/tat.server";
+import { kirimSkm, muatKonteksSkm, rekapSkm, siapkanTautanSkm } from "@/lib/skm.server";
 import {
   kunciLotQc,
   statusQcHariIni,
@@ -1848,3 +1849,51 @@ export const ubahStatusAntreanFn = createServerFn({ method: "POST" })
     z.object({ id: z.string().min(1).max(64), status: z.enum(["selesai", "lewat", "menunggu"]) })
   )
   .handler(async ({ data, context }) => ubahStatusAntrean(context.getBase44(), context.user, data));
+
+// ——— Survei Kepuasan Masyarakat (SKM — Permenpan RB No. 14 Tahun 2017) ———
+
+/** Muat konteks halaman publik /skm (tanpa login, data kunjungan tersamar bila ada kode). */
+export const muatKonteksSkmFn = createServerFn({ method: "GET" })
+  .validator(z.object({ kode: z.string().max(64).optional() }))
+  .handler(async ({ data, context }) => muatKonteksSkm(context.getBase44(), data));
+
+const SkorLikert = z.number().int().min(1).max(4);
+
+/** Kirim jawaban e-survei SKM dari halaman publik /skm (tanpa login). */
+export const kirimSkmFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      kode: z.string().max(64).optional(),
+      sumber: z.enum(["wa", "verifikasi", "kiosk", "qr_umum"]).optional(),
+      jenis_kelamin: z.enum(["L", "P"]),
+      usia: z.number().int().min(5).max(120),
+      pendidikan: z.enum(["SD", "SMP", "SMA", "DIII", "S1", "S2", "S3"]),
+      pekerjaan: z.enum(["PNS", "TNI", "POLRI", "SWASTA", "WIRAUSAHA", "LAINNYA"]),
+      pekerjaan_lainnya: z.string().max(80).optional(),
+      jenis_layanan: z.string().max(140).optional(),
+      u1: SkorLikert,
+      u2: SkorLikert,
+      u3: SkorLikert,
+      u4: SkorLikert,
+      u5: SkorLikert,
+      u6: SkorLikert,
+      u7: SkorLikert,
+      u8: SkorLikert,
+      u9: SkorLikert,
+      saran: z.string().max(1000).optional(),
+    })
+  )
+  .handler(async ({ data, context }) => kirimSkm(context.getBase44(), data));
+
+/** Siapkan tautan SKM unik + nomor HP pasien untuk dibagikan lewat WhatsApp. */
+export const siapkanTautanSkmFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ order_id: z.string().min(1).max(80) }))
+  .handler(async ({ data, context }) => siapkanTautanSkm(context.getBase44(), data));
+
+/** Rekap SKM / IKM dalam rentang tanggal beserta populasi & target Morgan-Krejcie. */
+export const rekapSkmFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ from: z.string().min(10).max(10), to: z.string().min(10).max(10) }))
+  .handler(async ({ data, context }) => rekapSkm(context.getBase44(), data));
+
