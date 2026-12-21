@@ -1,18 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Search, Wallet } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { Building2, CheckCheck, Loader2, Search, Wallet } from "lucide-react";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Input } from "@/components/common/Field";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useAuth } from "@/lib/AuthContext";
 import { canKasir, canLihatKasir, isAdmin } from "@/lib/roles";
 import { daftarAktif } from "@/lib/lab-api";
-import { formatTanggalWaktu } from "@/lib/format";
+import { formatTanggalWaktu, rupiah } from "@/lib/format";
 import { metaOrder } from "@/lib/order-meta";
 import { metaSumber } from "@/lib/konsul";
 import { metaBayar } from "@/lib/kasir";
 import { PanelQrisMasuk } from "@/components/kasir/PanelQrisMasuk";
+import { catatFktpNolMassalFn, daftarFktpNolKasirFn } from "@/lib/server-fns";
 
 export const Route = createFileRoute("/_authed/kasir/")({
   component: KasirPage,
@@ -24,17 +36,24 @@ function KasirPage() {
   const boleh = canLihatKasir(user);
   const transaksi = canKasir(user);
 
+  const muatFktpNolFn = useServerFn(daftarFktpNolKasirFn);
+  const catatFktpMassalFn = useServerFn(catatFktpNolMassalFn);
+
   const [q, setQ] = useState("");
   const [rows, setRows] = useState([]);
+  const [fktpNol, setFktpNol] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [busyFktpId, setBusyFktpId] = useState("");
+  const [busyMassal, setBusyMassal] = useState(false);
+  const [konfirmasiMassal, setKonfirmasiMassal] = useState(false);
 
   const muat = useCallback(async () => {
     setLoading(true);
     try {
       const kata = q.trim();
-      const data =
+      const [data, resFktp] = await Promise.all([
         kata.length >= 2
-          ? await daftarAktif(
+          ? daftarAktif(
               "Order",
               {
                 $or: [
@@ -45,16 +64,19 @@ function KasirPage() {
               },
               { sort: "-tgl_permintaan", limit: 100 }
             )
-          : await daftarAktif(
+          : daftarAktif(
               "Order",
               { status: "menunggu_bayar" },
               { sort: "-tgl_permintaan", limit: 300 }
-            );
+            ),
+        muatFktpNolFn().catch(() => ({ items: [] })),
+      ]);
       setRows(data);
+      setFktpNol(resFktp?.items || []);
     } finally {
       setLoading(false);
     }
-  }, [q]);
+  }, [q, muatFktpNolFn]);
 
   useEffect(() => {
     const t = setTimeout(muat, 300);
@@ -62,6 +84,61 @@ function KasirPage() {
   }, [muat]);
 
   const antrean = useMemo(() => rows.filter((r) => r.status === "menunggu_bayar"), [rows]);
+  const petaFktpNol = useMemo(
+    () => new Map(fktpNol.map((item) => [item.order_id, item])),
+    [fktpNol]
+  );
+  const totalFktpNol = useMemo(
+    () => fktpNol.reduce((n, item) => n + (Number(item.total_fktp) || 0), 0),
+    [fktpNol]
+  );
+
+  async function catatSatuFktp(item) {
+    setBusyFktpId(item.order_id);
+    try {
+      const res = await catatFktpMassalFn({ data: { order_ids: [item.order_id] } });
+      if (res.jumlah > 0) {
+        toast.success(
+          `${item.no_lab} dicatat ke tagihan ${item.fktp_nama} · masuk antrean sampling`
+        );
+      } else if (res.dilewati?.length) {
+        toast.warning(res.dilewati[0].alasan || "Order tidak dapat dicatat otomatis.");
+      }
+      await muat();
+    } catch (err) {
+      toast.error(err?.message || "Gagal mencatat tagihan FKTP.");
+    } finally {
+      setBusyFktpId("");
+    }
+  }
+
+  async function catatSemuaFktp() {
+    const ids = fktpNol.map((item) => item.order_id);
+    if (!ids.length) return;
+    setBusyMassal(true);
+    try {
+      const res = await catatFktpMassalFn({ data: { order_ids: ids } });
+      if (res.jumlah > 0) {
+        toast.success(
+          `${res.jumlah} order FKTP Rp 0 dicatat (Rp ${rupiah(res.total_fktp)}) · masuk antrean sampling`
+        );
+      }
+      if (res.dilewati?.length) {
+        toast.warning(
+          `${res.dilewati.length} order dilewati (${res.dilewati
+            .slice(0, 3)
+            .map((d) => d.no_lab)
+            .join(", ")}${res.dilewati.length > 3 ? ", …" : ""})`
+        );
+      }
+      setKonfirmasiMassal(false);
+      await muat();
+    } catch (err) {
+      toast.error(err?.message || "Gagal mencatat tagihan FKTP massal.");
+    } finally {
+      setBusyMassal(false);
+    }
+  }
 
   if (!boleh) {
     return (
@@ -104,6 +181,23 @@ function KasirPage() {
           />
         </div>
         <StatusBadge tone="yellow">{antrean.length} order menunggu bayar</StatusBadge>
+        {transaksi && fktpNol.length > 0 ? (
+          <Button
+            type="button"
+            size="sm"
+            className="ml-auto gap-1.5 bg-orange-600 text-white hover:bg-orange-700"
+            disabled={busyMassal || Boolean(busyFktpId)}
+            onClick={() => setKonfirmasiMassal(true)}
+            title="Catat sekaligus semua order FKTP mitra yang 100% ditanggung FKTP (biaya pasien Rp 0)"
+          >
+            {busyMassal ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <CheckCheck className="h-3.5 w-3.5" />
+            )}
+            Catat semua FKTP Rp 0 ({fktpNol.length} order)
+          </Button>
+        ) : null}
       </div>
 
       <div className="overflow-hidden rounded-lg border border-border bg-card">
@@ -137,6 +231,7 @@ function KasirPage() {
                 const st = metaOrder(o.status);
                 const bayar = metaBayar(o.status_bayar);
                 const sumber = metaSumber(o.sumber_permintaan);
+                const infoFktp = petaFktpNol.get(o.id) || null;
                 return (
                   <tr key={o.id} className="border-t border-border align-top">
                     <td className="tnum px-3 py-2 font-semibold">{o.no_lab}</td>
@@ -146,7 +241,19 @@ function KasirPage() {
                     </td>
                     <td className="tnum px-3 py-2">{formatTanggalWaktu(o.tgl_permintaan)}</td>
                     <td className="px-3 py-2">
-                      <StatusBadge tone={sumber.tone}>{sumber.label}</StatusBadge>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <StatusBadge tone={sumber.tone}>{sumber.label}</StatusBadge>
+                        {infoFktp ? (
+                          <StatusBadge tone="orange" title={`Ditanggung penuh ${infoFktp.fktp_nama}`}>
+                            FKTP Rp 0
+                          </StatusBadge>
+                        ) : null}
+                      </div>
+                      {infoFktp ? (
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          {infoFktp.fktp_nama} · Rp {rupiah(infoFktp.total_fktp)}
+                        </p>
+                      ) : null}
                     </td>
                     <td className="px-3 py-2">
                       <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
@@ -155,15 +262,36 @@ function KasirPage() {
                       <StatusBadge tone={bayar.tone}>{bayar.label}</StatusBadge>
                     </td>
                     <td className="px-3 py-2 text-right">
-                      <Button
-                        asChild
-                        size="sm"
-                        variant={o.status === "menunggu_bayar" ? "default" : "outline"}
-                      >
-                        <Link to="/kasir/$orderId" params={{ orderId: o.id }}>
-                          <Wallet className="h-3.5 w-3.5" /> {transaksi ? "Tagihan" : "Lihat"}
-                        </Link>
-                      </Button>
+                      <div className="inline-flex flex-wrap justify-end gap-1.5">
+                        {transaksi && infoFktp ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="gap-1 bg-orange-600 text-white hover:bg-orange-700"
+                            disabled={busyMassal || busyFktpId === o.id}
+                            onClick={() => catatSatuFktp(infoFktp)}
+                            title={`Catat langsung ke tagihan ${infoFktp.fktp_nama} tanpa membuka detail`}
+                          >
+                            {busyFktpId === o.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Building2 className="h-3.5 w-3.5" />
+                            )}
+                            Catat FKTP
+                          </Button>
+                        ) : null}
+                        <Button
+                          asChild
+                          size="sm"
+                          variant={
+                            o.status === "menunggu_bayar" && !infoFktp ? "default" : "outline"
+                          }
+                        >
+                          <Link to="/kasir/$orderId" params={{ orderId: o.id }}>
+                            <Wallet className="h-3.5 w-3.5" /> {transaksi ? "Tagihan" : "Lihat"}
+                          </Link>
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -172,6 +300,55 @@ function KasirPage() {
           </tbody>
         </table>
       </div>
+
+      <AlertDialog
+        open={konfirmasiMassal}
+        onOpenChange={(v) => {
+          if (!busyMassal) setKonfirmasiMassal(v);
+        }}
+      >
+        <AlertDialogContent className="max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Catat {fktpNol.length} order FKTP Rp 0 sekaligus?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Seluruh order di bawah ini 100% ditanggung FKTP mitra (biaya pasien Rp 0). Setiap
+              order akan dibuatkan catatan tagihan instansi dan langsung masuk ke antrean sampling.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-2 text-[12px]">
+            <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded border border-border">
+              {fktpNol.map((item) => (
+                <li key={item.order_id} className="flex items-center gap-2 px-2.5 py-1.5">
+                  <span className="tnum font-semibold">{item.no_lab}</span>
+                  <span className="min-w-0 flex-1 truncate">{item.nama_pasien}</span>
+                  <span className="text-[11px] text-muted-foreground">{item.fktp_nama}</span>
+                  <span className="tnum font-semibold">Rp {rupiah(item.total_fktp)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex items-center justify-between rounded bg-orange-50 px-3 py-2 font-semibold text-orange-950">
+              <span>Total ditagihkan ke FKTP</span>
+              <span className="tnum">Rp {rupiah(totalFktpNol)}</span>
+            </div>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busyMassal}>Batal</AlertDialogCancel>
+            <Button
+              size="sm"
+              className="gap-1.5 bg-orange-600 text-white hover:bg-orange-700"
+              disabled={busyMassal}
+              onClick={catatSemuaFktp}
+            >
+              {busyMassal ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <CheckCheck className="h-3.5 w-3.5" />
+              )}
+              {busyMassal ? "Mencatat…" : `Catat ${fktpNol.length} order FKTP`}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

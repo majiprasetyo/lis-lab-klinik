@@ -40,7 +40,12 @@ import { ajukanPembatalanFn, muatKasirFn, simpanPembayaranFn } from "@/lib/serve
 import { segarkanQris } from "@/lib/useQrisMasuk";
 import { formatTanggalWaktu, rupiah } from "@/lib/format";
 import { metaOrder } from "@/lib/order-meta";
-import { labelJenis, labelMetode, metaBayar } from "@/lib/kasir";
+import {
+  harusCetakOtomatisPembayaran,
+  labelJenis,
+  labelMetode,
+  metaBayar,
+} from "@/lib/kasir";
 import { LABEL_PENJAMIN } from "@/lib/fktp-mitra";
 
 export const Route = createFileRoute("/_authed/kasir/$orderId")({
@@ -87,7 +92,10 @@ function KasirDetailPage() {
     setSelesai(null);
     setCetakId("");
     setAutoCetakId("");
-    if (boleh) muat();
+    if (boleh) {
+      setLoading(true);
+      muat();
+    }
   }, [boleh, muat]);
 
   const kwitansi = useMemo(
@@ -99,12 +107,15 @@ function KasirDetailPage() {
     setBusy(true);
     try {
       const res = await simpanFn({ data: { order_id: orderId, ...payload } });
-      const harusAutoCetak = Boolean(
-        opsi.cetakOtomatis || (payload.metode === "qris" && cetakOtomatisQrisAktif())
+      const harusAutoCetak = harusCetakOtomatisPembayaran(
+        payload,
+        cetakOtomatisQrisAktif(),
+        Boolean(opsi.cetakOtomatis)
       );
+      const labelM = payload.metode ? ` ${labelMetode(payload.metode)}` : "";
       toast.success(
         harusAutoCetak
-          ? `Pembayaran QRIS tersimpan · ${res.no_kwitansi} — mencetak kwitansi…`
+          ? `Pembayaran${labelM} tersimpan · ${res.no_kwitansi} — mencetak kwitansi…`
           : `Pembayaran tersimpan · ${res.no_kwitansi}`
       );
       setSelesai(res);
@@ -455,8 +466,9 @@ function KasirDetailPage() {
               </dl>
               <div className="flex flex-wrap gap-2">
                 <Button
-                  autoFocus
+                  autoFocus={!data?.antreanBerikutnya}
                   disabled={autoCetakId === selesai.id}
+                  variant={data?.antreanBerikutnya ? "outline" : "default"}
                   onClick={() => setCetakId(selesai.id)}
                 >
                   {autoCetakId === selesai.id ? (
@@ -466,10 +478,33 @@ function KasirDetailPage() {
                   )}
                   {autoCetakId === selesai.id ? "Mencetak kuitansi…" : "Cetak kuitansi"}
                 </Button>
-                <Button asChild variant="outline">
-                  <Link to="/kasir">Pasien berikutnya →</Link>
-                </Button>
+                {data?.antreanBerikutnya ? (
+                  <>
+                    <Button asChild autoFocus>
+                      <Link
+                        to="/kasir/$orderId"
+                        params={{ orderId: data.antreanBerikutnya.id }}
+                        title={`Lanjut langsung ke tagihan ${data.antreanBerikutnya.nama_pasien}`}
+                      >
+                        Pasien berikutnya: {data.antreanBerikutnya.nama_pasien} (
+                        {data.antreanBerikutnya.no_lab}) →
+                      </Link>
+                    </Button>
+                    <Button asChild variant="outline">
+                      <Link to="/kasir">Daftar kasir ({data.jumlahMenunggu || 0})</Link>
+                    </Button>
+                  </>
+                ) : (
+                  <Button asChild variant="outline">
+                    <Link to="/kasir">Kembali ke daftar kasir</Link>
+                  </Button>
+                )}
               </div>
+              {!data?.antreanBerikutnya ? (
+                <p className="text-[12px] text-emerald-900/80">
+                  Tidak ada pasien lain yang menunggu pembayaran.
+                </p>
+              ) : null}
             </div>
           ) : !transaksi ? (
             <p className="text-[13px] text-muted-foreground">
