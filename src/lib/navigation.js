@@ -50,6 +50,7 @@ import {
   Send,
   Megaphone,
   MessageCircle,
+  Printer,
 } from "lucide-react";
 import {
   canAksesWorklist,
@@ -428,6 +429,12 @@ export const NAV_ITEMS = [
     label: "Pengaturan Barcode Label",
     icon: Barcode,
     visible: canHandleSpecimen,
+    grup: "Data & Master",
+  },
+  {
+    to: "/pengaturan-printer",
+    label: "Pengaturan Printer (QZ Tray)",
+    icon: Printer,
     grup: "Data & Master",
   },
 

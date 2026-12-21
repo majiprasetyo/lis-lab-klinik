@@ -77,6 +77,8 @@ import { spesimenBerlabel } from "@/lib/spesimen";
 import { ORDER_STATUS, metaOrder } from "@/lib/order-meta";
 import { metaBayar } from "@/lib/kasir";
 import { metaSumber } from "@/lib/konsul";
+import { bacaPengaturanPrinter, cetakRawTeksQz } from "@/lib/qz-tray";
+import { buatLabelZpl } from "@/lib/qz-zpl";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/order/$orderId")({
@@ -886,6 +888,18 @@ function OrderDetail() {
       <PrintArea
         aktif={!!cetakLabel}
         page="50mm 25mm"
+        jenis="label"
+        cetakQz={async (printer) => {
+          const cfg = bacaPengaturanPrinter();
+          if (cfg.modeLabel !== "zpl") return false;
+          const zpl = buatLabelZpl({
+            order,
+            specimens: cetakLabel || [],
+            semua: specimens,
+          });
+          await cetakRawTeksQz(printer, zpl);
+          return true;
+        }}
         onSelesai={() => setCetakLabel(null)}
       >
         <LabelPrint
@@ -898,6 +912,7 @@ function OrderDetail() {
       <PrintArea
         aktif={cetakKonsen}
         page="A4"
+        jenis="dokumen"
         onSelesai={() => setCetakKonsen(false)}
       >
         <ConsentPrint order={order} consent={consent} ttdUrl={ttdUrl} />
