@@ -11,6 +11,7 @@ import {
   hitungFlag,
   pilihKritis,
   pilihRujukan,
+  ringkasValidasiOrder,
   teksHasil,
   teksLinearitas,
   teksRujukan,
@@ -544,6 +545,154 @@ export async function validasiHasil(base44, { order_id }) {
     }));
 
   return { jumlah: target.length, statusOrder, kritis };
+}
+
+/**
+ * Validasi massal khusus untuk order dengan seluruh hasil terverifikasi normal
+ * (0 kritis, 0 abnormal/kualitatif positif, 0 perubahan delta >50%).
+ * Server tetap memeriksa ulang tiap order agar tidak pernah memvalidasi hasil abnormal/kritis.
+ */
+export async function validasiMassalNormal(base44, { order_ids = [] } = {}) {
+  const me = await base44.auth.me();
+  if (!(me?.role === "admin" || me?.lab_role === "validator")) {
+    throw tolakAkses("Hanya validator yang dapat memvalidasi hasil.");
+  }
+  const svc = base44.asServiceRole;
+  const sip = await cekSip(svc, me.email);
+  if (!sip.ok) throw tolakAkses(`Validasi tidak dapat dilakukan: ${sip.alasan}`);
+
+  const ids = [...new Set((order_ids || []).map((v) => String(v || "").trim()).filter(Boolean))];
+  if (!ids.length) throw new Error("Pilih minimal satu order normal untuk divalidasi.");
+
+  const berhasil = [];
+  const dilewati = [];
+  let jumlahHasil = 0;
+
+  // Proses per kelompok 25 order agar kueri OrderItem/Result tidak pernah terpotong batas limit.
+  for (let i = 0; i < ids.length; i += 25) {
+    const batch = ids.slice(i, i + 25);
+    const [ordersRes, itemsRes, hasilRes] = await Promise.all([
+      svc.entities.Order.filter({ id: { $in: batch }, is_deleted: { $ne: true } }, { limit: 100 }),
+      svc.entities.OrderItem.filter(
+        { order_id: { $in: batch }, is_deleted: { $ne: true } },
+        { limit: 2000 }
+      ),
+      svc.entities.Result.filter(
+        { order_id: { $in: batch }, is_deleted: { $ne: true }, status: { $ne: "direvisi" } },
+        { limit: 2000 }
+      ),
+    ]);
+
+    const daftarOrder = daftar(ordersRes);
+    const petaOrder = new Map(daftarOrder.map((o) => [o.id, o]));
+    const daftarItem = daftar(itemsRes);
+    const daftarHasil = daftar(hasilRes);
+
+    const prev = await hasilSebelumnya(
+      svc,
+      [...new Set(daftarOrder.map((o) => o.patient_id).filter(Boolean))],
+      [...new Set(daftarHasil.map((h) => h.test_kode).filter(Boolean))],
+      batch
+    );
+
+    for (const orderId of batch) {
+      const order = petaOrder.get(orderId);
+      if (!order || order.status === "batal") {
+        dilewati.push({
+          order_id: orderId,
+          no_lab: order?.no_lab || orderId,
+          nama_pasien: order?.nama_pasien || "",
+          alasan: "Order tidak ditemukan atau dibatalkan.",
+        });
+        continue;
+      }
+
+      const items = daftarItem.filter((it) => it.order_id === orderId);
+      const semua = daftarHasil.filter((h) => h.order_id === orderId);
+      const target = semua.filter((h) => h.status === "diverifikasi");
+      if (!target.length) {
+        dilewati.push({
+          order_id: orderId,
+          no_lab: order.no_lab,
+          nama_pasien: order.nama_pasien,
+          alasan: "Tidak ada hasil berstatus diverifikasi.",
+        });
+        continue;
+      }
+
+      const ringkas = ringkasValidasiOrder(
+        target.map((h) => ({
+          hasil: h,
+          sebelumnya: prev[`${order.patient_id}|${h.test_kode}`] || null,
+        }))
+      );
+      if (!ringkas.semuaNormal) {
+        const sebab = [
+          ringkas.kritis.length ? `${ringkas.kritis.length} kritis` : "",
+          ringkas.abnormal.length ? `${ringkas.abnormal.length} abnormal` : "",
+          ringkas.delta.length ? `${ringkas.delta.length} delta >50%` : "",
+        ]
+          .filter(Boolean)
+          .join(", ");
+        dilewati.push({
+          order_id: orderId,
+          no_lab: order.no_lab,
+          nama_pasien: order.nama_pasien,
+          alasan: `Perlu tinjauan manual (${sebab}).`,
+        });
+        continue;
+      }
+
+      try {
+        const now = new Date().toISOString();
+        for (const h of target) {
+          await auditedWrite(base44, {
+            tabel: "Result",
+            aksi: "update",
+            id: h.id,
+            me,
+            data: {
+              status: "divalidasi",
+              validator_email: me.email,
+              waktu_validasi: now,
+            },
+          });
+          const item = items.find((it) => it.id === h.order_item_id);
+          if (item && item.status !== "divalidasi") {
+            await auditedWrite(base44, {
+              tabel: "OrderItem",
+              aksi: "update",
+              id: item.id,
+              me,
+              data: { status: "divalidasi" },
+            });
+          }
+        }
+        const statusOrder = await selaraskanStatusOrder(base44, me, order);
+        jumlahHasil += target.length;
+        berhasil.push({
+          order_id: order.id,
+          no_lab: order.no_lab,
+          jumlah: target.length,
+          statusOrder,
+        });
+      } catch (err) {
+        dilewati.push({
+          order_id: order.id,
+          no_lab: order.no_lab,
+          nama_pasien: order.nama_pasien,
+          alasan: err?.message || "Gagal memvalidasi order.",
+        });
+      }
+    }
+  }
+
+  return {
+    jumlah_order: berhasil.length,
+    jumlah_hasil: jumlahHasil,
+    berhasil,
+    dilewati,
+  };
 }
 
 /** Koreksi hasil tervalidasi: versi baru + catatan revisi, hasil lama menjadi "direvisi". */
