@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { BarisInput } from "@/components/hasil/BarisInput";
 import { canInputHasil } from "@/lib/roles";
@@ -466,14 +467,20 @@ export function FormHasilOrder({
 
   if (loading) {
     return (
-      <p className="text-[13px] text-muted-foreground">
-        Memuat hasil pemeriksaan…
-      </p>
+      <div
+        className="space-y-3"
+        aria-busy="true"
+        aria-label="Memuat hasil pemeriksaan"
+      >
+        <Skeleton className="h-14 w-full rounded-xl" />
+        <Skeleton className="h-5 w-64 rounded-lg" />
+        <Skeleton className="h-52 w-full rounded-xl" />
+      </div>
     );
   }
   if (!data) {
     return (
-      <p className="rounded border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
+      <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
         Order tidak ditemukan.
       </p>
     );
@@ -486,7 +493,7 @@ export function FormHasilOrder({
 
   return (
     <div className="space-y-3">
-      <div className="rounded border border-border bg-card px-3 py-2">
+      <div className="rounded-xl border border-slate-200 bg-card px-3.5 py-2.5 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <p className="tnum text-[13px] font-bold">{order.no_lab}</p>
           {order.prioritas === "cito" ? (

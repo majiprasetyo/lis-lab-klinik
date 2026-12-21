@@ -1,15 +1,42 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Download, Inbox, Search } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Inbox,
+  Search,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import "./datatable.css";
 
-const PER_PAGE = 12;
+const OPSI_PER_HALAMAN = [12, 25, 50, 100];
+
+/**
+ * Daftar nomor halaman + elipsis ("…") agar paginasi ratusan halaman tidak meluber.
+ * Contoh: [1, "…", 4, 5, 6, "…", 80].
+ */
+export function halamanTerlihat(current, pages) {
+  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+  const hasil = [1];
+  const awal = Math.max(2, current - 1);
+  const akhir = Math.min(pages - 1, current + 1);
+  if (awal > 2) hasil.push("…");
+  for (let n = awal; n <= akhir; n += 1) hasil.push(n);
+  if (akhir < pages - 1) hasil.push("…");
+  hasil.push(pages);
+  return hasil;
+}
 
 function unduhCsv(nama, baris, kolom) {
   const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const head = kolom.map((c) => esc(c.label)).join(";");
-  const body = baris.map((r) => kolom.map((c) => esc(c.value(r))).join(";")).join("\n");
-  const blob = new Blob([`\uFEFF${head}\n${body}`], { type: "text/csv;charset=utf-8;" });
+  const body = baris
+    .map((r) => kolom.map((c) => esc(c.value(r))).join(";"))
+    .join("\n");
+  const blob = new Blob([`\uFEFF${head}\n${body}`], {
+    type: "text/csv;charset=utf-8;",
+  });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -47,6 +74,7 @@ export function DataTable({
   const [sortKey, setSortKey] = useState(null);
   const [sortDir, setSortDir] = useState("asc");
   const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(12);
   const [picked, setPicked] = useState({});
 
   const urut = useMemo(() => {
@@ -68,13 +96,18 @@ export function DataTable({
   }, [rows, sortKey, sortDir, columns]);
 
   const total = urut.length;
-  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+  const pages = Math.max(1, Math.ceil(total / perPage));
   const current = Math.min(page, pages);
-  const mulai = (current - 1) * PER_PAGE;
-  const slice = urut.slice(mulai, mulai + PER_PAGE);
+  const mulai = (current - 1) * perPage;
+  const slice = urut.slice(mulai, mulai + perPage);
+  const nomorHalaman = useMemo(
+    () => halamanTerlihat(current, pages),
+    [current, pages],
+  );
 
   const terpilih = rows.filter((r) => picked[getRowId(r)]);
-  const semuaHalamanTerpilih = slice.length > 0 && slice.every((r) => picked[getRowId(r)]);
+  const semuaHalamanTerpilih =
+    slice.length > 0 && slice.every((r) => picked[getRowId(r)]);
 
   function toggleSemua() {
     const next = { ...picked };
@@ -140,7 +173,11 @@ export function DataTable({
             </label>
           ) : null}
           {actions}
-          <button type="button" className="dt-export" onClick={() => ekspor(urut)}>
+          <button
+            type="button"
+            className="dt-export"
+            onClick={() => ekspor(urut)}
+          >
             <span>
               <Download aria-hidden="true" />
               Ekspor CSV
@@ -173,11 +210,19 @@ export function DataTable({
       {terpilih.length ? (
         <div className="dt-bulk">
           <span className="dt-bulk-n">{terpilih.length} baris dipilih</span>
-          <button type="button" className="dt-bulk-clear" onClick={() => setPicked({})}>
+          <button
+            type="button"
+            className="dt-bulk-clear"
+            onClick={() => setPicked({})}
+          >
             Bersihkan
           </button>
           {bulkActions ? bulkActions(terpilih, () => setPicked({})) : null}
-          <button type="button" className="dt-export" onClick={() => ekspor(terpilih)}>
+          <button
+            type="button"
+            className="dt-export"
+            onClick={() => ekspor(terpilih)}
+          >
             <span>
               <Download aria-hidden="true" />
               Ekspor terpilih
@@ -229,7 +274,11 @@ export function DataTable({
                       className={cn("dt-th", align, c.className)}
                       style={c.width ? { width: c.width } : undefined}
                       aria-sort={
-                        sorted ? (sortDir === "asc" ? "ascending" : "descending") : undefined
+                        sorted
+                          ? sortDir === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : undefined
                       }
                     >
                       {c.sortable ? (
@@ -275,7 +324,7 @@ export function DataTable({
                           c.align === "right" && "dt-cell-right",
                           c.align === "center" && "dt-cell-center",
                           c.numeric && "dt-mono",
-                          c.className
+                          c.className,
                         )}
                       >
                         {c.render ? c.render(row) : (row[c.key] ?? "—")}
@@ -294,6 +343,23 @@ export function DataTable({
           <span className="dt-range">
             Menampilkan {mulai + 1}–{mulai + slice.length} dari {total}
           </span>
+          <label className="dt-perpage">
+            <span>Baris</span>
+            <select
+              value={perPage}
+              onChange={(e) => {
+                setPerPage(Number(e.target.value));
+                setPage(1);
+              }}
+              aria-label="Jumlah baris per halaman"
+            >
+              {OPSI_PER_HALAMAN.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="dt-pager">
             <button
               type="button"
@@ -304,17 +370,27 @@ export function DataTable({
             >
               <ChevronLeft />
             </button>
-            {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
-              <button
-                key={n}
-                type="button"
-                className="dt-page"
-                aria-current={n === current ? "page" : undefined}
-                onClick={() => setPage(n)}
-              >
-                {n}
-              </button>
-            ))}
+            {nomorHalaman.map((item, idx) =>
+              item === "…" ? (
+                <span
+                  key={`el-${idx}`}
+                  className="dt-ellipsis"
+                  aria-hidden="true"
+                >
+                  …
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  className="dt-page"
+                  aria-current={item === current ? "page" : undefined}
+                  onClick={() => setPage(item)}
+                >
+                  {item}
+                </button>
+              ),
+            )}
             <button
               type="button"
               className="dt-page"

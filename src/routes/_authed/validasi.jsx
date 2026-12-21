@@ -2,13 +2,20 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCheck, ChevronDown, Loader2, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCheck,
+  ChevronDown,
+  Loader2,
+  ShieldCheck,
+} from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { TabelHasil } from "@/components/hasil/TabelHasil";
 import { LaporKritisDialog } from "@/components/hasil/LaporKritisDialog";
 import { TombolKirimPcare } from "@/components/pcare/TombolKirimPcare";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,7 +32,11 @@ import { formatJamMenit, formatTanggalWaktu } from "@/lib/format";
 import { ringkasValidasiOrder, teksHasil } from "@/lib/hasil";
 import { usiaTeks } from "@/lib/waktu";
 import { cn } from "@/lib/utils";
-import { daftarValidasiFn, validasiHasilFn, validasiMassalNormalFn } from "@/lib/server-fns";
+import {
+  daftarValidasiFn,
+  validasiHasilFn,
+  validasiMassalNormalFn,
+} from "@/lib/server-fns";
 
 export const Route = createFileRoute("/_authed/validasi")({
   component: ValidasiPage,
@@ -36,7 +47,9 @@ export const Route = createFileRoute("/_authed/validasi")({
 function teksVerifikator(target) {
   const nama = [
     ...new Set(
-      target.map((i) => i.hasil.verifikator_nama || i.hasil.verifikator_email).filter(Boolean)
+      target
+        .map((i) => i.hasil.verifikator_nama || i.hasil.verifikator_email)
+        .filter(Boolean),
     ),
   ];
   const waktu = target
@@ -48,35 +61,58 @@ function teksVerifikator(target) {
   return `Diverifikasi${nama.length ? ` oleh ${nama.join(", ")}` : ""}${waktu ? ` · ${formatJamMenit(waktu)}` : ""}`;
 }
 
-function KartuOrder({ paket, sip, proses, prosesMassal, onValidasi, onSelesaiPcare }) {
+function KartuOrder({
+  paket,
+  sip,
+  proses,
+  prosesMassal,
+  onValidasi,
+  onSelesaiPcare,
+}) {
   const order = paket.order;
   const denganHasil = paket.items.filter((i) => i.hasil);
-  const { target, kritis, abnormal, delta, semuaNormal } = ringkasValidasiOrder(denganHasil);
+  const { target, kritis, abnormal, delta, semuaNormal } =
+    ringkasValidasiOrder(denganHasil);
   const lainnya = denganHasil.filter((i) => i.hasil.status !== "diverifikasi");
   const [tampilLain, setTampilLain] = useState(false);
   const verifikator = teksVerifikator(target);
 
   return (
-    <div className="rounded border border-border bg-card">
-      <header className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+    <div className="rounded-xl border border-slate-200 bg-card shadow-sm">
+      <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3.5 py-2.5">
         <p className="tnum text-[13px] font-bold">{order.no_lab}</p>
-        {order.prioritas === "cito" ? <StatusBadge tone="red">Cito</StatusBadge> : null}
+        {order.prioritas === "cito" ? (
+          <StatusBadge tone="red">Cito</StatusBadge>
+        ) : null}
         <p className="text-[13px] font-semibold">{order.nama_pasien}</p>
         <span className="text-[11px] text-muted-foreground">
-          {order.no_rm} · {order.jenis_kelamin === "P" ? "Perempuan" : "Laki-laki"} ·{" "}
+          {order.no_rm} ·{" "}
+          {order.jenis_kelamin === "P" ? "Perempuan" : "Laki-laki"} ·{" "}
           {usiaTeks(order.tgl_lahir)}
         </span>
-        {semuaNormal ? <StatusBadge tone="green">Semua normal</StatusBadge> : null}
-        {kritis.length ? <StatusBadge tone="red">{kritis.length} kritis</StatusBadge> : null}
-        {abnormal.length ? <StatusBadge tone="yellow">{abnormal.length} abnormal</StatusBadge> : null}
-        {delta.length ? <StatusBadge tone="yellow">{delta.length} delta &gt;50%</StatusBadge> : null}
+        {semuaNormal ? (
+          <StatusBadge tone="green">Semua normal</StatusBadge>
+        ) : null}
+        {kritis.length ? (
+          <StatusBadge tone="red">{kritis.length} kritis</StatusBadge>
+        ) : null}
+        {abnormal.length ? (
+          <StatusBadge tone="yellow">{abnormal.length} abnormal</StatusBadge>
+        ) : null}
+        {delta.length ? (
+          <StatusBadge tone="yellow">{delta.length} delta &gt;50%</StatusBadge>
+        ) : null}
         <span className="ml-auto text-[11px] text-muted-foreground">
-          {order.tgl_permintaan ? formatTanggalWaktu(order.tgl_permintaan) : null}
+          {order.tgl_permintaan
+            ? formatTanggalWaktu(order.tgl_permintaan)
+            : null}
         </span>
         <Button
           size="sm"
           className="h-8 gap-1 px-2.5 text-[12px]"
-          disabled={!sip?.ok || proses === order.id || prosesMassal || !target.length}
+          disabled={
+            !sip?.ok || proses === order.id || prosesMassal || !target.length
+          }
           onClick={() => onValidasi(paket, semuaNormal)}
           title={
             !sip?.ok
@@ -99,7 +135,9 @@ function KartuOrder({ paket, sip, proses, prosesMassal, onValidasi, onSelesaiPca
       </header>
       <div className="space-y-2 p-2">
         <p className="px-1 text-[11px] text-muted-foreground">
-          <span className="font-semibold text-foreground">{target.length} menunggu validasi</span>
+          <span className="font-semibold text-foreground">
+            {target.length} menunggu validasi
+          </span>
           {verifikator ? ` · ${verifikator}` : ""}
         </p>
         <TabelHasil items={target} showStatus={false} />
@@ -118,8 +156,8 @@ function KartuOrder({ paket, sip, proses, prosesMassal, onValidasi, onSelesaiPca
                     : "h-3.5 w-3.5 transition-transform"
                 }
               />
-              {tampilLain ? "Sembunyikan" : "Tampilkan"} {lainnya.length} hasil lain (sudah
-              divalidasi atau belum diverifikasi)
+              {tampilLain ? "Sembunyikan" : "Tampilkan"} {lainnya.length} hasil
+              lain (sudah divalidasi atau belum diverifikasi)
             </button>
             {tampilLain ? (
               <div className="mt-1 opacity-80">
@@ -145,7 +183,7 @@ function cocokSaring(paket, saring) {
   if (saring === "semua") return true;
   if (saring === "cito") return paket.order.prioritas === "cito";
   const { kritis, abnormal, delta, semuaNormal } = ringkasValidasiOrder(
-    paket.items.filter((i) => i.hasil)
+    paket.items.filter((i) => i.hasil),
   );
   if (saring === "normal") return semuaNormal;
   if (saring === "kritis") return kritis.length > 0;
@@ -235,11 +273,11 @@ function ValidasiPage() {
           ringkas: ringkasValidasiOrder(p.items.filter((i) => i.hasil)),
         }))
         .filter((x) => x.ringkas.semuaNormal),
-    [orders]
+    [orders],
   );
   const totalHasilNormal = useMemo(
     () => normalOrders.reduce((n, x) => n + x.ringkas.target.length, 0),
-    [normalOrders]
+    [normalOrders],
   );
 
   function bukaDialogMassal() {
@@ -265,14 +303,16 @@ function ValidasiPage() {
     try {
       const res = await validasiMassal({ data: { order_ids: ids } });
       if (res.jumlah_order > 0) {
-        toast.success(`${res.jumlah_order} order normal (${res.jumlah_hasil} hasil) divalidasi`);
+        toast.success(
+          `${res.jumlah_order} order normal (${res.jumlah_hasil} hasil) divalidasi`,
+        );
       }
       if (res.dilewati?.length) {
         toast.warning(
           `${res.dilewati.length} order dilewati dan perlu tinjauan manual (${res.dilewati
             .slice(0, 3)
             .map((d) => d.no_lab)
-            .join(", ")}${res.dilewati.length > 3 ? ", …" : ""})`
+            .join(", ")}${res.dilewati.length > 3 ? ", …" : ""})`,
         );
       }
       setKonfirmasiMassal(false);
@@ -286,15 +326,23 @@ function ValidasiPage() {
 
   const jumlah = useMemo(
     () =>
-      Object.fromEntries(SARING.map(([v]) => [v, orders.filter((p) => cocokSaring(p, v)).length])),
-    [orders]
+      Object.fromEntries(
+        SARING.map(([v]) => [
+          v,
+          orders.filter((p) => cocokSaring(p, v)).length,
+        ]),
+      ),
+    [orders],
   );
   const tampil = orders.filter((p) => cocokSaring(p, saring));
   const totalHasil = orders.reduce(
-    (n, p) => n + p.items.filter((i) => i.hasil?.status === "diverifikasi").length,
-    0
+    (n, p) =>
+      n + p.items.filter((i) => i.hasil?.status === "diverifikasi").length,
+    0,
   );
-  const jumlahDipilihMassal = normalOrders.filter((x) => pilihMassal.has(x.paket.order.id)).length;
+  const jumlahDipilihMassal = normalOrders.filter((x) =>
+    pilihMassal.has(x.paket.order.id),
+  ).length;
   const hasilDipilihMassal = normalOrders
     .filter((x) => pilihMassal.has(x.paket.order.id))
     .reduce((n, x) => n + x.ringkas.target.length, 0);
@@ -309,7 +357,9 @@ function ValidasiPage() {
             : "Hasil yang sudah diverifikasi dan menunggu validasi. Validator wajib punya SIP berlaku."
         }
         actions={
-          sip?.ok ? <StatusBadge tone="green">{`SIP ${sip.no_sip} berlaku`}</StatusBadge> : null
+          sip?.ok ? (
+            <StatusBadge tone="green">{`SIP ${sip.no_sip} berlaku`}</StatusBadge>
+          ) : null
         }
       />
 
@@ -328,15 +378,31 @@ function ValidasiPage() {
       ) : null}
 
       {loading ? (
-        <p className="text-[13px] text-muted-foreground">Memuat hasil yang menunggu validasi…</p>
+        <div
+          className="space-y-3"
+          aria-busy="true"
+          aria-label="Memuat daftar validasi"
+        >
+          <div className="flex flex-wrap gap-1.5">
+            <Skeleton className="h-8 w-24 rounded-full" />
+            <Skeleton className="h-8 w-32 rounded-full" />
+            <Skeleton className="h-8 w-20 rounded-full" />
+          </div>
+          <Skeleton className="h-44 w-full rounded-xl" />
+          <Skeleton className="h-44 w-full rounded-xl" />
+        </div>
       ) : !orders.length ? (
-        <p className="rounded border border-dashed border-border px-3 py-8 text-center text-[13px] text-muted-foreground">
+        <p className="rounded-xl border border-dashed border-border bg-white px-3 py-8 text-center text-[13px] text-muted-foreground">
           Tidak ada hasil yang menunggu validasi.
         </p>
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <div role="radiogroup" aria-label="Saring order" className="flex flex-wrap gap-1.5">
+            <div
+              role="radiogroup"
+              aria-label="Saring order"
+              className="flex flex-wrap gap-1.5"
+            >
               {SARING.map(([v, l]) => (
                 <button
                   key={v}
@@ -348,14 +414,14 @@ function ValidasiPage() {
                     "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold",
                     saring === v
                       ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-card text-foreground hover:bg-muted"
+                      : "border-border bg-card text-foreground hover:bg-muted",
                   )}
                 >
                   {l}
                   <span
                     className={cn(
                       "tnum rounded-full px-1.5 text-[11px]",
-                      saring === v ? "bg-white/20" : "bg-muted"
+                      saring === v ? "bg-white/20" : "bg-muted",
                     )}
                   >
                     {jumlah[v]}
@@ -367,7 +433,7 @@ function ValidasiPage() {
             {normalOrders.length > 0 ? (
               <Button
                 size="sm"
-                className="ml-auto h-8 gap-1.5 bg-emerald-700 text-[12px] hover:bg-emerald-800"
+                className="ml-auto h-8 gap-1.5 rounded-lg bg-emerald-700 text-[12px] hover:bg-emerald-800"
                 disabled={!sip?.ok || Boolean(proses) || prosesMassal}
                 onClick={bukaDialogMassal}
                 title={
@@ -381,13 +447,14 @@ function ValidasiPage() {
                 ) : (
                   <CheckCheck className="h-3.5 w-3.5" />
                 )}
-                Validasi semua normal ({normalOrders.length} order · {totalHasilNormal} hasil)
+                Validasi semua normal ({normalOrders.length} order ·{" "}
+                {totalHasilNormal} hasil)
               </Button>
             ) : null}
           </div>
 
           {!tampil.length ? (
-            <p className="rounded border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
+            <p className="rounded-xl border border-dashed border-border bg-white px-3 py-6 text-center text-[13px] text-muted-foreground">
               Tidak ada order untuk saringan ini.
             </p>
           ) : null}
@@ -405,29 +472,37 @@ function ValidasiPage() {
         </div>
       )}
 
-      <AlertDialog open={!!konfirmasi} onOpenChange={(v) => !v && setKonfirmasi(null)}>
+      <AlertDialog
+        open={!!konfirmasi}
+        onOpenChange={(v) => !v && setKonfirmasi(null)}
+      >
         <AlertDialogContent>
           {konfirmasi
             ? (() => {
-                const { target, kritis, abnormal, delta } = ringkasValidasiOrder(
-                  konfirmasi.items.filter((i) => i.hasil)
-                );
+                const { target, kritis, abnormal, delta } =
+                  ringkasValidasiOrder(konfirmasi.items.filter((i) => i.hasil));
                 const normalCount =
-                  target.length - kritis.length - abnormal.length - delta.length;
+                  target.length -
+                  kritis.length -
+                  abnormal.length -
+                  delta.length;
                 return (
                   <>
                     <AlertDialogHeader>
                       <AlertDialogTitle>
-                        Validasi {target.length} hasil {konfirmasi.order.no_lab}?
+                        Validasi {target.length} hasil {konfirmasi.order.no_lab}
+                        ?
                       </AlertDialogTitle>
                       <AlertDialogDescription>
-                        {konfirmasi.order.nama_pasien}. Setelah divalidasi, hasil bisa dicetak dan
-                        diserahkan. Perubahan setelahnya lewat koreksi.
+                        {konfirmasi.order.nama_pasien}. Setelah divalidasi,
+                        hasil bisa dicetak dan diserahkan. Perubahan setelahnya
+                        lewat koreksi.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <div className="space-y-1.5 text-[12px]">
                       <p>
-                        <b>{kritis.length}</b> kritis · <b>{abnormal.length}</b> abnormal
+                        <b>{kritis.length}</b> kritis · <b>{abnormal.length}</b>{" "}
+                        abnormal
                         {delta.length ? (
                           <>
                             {" "}
@@ -450,9 +525,14 @@ function ValidasiPage() {
                             return (
                               <li
                                 key={i.id}
-                                className={i.hasil.is_kritis ? "font-semibold text-red-700" : ""}
+                                className={
+                                  i.hasil.is_kritis
+                                    ? "font-semibold text-red-700"
+                                    : ""
+                                }
                               >
-                                {i.test_nama}: {teksHasil(i.hasil)} {i.hasil.satuan || ""} ({label})
+                                {i.test_nama}: {teksHasil(i.hasil)}{" "}
+                                {i.hasil.satuan || ""} ({label})
                               </li>
                             );
                           })}
@@ -460,7 +540,8 @@ function ValidasiPage() {
                       ) : null}
                       {kritis.length ? (
                         <p className="text-red-700">
-                          Hasil kritis wajib dilaporkan ke klinisi setelah validasi.
+                          Hasil kritis wajib dilaporkan ke klinisi setelah
+                          validasi.
                         </p>
                       ) : null}
                     </div>
@@ -495,15 +576,17 @@ function ValidasiPage() {
               Validasi massal {jumlahDipilihMassal} order normal?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Hanya order dengan <b>seluruh hasil normal</b> (0 kritis, 0 abnormal/kualitatif
-              positif, 0 perubahan delta &gt;50%) yang disertakan. Server juga memeriksa ulang tiap
-              order sebelum memvalidasi.
+              Hanya order dengan <b>seluruh hasil normal</b> (0 kritis, 0
+              abnormal/kualitatif positif, 0 perubahan delta &gt;50%) yang
+              disertakan. Server juga memeriksa ulang tiap order sebelum
+              memvalidasi.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-2 text-[12px]">
             <div className="flex items-center justify-between text-[11px] text-muted-foreground">
               <span>
-                Dipilih: <b className="text-foreground">{jumlahDipilihMassal}</b> dari{" "}
+                Dipilih:{" "}
+                <b className="text-foreground">{jumlahDipilihMassal}</b> dari{" "}
                 {normalOrders.length} order ({hasilDipilihMassal} hasil)
               </span>
               <button
@@ -514,11 +597,13 @@ function ValidasiPage() {
                   setPilihMassal(
                     jumlahDipilihMassal === normalOrders.length
                       ? new Set()
-                      : new Set(normalOrders.map((x) => x.paket.order.id))
+                      : new Set(normalOrders.map((x) => x.paket.order.id)),
                   )
                 }
               >
-                {jumlahDipilihMassal === normalOrders.length ? "Batal pilih semua" : "Pilih semua"}
+                {jumlahDipilihMassal === normalOrders.length
+                  ? "Batal pilih semua"
+                  : "Pilih semua"}
               </button>
             </div>
             <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded border border-border">
@@ -536,8 +621,12 @@ function ValidasiPage() {
                         onChange={() => togglePilihMassal(o.id)}
                       />
                       <span className="tnum font-semibold">{o.no_lab}</span>
-                      <span className="min-w-0 flex-1 truncate">{o.nama_pasien}</span>
-                      {o.prioritas === "cito" ? <StatusBadge tone="red">Cito</StatusBadge> : null}
+                      <span className="min-w-0 flex-1 truncate">
+                        {o.nama_pasien}
+                      </span>
+                      {o.prioritas === "cito" ? (
+                        <StatusBadge tone="red">Cito</StatusBadge>
+                      ) : null}
                       <span className="tnum text-[11px] text-muted-foreground">
                         {ringkas.target.length} hasil
                       </span>

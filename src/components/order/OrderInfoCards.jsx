@@ -6,11 +6,11 @@ import { metaStatusPcare } from "@/lib/pcare-bridging";
 
 function InfoCard({ title, children }) {
   return (
-    <div className="rounded border border-border bg-card">
-      <p className="border-b border-border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+    <div className="rounded-xl border border-slate-200 bg-card shadow-sm">
+      <p className="border-b border-slate-200 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
         {title}
       </p>
-      <div className="space-y-1 px-3 py-2 text-[12px]">{children}</div>
+      <div className="space-y-1 px-3.5 py-2.5 text-[12px]">{children}</div>
     </div>
   );
 }
@@ -18,8 +18,12 @@ function InfoCard({ title, children }) {
 function Baris({ label, value }) {
   return (
     <div className="flex gap-2">
-      <span className="w-[74px] shrink-0 text-[11px] text-muted-foreground">{label}</span>
-      <span className="min-w-0 flex-1 font-medium text-foreground">{value || "—"}</span>
+      <span className="w-[74px] shrink-0 text-[11px] text-muted-foreground">
+        {label}
+      </span>
+      <span className="min-w-0 flex-1 font-medium text-foreground">
+        {value || "—"}
+      </span>
     </div>
   );
 }
@@ -46,7 +50,9 @@ export function OrderInfoCards({ order }) {
             order.diagnosis_icd10_kode ? (
               <span>
                 <span className="tnum">{order.diagnosis_icd10_kode}</span>
-                {order.diagnosis_icd10_display ? ` — ${order.diagnosis_icd10_display}` : ""}
+                {order.diagnosis_icd10_display
+                  ? ` — ${order.diagnosis_icd10_display}`
+                  : ""}
               </span>
             ) : (
               <span className="text-red-700">Belum diisi</span>
@@ -77,14 +83,18 @@ export function OrderInfoCards({ order }) {
         <Baris label="Asal" value={order.asal_ruang} />
         <Baris label="Lokasi" value={order.lokasi_pengambilan} />
         <div className="flex items-center gap-2 pt-0.5">
-          <span className="w-[74px] shrink-0 text-[11px] text-muted-foreground">Prioritas</span>
+          <span className="w-[74px] shrink-0 text-[11px] text-muted-foreground">
+            Prioritas
+          </span>
           <StatusBadge tone={order.prioritas === "cito" ? "red" : "gray"}>
             {labelPrioritas(order.prioritas)}
           </StatusBadge>
         </div>
         {order.penjamin === "fktp_mitra" ? (
           <div className="flex items-center gap-2 pt-0.5">
-            <span className="w-[74px] shrink-0 text-[11px] text-muted-foreground">FKTP mitra</span>
+            <span className="w-[74px] shrink-0 text-[11px] text-muted-foreground">
+              FKTP mitra
+            </span>
             <span className="text-[12px]">
               {order.fktp_mitra_nama || "—"}
               {order.no_rujukan ? ` · rujukan ${order.no_rujukan}` : ""}
@@ -93,7 +103,9 @@ export function OrderInfoCards({ order }) {
         ) : null}
         {order.penjamin === "bpjs" ? (
           <div className="flex items-center gap-2 pt-0.5">
-            <span className="w-[74px] shrink-0 text-[11px] text-muted-foreground">PCare</span>
+            <span className="w-[74px] shrink-0 text-[11px] text-muted-foreground">
+              PCare
+            </span>
             <StatusBadge tone={metaStatusPcare(order.pcare_status).tone}>
               {metaStatusPcare(order.pcare_status).label}
             </StatusBadge>
