@@ -381,44 +381,6 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
           <p className="rounded border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[12px] text-sky-900">
             Nominal {labelMetode(metode)} otomatis sama dengan tagihan: Rp {rupiah(total)}.
           </p>
-          {metode === "qris" ? (
-            <div
-              className={cn(
-                "flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-[12px]",
-                cetakOtomatis
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                  : "border-border bg-muted/40 text-muted-foreground"
-              )}
-            >
-              <span className="flex items-center gap-2">
-                {cetakOtomatis && qrisPembaca?.aktif ? (
-                  <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-600" />
-                ) : (
-                  <Printer className="h-3.5 w-3.5 shrink-0" />
-                )}
-                <span>
-                  {cetakOtomatis
-                    ? qrisPembaca?.aktif
-                      ? `Menunggu QRIS Rp ${rupiah(total)} masuk — otomatis simpan & cetak kwitansi (${
-                          ukuranKwitansi === "thermal" ? "Struk 80mm" : "A5"
-                        }).`
-                      : `Cetak kwitansi otomatis aktif setelah pembayaran QRIS disimpan (${
-                          ukuranKwitansi === "thermal" ? "Struk 80mm" : "A5"
-                        }).`
-                    : "Cetak kwitansi otomatis saat QRIS masuk nonaktif."}
-                </span>
-              </span>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-foreground">
-                <input
-                  type="checkbox"
-                  className="h-3.5 w-3.5 accent-emerald-600"
-                  checked={cetakOtomatis}
-                  onChange={(e) => setCetakOtomatisQris(e.target.checked)}
-                />
-                Cetak otomatis
-              </label>
-            </div>
-          ) : null}
           <Field
             label={metode === "qris" ? "No. referensi (RRN) QRIS" : "No. referensi transfer"}
             required
@@ -509,6 +471,45 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
           {bukti ? (
             <span className="truncate text-[11px] text-muted-foreground">{bukti.nama}</span>
           ) : null}
+        </div>
+      ) : null}
+
+      {langsung ? (
+        <div
+          className={cn(
+            "flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-[12px]",
+            cetakOtomatis
+              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              : "border-border bg-muted/40 text-muted-foreground"
+          )}
+        >
+          <span className="flex items-center gap-2">
+            {modeQris && cetakOtomatis && qrisPembaca?.aktif ? (
+              <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-600" />
+            ) : (
+              <Printer className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span>
+              {cetakOtomatis
+                ? modeQris && qrisPembaca?.aktif
+                  ? `Menunggu QRIS Rp ${rupiah(total)} masuk — otomatis simpan & cetak kwitansi (${
+                      ukuranKwitansi === "thermal" ? "Struk 80mm" : "A5"
+                    }).`
+                  : `Cetak kwitansi otomatis aktif setelah pembayaran ${labelMetode(metode)} disimpan (${
+                      ukuranKwitansi === "thermal" ? "Struk 80mm" : "A5"
+                    }).`
+                : `Cetak kwitansi otomatis setelah pembayaran ${labelMetode(metode)} nonaktif.`}
+            </span>
+          </span>
+          <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-foreground">
+            <input
+              type="checkbox"
+              className="h-3.5 w-3.5 accent-emerald-600"
+              checked={cetakOtomatis}
+              onChange={(e) => setCetakOtomatisQris(e.target.checked)}
+            />
+            Cetak otomatis
+          </label>
         </div>
       ) : null}
 

@@ -130,3 +130,39 @@ export function cariQrisBaruCocok(items, terlihat, total) {
   return baru.find((q) => !q.dipakai && Number(q.nominal) === target && q.rrn) || null;
 }
 
+/**
+ * Tentukan apakah kwitansi harus dicetak otomatis setelah pembayaran tersimpan.
+ * Berlaku untuk seluruh pembayaran langsung (Tunai, QRIS, Transfer) saat saklar aktif.
+ */
+export function harusCetakOtomatisPembayaran(payload, preferensiAktif, paksaOtomatis = false) {
+  if (paksaOtomatis) return true;
+  return Boolean(preferensiAktif && payload?.jenis_bayar === "bayar_langsung");
+}
+
+/**
+ * Pilih order antrean kasir berikutnya (selain order saat ini).
+ * Prioritas CITO lebih dahulu, lalu permintaan paling awal (FIFO).
+ */
+export function pilihAntreanKasirBerikutnya(orders = [], currentOrderId = "") {
+  const kandidat = (orders || [])
+    .filter((o) => o && o.id && o.id !== currentOrderId && o.status === "menunggu_bayar")
+    .sort((a, b) => {
+      const ca = a.prioritas === "cito" ? 0 : 1;
+      const cb = b.prioritas === "cito" ? 0 : 1;
+      if (ca !== cb) return ca - cb;
+      return String(a.tgl_permintaan || "").localeCompare(String(b.tgl_permintaan || ""));
+    });
+  const pertama = kandidat[0] || null;
+  return {
+    berikutnya: pertama
+      ? {
+          id: pertama.id,
+          no_lab: pertama.no_lab || "",
+          nama_pasien: pertama.nama_pasien || "",
+          prioritas: pertama.prioritas || "rutin",
+        }
+      : null,
+    jumlahMenunggu: kandidat.length,
+  };
+}
+

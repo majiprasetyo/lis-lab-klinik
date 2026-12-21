@@ -4,7 +4,7 @@ import { auditedWrite } from "@/lib/lab.server";
 import { tanggalJakarta } from "@/lib/waktu";
 import { kodeDicover, pisahCakupan } from "@/lib/fktp-mitra";
 import { lolosSyaratKlinis } from "@/lib/order-status";
-import { referensiValid } from "@/lib/kasir";
+import { pilihAntreanKasirBerikutnya, referensiValid } from "@/lib/kasir";
 import { samarkanNama } from "@/lib/cetak.server";
 
 const daftar = (res) => (Array.isArray(res) ? res : res?.items || []);
@@ -182,7 +182,7 @@ export async function muatKasir(base44, { order_id }) {
   const cakupan = await cakupanFktp(svc, order);
   const bagian = pisahCakupan(rincian, cakupan?.kode);
 
-  const [pembayaran, alasan, instansi, setting] = await Promise.all([
+  const [pembayaran, alasan, instansi, setting, antreanMenunggu] = await Promise.all([
     svc.entities.Payment.filter(
       { order_id, is_deleted: { $ne: true } },
       { sort: "-created_date", limit: 50 }
@@ -196,7 +196,16 @@ export async function muatKasir(base44, { order_id }) {
       { sort: "nama", limit: 200 }
     ),
     svc.entities.Setting.filter({ kunci: "laboratorium", is_deleted: { $ne: true } }, { limit: 1 }),
+    svc.entities.Order.filter(
+      { status: "menunggu_bayar", is_deleted: { $ne: true } },
+      { sort: "tgl_permintaan", limit: 100 }
+    ).catch(() => []),
   ]);
+
+  const { berikutnya: antreanBerikutnya, jumlahMenunggu } = pilihAntreanKasirBerikutnya(
+    daftar(antreanMenunggu),
+    order_id
+  );
 
   // Kwitansi lama bisa menyimpan email sebagai nama kasir / belum ada NIP: lengkapi dari Staff.
   const daftarBayar = daftar(pembayaran);
@@ -234,6 +243,8 @@ export async function muatKasir(base44, { order_id }) {
     alasan: daftar(alasan),
     instansi: daftar(instansi),
     setting: daftar(setting)[0] || null,
+    antreanBerikutnya,
+    jumlahMenunggu,
   };
 }
 
@@ -491,6 +502,149 @@ export async function simpanPembayaran(base44, data) {
     status: statusOrder,
     total: utama.total,
     pembayaran: hasil,
+  };
+}
+
+/**
+ * Daftar order `menunggu_bayar` dengan penjamin FKTP mitra yang 100% tesnya ditanggung FKTP
+ * (biaya pasien Rp 0) dan sudah memenuhi syarat klinis untuk masuk sampling.
+ */
+export async function daftarFktpNolKasir(base44) {
+  await perluLihatKasir(base44);
+  const svc = base44.asServiceRole;
+
+  const kandidat = daftar(
+    await svc.entities.Order.filter(
+      { status: "menunggu_bayar", penjamin: "fktp_mitra", is_deleted: { $ne: true } },
+      { sort: "tgl_permintaan", limit: 200 }
+    )
+  ).filter((o) => lolosSyaratKlinis(o));
+
+  const items = [];
+  for (const order of kandidat) {
+    try {
+      const belum = await itemBelumDitagih(svc, order.id);
+      if (!belum.length) continue;
+      const { rincian } = await rincianOrder(svc, belum);
+      const cakupan = await cakupanFktp(svc, order);
+      if (!cakupan) continue;
+      const bagian = pisahCakupan(rincian, cakupan.kode);
+      if (!bagian.fktp.length || bagian.pasien.length > 0) continue;
+      items.push({
+        order_id: order.id,
+        no_lab: order.no_lab || "",
+        nama_pasien: order.nama_pasien || "",
+        no_rujukan: order.no_rujukan || "",
+        fktp_nama: cakupan.instansi.nama || "",
+        total_fktp: bagian.totalFktp,
+        jumlah_tes: belum.length,
+      });
+    } catch {
+      // Lewati order yang konfigurasi FKTP-nya bermasalah; tetap bisa dibuka manual di detail.
+    }
+  }
+
+  return { items };
+}
+
+/**
+ * Catat sekaligus tagihan instansi untuk order FKTP mitra dengan biaya pasien Rp 0.
+ * Server memeriksa ulang setiap order agar order yang punya iuran pasien tidak pernah ikut tercatat.
+ */
+export async function catatFktpNolMassal(base44, { order_ids = [] } = {}) {
+  const me = await perluKasir(base44);
+  const svc = base44.asServiceRole;
+
+  const tutup = daftar(
+    await svc.entities.SetoranHarian.filter(
+      { tanggal: tanggalJakarta(new Date()), kasir_email: me.email, is_deleted: { $ne: true } },
+      { limit: 1 }
+    )
+  );
+  if (tutup.length) {
+    throw new Error("Kas hari ini sudah ditutup. Hubungi admin untuk koreksi.");
+  }
+
+  const ids = [...new Set((order_ids || []).map((v) => String(v || "").trim()).filter(Boolean))];
+  if (!ids.length) throw new Error("Pilih minimal satu order FKTP Rp 0.");
+
+  const berhasil = [];
+  const dilewati = [];
+  let totalFktp = 0;
+
+  for (const orderId of ids) {
+    try {
+      const order = await svc.entities.Order.get(orderId).catch(() => null);
+      if (!order || order.is_deleted || order.status !== "menunggu_bayar") {
+        dilewati.push({
+          order_id: orderId,
+          no_lab: order?.no_lab || orderId,
+          alasan: "Order tidak lagi berstatus menunggu bayar.",
+        });
+        continue;
+      }
+      if (order.penjamin !== "fktp_mitra") {
+        dilewati.push({
+          order_id: orderId,
+          no_lab: order.no_lab,
+          alasan: "Bukan order FKTP mitra.",
+        });
+        continue;
+      }
+      if (!lolosSyaratKlinis(order)) {
+        dilewati.push({
+          order_id: orderId,
+          no_lab: order.no_lab,
+          alasan: "Syarat klinis pendaftaran belum lengkap.",
+        });
+        continue;
+      }
+      const belum = await itemBelumDitagih(svc, order.id);
+      if (!belum.length) {
+        dilewati.push({
+          order_id: orderId,
+          no_lab: order.no_lab,
+          alasan: "Tidak ada pemeriksaan yang perlu ditagihkan.",
+        });
+        continue;
+      }
+      const { rincian } = await rincianOrder(svc, belum);
+      const cakupan = await cakupanFktp(svc, order);
+      const bagian = pisahCakupan(rincian, cakupan?.kode);
+      if (!bagian.fktp.length || bagian.pasien.length > 0) {
+        dilewati.push({
+          order_id: orderId,
+          no_lab: order.no_lab,
+          alasan: "Order memiliki biaya pasien — catat melalui halaman tagihan.",
+        });
+        continue;
+      }
+
+      const res = await simpanPembayaran(base44, {
+        order_id: order.id,
+        jenis_bayar: "tagihan_instansi",
+      });
+      totalFktp += angka(res.total);
+      berhasil.push({
+        order_id: order.id,
+        no_lab: order.no_lab,
+        no_kwitansi: res.no_kwitansi,
+        total: res.total,
+      });
+    } catch (err) {
+      dilewati.push({
+        order_id: orderId,
+        no_lab: orderId,
+        alasan: err?.message || "Gagal mencatat tagihan FKTP.",
+      });
+    }
+  }
+
+  return {
+    jumlah: berhasil.length,
+    total_fktp: totalFktp,
+    berhasil,
+    dilewati,
   };
 }
 

@@ -105,6 +105,8 @@ import {
   ajukanPembatalan,
   buatTagihanInstansi,
   catatCetakKwitansi,
+  catatFktpNolMassal,
+  daftarFktpNolKasir,
   verifikasiKwitansi,
   muatKasir,
   daftarQrisMasuk,
@@ -1599,6 +1601,15 @@ export const simpanPembayaranFn = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => simpanPembayaran(context.getBase44(), data));
+
+export const daftarFktpNolKasirFn = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => daftarFktpNolKasir(context.getBase44()));
+
+export const catatFktpNolMassalFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ order_ids: z.array(z.string().min(1)).min(1).max(100) }))
+  .handler(async ({ data, context }) => catatFktpNolMassal(context.getBase44(), data));
 
 export const ajukanPembatalanFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
