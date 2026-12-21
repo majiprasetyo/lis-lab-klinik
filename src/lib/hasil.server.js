@@ -250,7 +250,7 @@ export async function muatHasilKerja(base44, { order_id }) {
   const normJenis = (v) => String(v || "").trim().toLowerCase();
   const terima = new Set(
     daftar(specimens)
-      .filter((s) => s.status === "diterima" || s.status === "dibuang")
+      .filter((s) => s.status === "diterima" || s.status === "dibuang" || s.status === "sudah_diambil")
       .map((s) => normJenis(s.jenis_spesimen))
       .filter(Boolean)
   );
