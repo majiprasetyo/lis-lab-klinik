@@ -138,7 +138,12 @@
     "wa_sertakan_skm": {
       "type": "boolean",
       "default": true,
-      "title": "Sertakan tautan Survei Kepuasan (SKM) pada pesan serah hasil"
+      "title": "Sertakan tautan Survei Kepuasan (SKM) pada pesan WA hasil (validasi & serah hasil)"
+    },
+    "wa_auto_tandai_serah": {
+      "type": "boolean",
+      "default": false,
+      "title": "Otomatis tandai order diserahkan (media WhatsApp) saat PDF hasil validasi berhasil terkirim"
     },
     "wa_public_url": {
       "type": "string",

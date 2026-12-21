@@ -87,6 +87,7 @@ function WhatsappPage() {
     wa_auto_serah: false,
     wa_kirim_pdf: true,
     wa_sertakan_skm: true,
+    wa_auto_tandai_serah: false,
     wa_public_url: "",
     wa_template_validasi: TEMPLATE_WA_VALIDASI_DEFAULT,
     wa_template_serah: TEMPLATE_WA_SERAH_DEFAULT,
@@ -113,6 +114,7 @@ function WhatsappPage() {
             wa_auto_serah: res.pengaturan.wa_auto_serah === true,
             wa_kirim_pdf: res.pengaturan.wa_kirim_pdf !== false,
             wa_sertakan_skm: res.pengaturan.wa_sertakan_skm !== false,
+            wa_auto_tandai_serah: res.pengaturan.wa_auto_tandai_serah === true,
             wa_public_url: res.pengaturan.wa_public_url || "",
             wa_template_validasi:
               res.pengaturan.wa_template_validasi || TEMPLATE_WA_VALIDASI_DEFAULT,
@@ -427,10 +429,18 @@ function WhatsappPage() {
                   <ToggleBaris
                     checked={form.wa_sertakan_skm}
                     onChange={(v) => setForm((f) => ({ ...f, wa_sertakan_skm: v }))}
-                    judul="Sertakan tautan SKM pada pesan Serah Hasil"
-                    keterangan="Menyisipkan link Survei Kepuasan Masyarakat unik per kunjungan pada pesan serah hasil."
+                    judul="Sertakan tautan SKM pada pesan WA hasil (Validasi & Serah Hasil)"
+                    keterangan="Menyisipkan link Survei Kepuasan Masyarakat unik per kunjungan pada pesan hasil validasi maupun serah hasil."
                   />
                 </div>
+
+                <ToggleBaris
+                  checked={form.wa_auto_tandai_serah}
+                  disabled={!form.wa_aktif || !form.wa_auto_validasi || !form.wa_kirim_pdf}
+                  onChange={(v) => setForm((f) => ({ ...f, wa_auto_tandai_serah: v }))}
+                  judul="Otomatis tandai Serah Hasil (via WhatsApp) saat PDF validasi terkirim"
+                  keterangan="Jika PDF hasil berhasil terkirim ke WhatsApp pasien saat validasi dan pembayaran sudah beres, order otomatis dicatat diserahkan (media: WhatsApp) sehingga tidak menumpuk di daftar Menunggu Diserahkan. Order belum bayar atau gagal kirim WA tetap menunggu serah manual."
+                />
 
                 <Field
                   label="URL Publik LIS (untuk tautan verifikasi & SKM di pesan otomatis)"
@@ -446,7 +456,7 @@ function WhatsappPage() {
                 <div className="grid gap-3 lg:grid-cols-2">
                   <Field
                     label="Template pesan saat Hasil Divalidasi"
-                    hint="Variabel: {nama}, {no_lab}, {nama_lab}, {url_verifikasi}, {baris_verifikasi}"
+                    hint="Variabel: {nama}, {no_lab}, {nama_lab}, {url_verifikasi}, {baris_verifikasi}, {url_skm}, {baris_skm}"
                   >
                     <Textarea
                       rows={5}

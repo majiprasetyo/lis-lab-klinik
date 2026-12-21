@@ -6,6 +6,7 @@ export const TEMPLATE_WA_VALIDASI_DEFAULT = [
   "Hasil pemeriksaan laboratorium Anda (No. Lab: *{no_lab}*) di {nama_lab} telah *selesai divalidasi*.",
   "Terlampir lembar hasil pemeriksaan dalam format PDF.",
   "{baris_verifikasi}",
+  "{baris_skm}",
   "",
   "Terima kasih telah mempercayakan pemeriksaan kesehatan Anda kepada kami.",
 ].join("\n");
@@ -60,4 +61,30 @@ export function renderTemplateWa(template, vars = {}) {
     vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ""
   );
   return teks.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/**
+ * Susun pesan WA dari template; bila `baris_skm` aktif tetapi template lama belum memuat
+ * `{baris_skm}` atau `{url_skm}`, sisipkan otomatis di bagian bawah agar tautan SKM tetap terkirim.
+ */
+export function susunPesanWa(template, vars = {}) {
+  const dasar = renderTemplateWa(template, vars);
+  const barisSkm = String(vars?.baris_skm || "").trim();
+  if (!barisSkm) return dasar;
+  const punyaPlaceholder = /\{(baris_skm|url_skm)\}/i.test(String(template || ""));
+  if (punyaPlaceholder) return dasar;
+  return dasar ? `${dasar}\n\n${barisSkm}` : barisSkm;
+}
+
+/**
+ * Syarat aman untuk otomatis menandai order berstatus `diserahkan` (media WhatsApp)
+ * setelah PDF hasil selesai divalidasi berhasil terkirim ke WhatsApp pasien.
+ */
+export function bolehAutoSerahWa({ jenis, cfg, lampiranPdf, order } = {}) {
+  if (jenis !== "hasil_valid") return false;
+  if (cfg?.wa_auto_tandai_serah !== true) return false;
+  if (!lampiranPdf) return false;
+  if (order?.status !== "selesai") return false;
+  if ((order?.status_bayar || "belum_bayar") === "belum_bayar") return false;
+  return true;
 }

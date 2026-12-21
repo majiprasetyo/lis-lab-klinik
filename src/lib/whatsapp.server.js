@@ -7,9 +7,10 @@ import { buatPdfHasilWa } from "@/lib/whatsapp-pdf.server";
 import {
   TEMPLATE_WA_SERAH_DEFAULT,
   TEMPLATE_WA_VALIDASI_DEFAULT,
+  bolehAutoSerahWa,
   normalisasiNomorWa,
-  renderTemplateWa,
   samarkanNomorWa,
+  susunPesanWa,
 } from "@/lib/whatsapp";
 
 function daftar(res) {
@@ -106,6 +107,7 @@ function normalisasiPengaturan(rec) {
     wa_auto_serah: rec?.wa_auto_serah === true,
     wa_kirim_pdf: rec?.wa_kirim_pdf !== false,
     wa_sertakan_skm: rec?.wa_sertakan_skm !== false,
+    wa_auto_tandai_serah: rec?.wa_auto_tandai_serah === true,
     wa_public_url: teks(rec?.wa_public_url) || defaultPublicUrl,
     wa_template_validasi: teks(rec?.wa_template_validasi) || TEMPLATE_WA_VALIDASI_DEFAULT,
     wa_template_serah: teks(rec?.wa_template_serah) || TEMPLATE_WA_SERAH_DEFAULT,
@@ -189,6 +191,7 @@ export async function simpanPengaturanWa(base44, data) {
     wa_auto_serah: Boolean(data.wa_auto_serah),
     wa_kirim_pdf: Boolean(data.wa_kirim_pdf),
     wa_sertakan_skm: Boolean(data.wa_sertakan_skm),
+    wa_auto_tandai_serah: Boolean(data.wa_auto_tandai_serah),
     wa_public_url: teks(data.wa_public_url).replace(/\/+$/, ""),
     wa_template_validasi: teks(data.wa_template_validasi) || TEMPLATE_WA_VALIDASI_DEFAULT,
     wa_template_serah: teks(data.wa_template_serah) || TEMPLATE_WA_SERAH_DEFAULT,
@@ -326,7 +329,11 @@ export async function kirimHasilWa(
   }
 
   let urlSkm = "";
-  if (jenis === "serah_hasil" && cfg.wa_sertakan_skm && cfg.wa_public_url) {
+  if (
+    ["hasil_valid", "serah_hasil", "manual"].includes(jenis) &&
+    cfg.wa_sertakan_skm &&
+    cfg.wa_public_url
+  ) {
     let tokenSkm = teks(order.token_skm);
     if (!tokenSkm) {
       tokenSkm = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
@@ -338,7 +345,7 @@ export async function kirimHasilWa(
   const urlVerifikasi = pdfData?.url_verifikasi || "";
   const template =
     jenis === "hasil_valid" ? cfg.wa_template_validasi : cfg.wa_template_serah;
-  const caption = renderTemplateWa(template, {
+  const caption = susunPesanWa(template, {
     nama: order.nama_pasien || "Pasien",
     no_lab: order.no_lab || "",
     nama_lab: cfg.nama_lab,
@@ -380,12 +387,56 @@ export async function kirimHasilWa(
       pengirim_email: me?.email || "",
     });
 
+    let autoSerah = false;
+    if (bolehAutoSerahWa({ jenis, cfg, lampiranPdf: Boolean(pdfData), order })) {
+      try {
+        const sudahSerah = daftar(
+          await svc.entities.Handover.filter(
+            { order_id: order.id, is_deleted: { $ne: true } },
+            { limit: 1 }
+          )
+        );
+        if (!sudahSerah.length) {
+          const now = new Date().toISOString();
+          await auditedWrite(base44, {
+            tabel: "Handover",
+            aksi: "create",
+            me,
+            data: {
+              order_id: order.id,
+              no_lab: order.no_lab,
+              diserahkan_ke: order.nama_pasien || "Pasien",
+              hubungan: "pasien_sendiri",
+              identitas_dicek: ["nama", "no_registrasi"],
+              media: "whatsapp",
+              identitas_penerima: "",
+              penyerah_email: me?.email || "sistem@wa-gateway",
+              waktu_serah: now,
+              catatan: `Otomatis via WhatsApp Gateway ke ${samarkanNomorWa(nomor)} saat hasil selesai divalidasi.`,
+            },
+          });
+          await auditedWrite(base44, {
+            tabel: "Order",
+            aksi: "update",
+            id: order.id,
+            me,
+            data: { status: "diserahkan" },
+            alur_spesimen: true,
+          });
+          autoSerah = true;
+        }
+      } catch {
+        // Jangan gagalkan status pengiriman WA bila pencatatan serah otomatis gagal.
+      }
+    }
+
     return {
       ok: true,
       dikirim: true,
       message_id: res.message_id || "",
       lampiran_pdf: Boolean(pdfData),
       tujuan_samar: samarkanNomorWa(nomor),
+      auto_serah: autoSerah,
     };
   } catch (e) {
     await catatLogWa(svc, {
