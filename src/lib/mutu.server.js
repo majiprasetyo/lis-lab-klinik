@@ -148,6 +148,30 @@ export async function hitungOtomatis(base44, indikator, periode) {
         denominator: rows.length,
       };
     }
+    case "skm": {
+      const rows = daftar(
+        await svc.entities.SkmResponse.filter(
+          { ...aktif, tanggal: { $gte: from, $lte: to } },
+          { limit: 2000 }
+        )
+      );
+      // IKM Permenpan RB 14/2017 = (Σ skor U1..U9 / (9 × n)) × 25 = (Σ skor / (36 × n)) × 100.
+      let totalSkor = 0;
+      let totalUnsur = 0;
+      for (const r of rows) {
+        for (const k of ["u1", "u2", "u3", "u4", "u5", "u6", "u7", "u8", "u9"]) {
+          const v = Number(r?.[k]);
+          if (v >= 1 && v <= 4) {
+            totalSkor += v;
+            totalUnsur += 1;
+          }
+        }
+      }
+      return {
+        numerator: totalSkor,
+        denominator: totalUnsur * 4,
+      };
+    }
     default:
       return null;
   }

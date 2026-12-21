@@ -28,6 +28,9 @@ export const config = {
   // Impor order dari e-Labkesda (userscript di browser petugas) lewat /api/impor-elabkesda.
   get imporElabkesdaKey() { return env("IMPOR_ELABKESDA_KEY", ""); },
   get imporElabkesdaEmail() { return env("IMPOR_ELABKESDA_EMAIL", ""); },
+  // Sinkronisasi SKM ke Mutu Fasyankes Kemenkes (userscript di browser petugas) lewat /api/ekspor-mutufasyankes.
+  get mutufasyankesSyncKey() { return env("MUTUFASYANKES_SYNC_KEY", ""); },
+  get mutufasyankesSyncEmail() { return env("MUTUFASYANKES_SYNC_EMAIL", ""); },
 };
 
 export class PlatformError extends Error {
@@ -585,6 +588,27 @@ export async function userFromImporKey(request, ip = "") {
   }
   const user = await findUserByEmail(email);
   if (!user || user.disabled) throw new PlatformError("Akun impor e-Labkesda tidak ditemukan atau nonaktif", 403);
+  return user;
+}
+
+/**
+ * Pengguna untuk sinkronisasi SKM ke Mutu Fasyankes Kemenkes: kunci tetap MUTUFASYANKES_SYNC_KEY
+ * (header `Authorization: Bearer <kunci>`) dipetakan ke akun MUTUFASYANKES_SYNC_EMAIL (peran Mutu/Admin).
+ * null bila fitur tidak aktif; 401 bila kunci salah.
+ */
+export async function userFromMutuFasyankesKey(request, ip = "") {
+  const key = config.mutufasyankesSyncKey;
+  const email = config.mutufasyankesSyncEmail;
+  if (!key || !email) return null;
+  if (key.length < 32) throw new Error("MUTUFASYANKES_SYNC_KEY minimal 32 karakter (buat dengan: openssl rand -hex 32)");
+  const given = tokenFromRequest(request) || "";
+  const digest = (s) => crypto.createHash("sha256").update(String(s)).digest();
+  if (!given || !crypto.timingSafeEqual(digest(given), digest(key))) {
+    throttle(`mfsynckey|${ip}`);
+    throw new PlatformError("Kunci sinkron Mutu Fasyankes tidak valid", 401);
+  }
+  const user = await findUserByEmail(email);
+  if (!user || user.disabled) throw new PlatformError("Akun sinkron Mutu Fasyankes tidak ditemukan atau nonaktif", 403);
   return user;
 }
 

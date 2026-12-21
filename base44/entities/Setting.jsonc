@@ -115,6 +115,43 @@
       "default": false,
       "title": "Izinkan kirim data pasien ke Production"
     },
+    "wa_aktif": {
+      "type": "boolean",
+      "default": false,
+      "title": "Aktifkan pengiriman WhatsApp Gateway (whatsapp-rust)"
+    },
+    "wa_auto_validasi": {
+      "type": "boolean",
+      "default": false,
+      "title": "Kirim WhatsApp otomatis saat semua hasil selesai divalidasi"
+    },
+    "wa_auto_serah": {
+      "type": "boolean",
+      "default": false,
+      "title": "Kirim WhatsApp otomatis saat serah hasil"
+    },
+    "wa_kirim_pdf": {
+      "type": "boolean",
+      "default": true,
+      "title": "Lampirkan berkas PDF hasil lab pada pesan WhatsApp"
+    },
+    "wa_sertakan_skm": {
+      "type": "boolean",
+      "default": true,
+      "title": "Sertakan tautan Survei Kepuasan (SKM) pada pesan serah hasil"
+    },
+    "wa_public_url": {
+      "type": "string",
+      "title": "URL publik LIS untuk tautan verifikasi & SKM di WhatsApp"
+    },
+    "wa_template_validasi": {
+      "type": "string",
+      "title": "Template pesan WA saat hasil selesai divalidasi"
+    },
+    "wa_template_serah": {
+      "type": "string",
+      "title": "Template pesan WA saat serah hasil"
+    },
     "nama_laboratorium": {
       "type": "string",
       "title": "Nama laboratorium (dokumen klaim BPJS)"

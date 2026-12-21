@@ -13,6 +13,7 @@ export const SUMBER_INDIKATOR = [
   { value: "identifikasi", label: "Identifikasi pasien (otomatis)" },
   { value: "qc_diterima", label: "QC diterima (otomatis)" },
   { value: "pme", label: "PME memuaskan (otomatis)" },
+  { value: "skm", label: "Kepuasan pasien / SKM (otomatis)" },
   { value: "manual", label: "Manual" },
 ];
 

@@ -139,6 +139,60 @@ export const SUMBER_SKM = {
 };
 
 /**
+ * Daftar resmi Unit/Ruangan pada form Kepuasan Pasien portal Mutu Fasyankes Kemenkes
+ * (https://mutufasyankes.kemkes.go.id/survei_kepuasan/form_survei_kepuasan — UPTD Labkes Purwakarta).
+ */
+export const UNIT_MUTUFASYANKES = [
+  "LABORATORIUM KLINIK",
+  "LAB PATOLOGI KLINIK",
+  "LAB IMUNOLOGI SEROLOGI",
+  "LAB MIKRO KLINIK",
+  "LAB MIKROBIOLOGI KESMAS",
+  "LAB PCR",
+  "LAB KIMIA KESMAS",
+  "ANTIGEN",
+  "PENDAFTARAN",
+  "PENGAMBILAN SPESIMEN",
+  "LABORATORIUM KESEHATAN MASYARAKAT",
+];
+
+/** Petakan teks `jenis_layanan` SKM LIS ke unit bawaan Mutu Fasyankes Kemenkes. */
+export function petakanUnitMutuFasyankes(jenisLayanan = "") {
+  const s = String(jenisLayanan || "").toUpperCase();
+  if (s.includes("PATOLOGI")) return "LAB PATOLOGI KLINIK";
+  if (s.includes("IMUNOLOGI") || s.includes("SEROLOGI")) return "LAB IMUNOLOGI SEROLOGI";
+  if (s.includes("MIKROBIOLOGI") && s.includes("KESMAS")) return "LAB MIKROBIOLOGI KESMAS";
+  if (s.includes("MIKRO")) return "LAB MIKRO KLINIK";
+  if (s.includes("PCR") || s.includes("MOLEKULER")) return "LAB PCR";
+  if (s.includes("KIMIA") && s.includes("KESMAS")) return "LAB KIMIA KESMAS";
+  if (s.includes("ANTIGEN")) return "ANTIGEN";
+  if (s.includes("KESMAS") || s.includes("KESEHATAN MASYARAKAT")) {
+    return "LABORATORIUM KESEHATAN MASYARAKAT";
+  }
+  if (s.includes("SAMPLING") || s.includes("SPESIMEN")) return "PENGAMBILAN SPESIMEN";
+  if (s.includes("PENDAFTARAN") || s.includes("LOKET")) return "PENDAFTARAN";
+  return "LABORATORIUM KLINIK";
+}
+
+/** Ringkasan status sinkronisasi responden SKM ke Mutu Fasyankes Kemenkes. */
+export function ringkasSinkronMutuFasyankes(rows = []) {
+  let sudah = 0;
+  let belum = 0;
+  let terakhir = "";
+  for (const r of rows) {
+    if (r?.mutufasyankes_synced_at) {
+      sudah += 1;
+      if (!terakhir || String(r.mutufasyankes_synced_at) > terakhir) {
+        terakhir = String(r.mutufasyankes_synced_at);
+      }
+    } else {
+      belum += 1;
+    }
+  }
+  return { total: rows.length, sudah, belum, terakhir };
+}
+
+/**
  * Tabel 1 Sampel Morgan dan Krejcie (Lampiran II Permenpan RB No. 14 Tahun 2017).
  * Pasangan [Populasi N, Sampel minimal n].
  */

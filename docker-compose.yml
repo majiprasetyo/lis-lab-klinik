@@ -26,12 +26,23 @@ services:
     environment:
       DATABASE_URL: postgres://lis:${POSTGRES_PASSWORD}@db:5432/lis
       DATA_DIR: /data
+      WA_GATEWAY_URL: ${WA_GATEWAY_URL:-http://wa-gateway:8090}
     volumes:
       - ./data/files:/data/files
       - ./data/import:/data/import
     depends_on:
       db:
         condition: service_healthy
+
+  wa-gateway:
+    build: ./wa-gateway
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      WA_DB_PATH: /data/whatsapp.db
+      WA_BIND_ADDR: 0.0.0.0:8090
+    volumes:
+      - ./data/whatsapp:/data
 
   caddy:
     image: caddy:2

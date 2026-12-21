@@ -3,6 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
+  CheckCircle2,
+  CloudUpload,
   Copy,
   Download,
   ExternalLink,
@@ -11,10 +13,11 @@ import {
   Printer,
   QrCode,
   RefreshCw,
+  RotateCcw,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
-import { Field, Input } from "@/components/common/Field";
+import { Field, Input, Select } from "@/components/common/Field";
 import { PrintArea } from "@/components/common/PrintArea";
 import { QrVerifikasi } from "@/components/common/QrVerifikasi";
 import { PosterIkm } from "@/components/skm/PosterIkm";
@@ -27,17 +30,20 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/lib/AuthContext";
-import { canLihatSkm } from "@/lib/roles";
-import { rekapSkmFn } from "@/lib/server-fns";
+import { canLihatSkm, canManageMaster } from "@/lib/roles";
+import { rekapSkmFn, tandaiSkmMutuFasyankesFn } from "@/lib/server-fns";
 import {
   PEKERJAAN_SKM,
   PENDIDIKAN_SKM,
   SUMBER_SKM,
+  UNIT_MUTUFASYANKES,
   UNSUR_SKM,
   hitungSkm,
+  petakanUnitMutuFasyankes,
+  ringkasSinkronMutuFasyankes,
 } from "@/lib/skm";
 import { formatTanggal, formatTanggalWaktu, hariIniJakarta } from "@/lib/format";
-import { unduhExcelBagian } from "@/lib/unduh";
+import { unduhExcel, unduhExcelBagian } from "@/lib/unduh";
 import { unduhTabelPdf } from "@/lib/mutu-pdf";
 
 export const Route = createFileRoute("/_authed/skm-rekap")({
@@ -67,6 +73,7 @@ const fmtDesimal = (n, d = 2) =>
 function SkmRekapPage() {
   const { user } = useAuth();
   const boleh = canLihatSkm(user);
+  const bolehKelolaSinkron = canManageMaster(user);
 
   const [from, setFrom] = useState(awalBulan);
   const [to, setTo] = useState(hariIniJakarta);
@@ -74,10 +81,15 @@ function SkmRekapPage() {
   const [loading, setLoading] = useState(true);
   const [bukaQr, setBukaQr] = useState(false);
   const [bukaPoster, setBukaPoster] = useState(false);
+  const [bukaMutuFasyankes, setBukaMutuFasyankes] = useState(false);
+  const [unitMutu, setUnitMutu] = useState("LABORATORIUM KLINIK");
+  const [nomorAwalMutu, setNomorAwalMutu] = useState("1");
+  const [sinkronBusy, setSinkronBusy] = useState(false);
   const [cetakPoster, setCetakPoster] = useState(false);
   const [cetakStandee, setCetakStandee] = useState(false);
 
   const muatFn = useServerFn(rekapSkmFn);
+  const tandaiMutuFn = useServerFn(tandaiSkmMutuFasyankesFn);
 
   const ambil = useCallback(async () => {
     if (!boleh) return;
@@ -104,10 +116,108 @@ function SkmRekapPage() {
   const terendah = hasil.prioritas[0] || null;
   const tertinggi = hasil.prioritas[hasil.prioritas.length - 1] || null;
   const daftarSaran = useMemo(() => rows.filter((r) => String(r.saran || "").trim()), [rows]);
+  const sinkronMutu = useMemo(() => ringkasSinkronMutuFasyankes(rows), [rows]);
 
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const urlUmum = origin ? `${origin}/skm` : "/skm";
   const urlKiosk = origin ? `${origin}/skm?mode=kiosk` : "/skm?mode=kiosk";
+  const urlApiMutu = origin ? `${origin}/api/ekspor-mutufasyankes` : "/api/ekspor-mutufasyankes";
+  const urlPortalMutu = "https://mutufasyankes.kemkes.go.id/survei_kepuasan/form_survei_kepuasan";
+
+  function eksporFormatMutuFasyankes() {
+    const startNo = Math.max(1, parseInt(nomorAwalMutu, 10) || 1);
+    const urut = [...rows].sort((a, b) =>
+      String(a.waktu_survei || "").localeCompare(String(b.waktu_survei || ""))
+    );
+    const kolom = [
+      "Bulan",
+      "Unit",
+      "No.Responden",
+      "U1",
+      "U2",
+      "U3",
+      "U4",
+      "U5",
+      "U6",
+      "U7",
+      "U8",
+      "U9",
+      "Tanggal Survei",
+      "Status Mutu Fasyankes",
+    ];
+    const baris = urut.map((r, i) => [
+      String(r.tanggal || from).slice(0, 7),
+      r.mutufasyankes_unit || unitMutu || petakanUnitMutuFasyankes(r.jenis_layanan),
+      r.mutufasyankes_no_responden || String(startNo + i),
+      r.u1,
+      r.u2,
+      r.u3,
+      r.u4,
+      r.u5,
+      r.u6,
+      r.u7,
+      r.u8,
+      r.u9,
+      formatTanggalWaktu(r.waktu_survei),
+      r.mutufasyankes_synced_at
+        ? `Terkirim (${formatTanggalWaktu(r.mutufasyankes_synced_at)})`
+        : "Belum dikirim",
+    ]);
+    unduhExcel(
+      `mutufasyankes-kepuasan-pasien_${from}_${to}`,
+      `Format Kepuasan Pasien Mutu Fasyankes Kemenkes (${formatTanggal(from)} – ${formatTanggal(to)})`,
+      kolom,
+      baris
+    );
+  }
+
+  async function ubahStatusSinkronMutu(reset) {
+    if (!bolehKelolaSinkron || sinkronBusy) return;
+    const targetRows = reset
+      ? rows.filter((r) => Boolean(r.mutufasyankes_synced_at))
+      : rows.filter((r) => !r.mutufasyankes_synced_at);
+    if (!targetRows.length) {
+      toast.info(
+        reset
+          ? "Belum ada responden bertanda terkirim pada periode ini."
+          : "Semua responden pada periode ini sudah bertanda terkirim."
+      );
+      return;
+    }
+    const pesan = reset
+      ? `Reset status sinkron ${targetRows.length} responden pada periode ini agar dapat dikirim ulang ke Mutu Fasyankes?`
+      : `Tandai ${targetRows.length} responden belum terkirim sebagai sudah masuk di Mutu Fasyankes (unit: ${unitMutu})?`;
+    if (typeof window !== "undefined" && !window.confirm(pesan)) return;
+
+    setSinkronBusy(true);
+    try {
+      const startNo = Math.max(1, parseInt(nomorAwalMutu, 10) || 1);
+      const urut = [...targetRows].sort((a, b) =>
+        String(a.waktu_survei || "").localeCompare(String(b.waktu_survei || ""))
+      );
+      let totalDiperbarui = 0;
+      for (let i = 0; i < urut.length; i += 500) {
+        const batch = urut.slice(i, i + 500).map((r, idx) => ({
+          id: r.id,
+          bulan: String(r.tanggal || from).slice(0, 7),
+          unit: unitMutu || petakanUnitMutuFasyankes(r.jenis_layanan),
+          no_responden: r.mutufasyankes_no_responden || String(startNo + i + idx),
+        }));
+        const res = await tandaiMutuFn({ data: { reset, items: batch } });
+        totalDiperbarui += Number(res?.diperbarui || 0);
+      }
+      toast.success(
+        reset
+          ? `${totalDiperbarui} responden direset dan siap dikirim ulang.`
+          : `${totalDiperbarui} responden ditandai sudah terkirim ke Mutu Fasyankes.`
+      );
+      await ambil();
+    } catch (err) {
+      toast.error(err?.message || "Gagal memperbarui status sinkron Mutu Fasyankes.");
+    } finally {
+      setSinkronBusy(false);
+    }
+  }
 
   async function salin(teks, label) {
     try {
@@ -156,6 +266,7 @@ function SkmRekapPage() {
             { key: "layanan", label: "Jenis Layanan" },
             { key: "sumber", label: "Kanal" },
             ...UNSUR_SKM.map((u) => ({ key: u.key, label: u.kode })),
+            { key: "mutufasyankes", label: "Mutu Fasyankes" },
             { key: "saran", label: "Saran & Masukan" },
           ],
           baris: rows.map((r, i) => ({
@@ -179,6 +290,9 @@ function SkmRekapPage() {
             u7: r.u7,
             u8: r.u8,
             u9: r.u9,
+            mutufasyankes: r.mutufasyankes_synced_at
+              ? `Terkirim (${r.mutufasyankes_unit || "—"} #${r.mutufasyankes_no_responden || "—"})`
+              : "Belum",
             saran: r.saran || "",
           })),
         },
@@ -274,6 +388,20 @@ function SkmRekapPage() {
             >
               <QrCode className="h-3.5 w-3.5" />
               QR & Link Survei
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 text-[12px]"
+              onClick={() => setBukaMutuFasyankes(true)}
+            >
+              <CloudUpload className="h-3.5 w-3.5" />
+              Mutu Fasyankes
+              {sinkronMutu.belum > 0 ? (
+                <span className="tnum rounded-full bg-amber-100 px-1.5 py-0.2 text-[10.5px] font-bold text-amber-900">
+                  {sinkronMutu.belum}
+                </span>
+              ) : null}
             </Button>
             <Button
               size="sm"
@@ -458,6 +586,42 @@ function SkmRekapPage() {
               ) : (
                 <p className="mt-2 text-[13px] text-muted-foreground">Belum ada data</p>
               )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-sm">
+            <div className="flex flex-wrap items-center gap-2 text-[12px]">
+              <CloudUpload className="h-4 w-4 text-sky-700" />
+              <span className="font-bold text-foreground">
+                Sinkronisasi Mutu Fasyankes Kemenkes:
+              </span>
+              <StatusBadge tone={sinkronMutu.belum === 0 && sinkronMutu.total > 0 ? "green" : "blue"}>
+                {sinkronMutu.sudah}/{sinkronMutu.total} terkirim
+              </StatusBadge>
+              {sinkronMutu.belum > 0 ? (
+                <StatusBadge tone="yellow">{sinkronMutu.belum} belum dikirim</StatusBadge>
+              ) : null}
+              {sinkronMutu.terakhir ? (
+                <span className="text-[11px] text-muted-foreground">
+                  Terakhir: {formatTanggalWaktu(sinkronMutu.terakhir)}
+                </span>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1 text-[11.5px]"
+                onClick={() => setBukaMutuFasyankes(true)}
+              >
+                Kelola & Sinkronkan
+              </Button>
+              <Button asChild size="sm" variant="ghost" className="h-7 gap-1 text-[11.5px]">
+                <a href={urlPortalMutu} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="h-3 w-3" />
+                  Buka Portal Kemenkes
+                </a>
+              </Button>
             </div>
           </div>
 
@@ -687,6 +851,140 @@ function SkmRekapPage() {
                   <Copy className="h-3.5 w-3.5" />
                   Salin link kiosk
                 </Button>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={bukaMutuFasyankes} onOpenChange={setBukaMutuFasyankes}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Sinkronisasi Kepuasan Pasien → Mutu Fasyankes Kemenkes</DialogTitle>
+            <DialogDescription>
+              Portal Mutu Fasyankes menghitung INM Kepuasan Pengguna Layanan (target ≥ 76,61)
+              secara otomatis dari responden U1–U9 yang masuk di halaman{" "}
+              <code className="text-[11px]">form_survei_kepuasan</code>.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-[12.5px]">
+            <div className="grid gap-2 rounded-xl border border-border bg-slate-50 p-3 sm:grid-cols-3">
+              <div>
+                <p className="text-[10.5px] font-bold uppercase text-muted-foreground">
+                  Periode dipilih
+                </p>
+                <p className="tnum mt-0.5 font-bold text-foreground">
+                  {formatTanggal(from)} – {formatTanggal(to)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10.5px] font-bold uppercase text-muted-foreground">
+                  Sudah terkirim
+                </p>
+                <p className="tnum mt-0.5 font-extrabold text-emerald-700">
+                  {sinkronMutu.sudah} / {sinkronMutu.total}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10.5px] font-bold uppercase text-muted-foreground">
+                  Belum dikirim
+                </p>
+                <p className="tnum mt-0.5 font-extrabold text-amber-700">{sinkronMutu.belum}</p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3">
+              <p className="font-bold text-sky-950">
+                1. Kirim otomatis lewat Userscript Tampermonkey (disarankan)
+              </p>
+              <p className="mt-1 text-[12px] leading-relaxed text-sky-900/90">
+                Pasang skrip <code className="font-mono">tools/lis-ke-mutufasyankes-skm.user.js</code>{" "}
+                di Chrome (Tampermonkey), atur kunci <code className="font-mono">MUTUFASYANKES_SYNC_KEY</code>,
+                lalu buka halaman Input Kepuasan Pasien di portal Kemenkes. Tombol{" "}
+                <b>Sinkronkan dari LIS</b> akan mengisikan U1–U9 satu per satu dan menandai tiap
+                responden agar tidak pernah dobel.
+              </p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <Button asChild size="sm" className="gap-1.5">
+                  <a href={urlPortalMutu} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Buka Form Kepuasan Pasien Kemenkes
+                  </a>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5 bg-white"
+                  onClick={() => salin(urlApiMutu, "URL Endpoint Sinkron Mutu Fasyankes")}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Salin URL API LIS
+                </Button>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 rounded-xl border border-border p-3">
+              <p className="font-bold text-foreground">
+                2. Ekspor arsip & kelola status sinkron manual
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Field label="Unit/Ruangan Mutu Fasyankes">
+                  <Select value={unitMutu} onChange={(e) => setUnitMutu(e.target.value)}>
+                    {UNIT_MUTUFASYANKES.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="No. Responden awal">
+                  <Input
+                    type="number"
+                    min={1}
+                    value={nomorAwalMutu}
+                    onChange={(e) => setNomorAwalMutu(e.target.value)}
+                  />
+                </Field>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5"
+                  disabled={!rows.length}
+                  onClick={eksporFormatMutuFasyankes}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Unduh Excel Format Mutu Fasyankes
+                </Button>
+                {bolehKelolaSinkron ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5"
+                      disabled={!sinkronMutu.belum || sinkronBusy}
+                      onClick={() => ubahStatusSinkronMutu(false)}
+                    >
+                      {sinkronBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
+                      )}
+                      Tandai {sinkronMutu.belum} sudah masuk
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="gap-1.5 text-muted-foreground"
+                      disabled={!sinkronMutu.sudah || sinkronBusy}
+                      onClick={() => ubahStatusSinkronMutu(true)}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Reset status ({sinkronMutu.sudah})
+                    </Button>
+                  </>
+                ) : null}
               </div>
             </div>
           </div>

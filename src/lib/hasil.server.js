@@ -4,6 +4,7 @@ import { tanpaSpesimen } from "@/lib/spesimen";
 import { auditedWrite, catatAudit, wajibPetugas } from "@/lib/lab.server";
 import { bolehSelesaikan } from "@/lib/selesai.server";
 import { cekBlokirQc } from "@/lib/qc.server";
+import { picuWaOtomatisOrder } from "@/lib/whatsapp.server";
 import { sisaHari } from "@/lib/format";
 import {
   diLuarLinearitas,
@@ -202,6 +203,9 @@ async function selaraskanStatusOrder(base44, me, order) {
     data: { status: target, hasil_sebagian: sebagian },
     alur_spesimen: true,
   });
+  if (target === "selesai" && order.status !== "selesai") {
+    void picuWaOtomatisOrder(base44, { order_id: order.id, event: "hasil_valid" });
+  }
   return target;
 }
 
@@ -243,10 +247,12 @@ export async function muatHasilKerja(base44, { order_id }) {
     daftarItem.map((i) => i.test_kode),
     [order_id]
   );
+  const normJenis = (v) => String(v || "").trim().toLowerCase();
   const terima = new Set(
     daftar(specimens)
-      .filter((s) => s.status === "diterima" || s.status === "dibuang" || s.status === "sudah_diambil")
-      .map((s) => s.jenis_spesimen)
+      .filter((s) => s.status === "diterima" || s.status === "dibuang")
+      .map((s) => normJenis(s.jenis_spesimen))
+      .filter(Boolean)
   );
   const petaLaporan = new Map(daftar(laporan).map((l) => [l.result_id, l]));
 
@@ -277,9 +283,12 @@ export async function muatHasilKerja(base44, { order_id }) {
     items: urutkanItemHasil(
       daftarItem.map((it) => {
         const hasil = perItem.get(it.id) || null;
+        const jenisItem = normJenis(it.jenis_spesimen);
         return {
           ...rakitItem(order, it, hasil, konf, usia, prev),
-          spesimenDiterima: tanpaSpesimen(it.jenis_spesimen) || terima.has(it.jenis_spesimen),
+          spesimenDiterima:
+            tanpaSpesimen(it.jenis_spesimen) ||
+            (jenisItem ? terima.has(jenisItem) : terima.size > 0),
           laporan: hasil ? petaLaporan.get(hasil.id) || null : null,
           lot_terakhir: lotTerakhir.get(it.test_kode) || "",
           riwayat: daftarHasil

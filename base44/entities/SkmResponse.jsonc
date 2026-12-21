@@ -70,6 +70,27 @@
       "type": "string",
       "title": "Pendapat, saran, kritik, dan apresiasi responden"
     },
+    "mutufasyankes_synced_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu sinkron ke Mutu Fasyankes Kemenkes"
+    },
+    "mutufasyankes_bulan": {
+      "type": "string",
+      "title": "Bulan pengukuran Mutu Fasyankes (YYYY-MM)"
+    },
+    "mutufasyankes_unit": {
+      "type": "string",
+      "title": "Unit/Ruangan di Mutu Fasyankes"
+    },
+    "mutufasyankes_no_responden": {
+      "type": "string",
+      "title": "No. Responden di Mutu Fasyankes"
+    },
+    "mutufasyankes_synced_by": {
+      "type": "string",
+      "title": "Akun penyinkron Mutu Fasyankes"
+    },
     "is_deleted": {
       "type": "boolean",
       "default": false,

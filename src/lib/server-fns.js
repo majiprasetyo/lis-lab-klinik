@@ -34,7 +34,12 @@ import {
 import {
   ambilUlangSpesimen,
   simpanPenyimpanan,
+  modePenerimaan,
   simpanSampling,
+  tandaiDibuang,
+  terimaSpesimen,
+  terimaSpesimenTertunda,
+  tolakSpesimen,
 } from "@/lib/spesimen.server";
 import {
   daftarValidasi,
@@ -60,6 +65,16 @@ import {
 } from "@/lib/antrean.server";
 import { laporanTat } from "@/lib/tat.server";
 import { kirimSkm, muatKonteksSkm, rekapSkm, siapkanTautanSkm } from "@/lib/skm.server";
+import { tandaiSkmMutuFasyankes } from "@/lib/mutufasyankes-skm.server";
+import {
+  daftarLogWa,
+  keluarWa,
+  kirimHasilWa,
+  mintaPairCodeWa,
+  muatPengaturanWa,
+  simpanPengaturanWa,
+  tesKirimWa,
+} from "@/lib/whatsapp.server";
 import {
   kunciLotQc,
   statusQcHariIni,
@@ -550,6 +565,36 @@ export const simpanSamplingFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => simpanSampling(context.getBase44(), data));
 
+export const modePenerimaanFn = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => modePenerimaan(context.getBase44()));
+
+export const terimaSpesimenTertundaFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => terimaSpesimenTertunda(context.getBase44()));
+
+export const terimaSpesimenFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      id: z.string().min(1),
+      kondisi: z.enum(["baik", "tidak_baik"]),
+      catatan_kondisi: z.string().max(500).optional(),
+    })
+  )
+  .handler(async ({ data, context }) => terimaSpesimen(context.getBase44(), data));
+
+export const tolakSpesimenFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      id: z.string().min(1),
+      alasan_tolak: z.string().min(1).max(200),
+      catatan_tolak: z.string().min(1).max(500),
+    })
+  )
+  .handler(async ({ data, context }) => tolakSpesimen(context.getBase44(), data));
+
 export const ambilUlangFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ id: z.string().min(1) }))
@@ -565,6 +610,11 @@ export const simpanPenyimpananFn = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => simpanPenyimpanan(context.getBase44(), data));
+
+export const tandaiDibuangFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1) }))
+  .handler(async ({ data, context }) => tandaiDibuang(context.getBase44(), data));
 
 // ——— Hasil pemeriksaan: input, verifikasi, validasi, koreksi, lapor kritis ———
 
@@ -794,6 +844,8 @@ export const serahkanHasilFn = createServerFn({ method: "POST" })
       media: z.enum(["cetak_langsung", "whatsapp", "email", "kurir"]),
       identitas_penerima: z.string().max(60).optional(),
       catatan: z.string().max(500).optional(),
+      no_wa_tujuan: z.string().max(30).optional(),
+      kirim_wa_sekarang: z.boolean().optional(),
     })
   )
   .handler(async ({ data, context }) => serahkanHasil(context.getBase44(), data));
@@ -1856,4 +1908,85 @@ export const rekapSkmFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ from: z.string().min(10).max(10), to: z.string().min(10).max(10) }))
   .handler(async ({ data, context }) => rekapSkm(context.getBase44(), data));
+
+/** Tandai atau reset status sinkronisasi responden SKM ke Mutu Fasyankes Kemenkes. */
+export const tandaiSkmMutuFasyankesFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      reset: z.boolean().optional(),
+      items: z
+        .array(
+          z.object({
+            id: z.string().min(1).max(80),
+            bulan: z.string().max(10).optional(),
+            unit: z.string().max(120).optional(),
+            no_responden: z.string().max(60).optional(),
+          })
+        )
+        .min(1)
+        .max(500),
+    })
+  )
+  .handler(async ({ data, context }) => tandaiSkmMutuFasyankes(context.getBase44(), data));
+
+// ——— Integrasi WhatsApp Gateway (oxidezap/whatsapp-rust) ———
+
+export const muatWhatsappFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => muatPengaturanWa(context.getBase44()));
+
+export const simpanPengaturanWaFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      wa_aktif: z.boolean(),
+      wa_auto_validasi: z.boolean(),
+      wa_auto_serah: z.boolean(),
+      wa_kirim_pdf: z.boolean(),
+      wa_sertakan_skm: z.boolean(),
+      wa_public_url: z.string().max(240).optional(),
+      wa_template_validasi: z.string().max(2000).optional(),
+      wa_template_serah: z.string().max(2000).optional(),
+    })
+  )
+  .handler(async ({ data, context }) => simpanPengaturanWa(context.getBase44(), data));
+
+export const mintaPairCodeWaFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ phone_number: z.string().min(8).max(30) }))
+  .handler(async ({ data, context }) => mintaPairCodeWa(context.getBase44(), data));
+
+export const keluarWaFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => keluarWa(context.getBase44()));
+
+export const tesKirimWaFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      phone: z.string().min(8).max(30),
+      text: z.string().max(1500).optional(),
+    })
+  )
+  .handler(async ({ data, context }) => tesKirimWa(context.getBase44(), data));
+
+export const kirimHasilWaFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      order_id: z.string().min(1).max(80),
+      jenis: z.enum(["hasil_valid", "serah_hasil", "manual"]).optional(),
+      phone_override: z.string().max(30).optional(),
+      lampiran_pdf: z.boolean().optional(),
+    })
+  )
+  .handler(async ({ data, context }) =>
+    kirimHasilWa(context.getBase44(), { ...data, pemicu: "manual" })
+  );
+
+export const daftarLogWaFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ limit: z.number().int().min(1).max(200).optional() }).optional())
+  .handler(async ({ data, context }) => daftarLogWa(context.getBase44(), data || {}));
 

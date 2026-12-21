@@ -1,6 +1,7 @@
 // Serah hasil kepada pasien/keluarga/pengirim dengan verifikasi 2 identitas.
 import { auditedWrite } from "@/lib/lab.server";
 import { IDENTITAS_SERAH } from "@/lib/serah";
+import { picuWaOtomatisOrder } from "@/lib/whatsapp.server";
 
 function daftar(res) {
   return Array.isArray(res) ? res : res?.items || [];
@@ -70,5 +71,12 @@ export async function serahkanHasil(base44, data) {
     alur_spesimen: true,
   });
 
-  return { ok: true, waktu_serah: now };
+  const wa = await picuWaOtomatisOrder(base44, {
+    order_id: order.id,
+    event: "serah_hasil",
+    phone_override: String(data.no_wa_tujuan || "").trim(),
+    paksa_kirim: data.kirim_wa_sekarang === true,
+  });
+
+  return { ok: true, waktu_serah: now, wa };
 }

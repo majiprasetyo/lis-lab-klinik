@@ -21,7 +21,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/common/Field";
 import QuickTextTextarea from "@/components/quicktext/QuickTextTextarea";
-import { serahkanHasilFn, siapkanTautanSkmFn } from "@/lib/server-fns";
+import {
+  kirimHasilWaFn,
+  serahkanHasilFn,
+  siapkanTautanSkmFn,
+} from "@/lib/server-fns";
 import { HUBUNGAN_SERAH, IDENTITAS_SERAH, LABEL_IDENTITAS, MEDIA_SERAH } from "@/lib/serah";
 import { tautanWaSkm } from "@/lib/skm";
 import { samarkanNomor } from "@/lib/nik-samar";
@@ -30,7 +34,7 @@ import { metaBayar } from "@/lib/kasir";
 
 const PETUNJUK_MEDIA = {
   cetak_langsung: "Lembar hasil dicetak dan diberikan langsung.",
-  whatsapp: "Kirim file hasil lewat WhatsApp secara manual, lalu catat nomornya di Catatan.",
+  whatsapp: "PDF hasil & notifikasi dapat dikirim langsung lewat WhatsApp Gateway LIS.",
   email: "Kirim file hasil lewat email secara manual, lalu catat alamatnya di Catatan.",
   kurir: "Catat nama kurir di Catatan.",
 };
@@ -54,10 +58,15 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
   const [catatan, setCatatan] = useState("");
   const [idPenerima, setIdPenerima] = useState("");
   const [busy, setBusy] = useState(false);
+  const [waBusy, setWaBusy] = useState(false);
   const [nik, setNik] = useState("");
+  const [noWa, setNoWa] = useState("");
+  const [kirimWaSekarang, setKirimWaSekarang] = useState(false);
+  const [hasilWa, setHasilWa] = useState(null);
   const [skmSelesai, setSkmSelesai] = useState(null);
   const simpan = useServerFn(serahkanHasilFn);
   const siapkanSkm = useServerFn(siapkanTautanSkmFn);
+  const kirimWa = useServerFn(kirimHasilWaFn);
   const bukanPasien = hubungan !== "pasien_sendiri";
 
   useEffect(() => {
@@ -69,12 +78,18 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
     setCatatan("");
     setIdPenerima("");
     setNik("");
+    setNoWa("");
+    setKirimWaSekarang(false);
+    setHasilWa(null);
     setSkmSelesai(null);
     if (!order?.patient_id) return;
     let batal = false;
     base44.entities.Patient.get(order.patient_id)
       .then((p) => {
-        if (!batal) setNik(p?.nik || "");
+        if (!batal) {
+          setNik(p?.nik || "");
+          setNoWa(p?.no_hp || "");
+        }
       })
       .catch(() => {});
     return () => {
@@ -96,7 +111,7 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
   async function kirim() {
     setBusy(true);
     try {
-      await simpan({
+      const res = await simpan({
         data: {
           order_id: order.id,
           diserahkan_ke: nama.trim(),
@@ -105,9 +120,18 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
           media,
           identitas_penerima: bukanPasien ? idPenerima.trim() : "",
           catatan: catatan.trim(),
+          no_wa_tujuan: noWa.trim(),
+          kirim_wa_sekarang: kirimWaSekarang,
         },
       });
-      toast.success("Hasil diserahkan dan tercatat");
+      setHasilWa(res?.wa || null);
+      if (res?.wa?.dikirim) {
+        toast.success(`Hasil diserahkan & PDF terkirim via WA (${res.wa.tujuan_samar})`);
+      } else if (kirimWaSekarang && res?.wa?.pesan) {
+        toast.warning(`Hasil diserahkan, tetapi WA gagal: ${res.wa.pesan}`);
+      } else {
+        toast.success("Hasil diserahkan dan tercatat");
+      }
       onSaved?.();
       try {
         const info = await siapkanSkm({ data: { order_id: order.id } });
@@ -121,6 +145,27 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
       toast.error(err?.message || "Gagal menyimpan serah hasil");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function kirimUlangWa() {
+    if (!order?.id || waBusy) return;
+    setWaBusy(true);
+    try {
+      const res = await kirimWa({
+        data: {
+          order_id: order.id,
+          jenis: "serah_hasil",
+          phone_override: noWa.trim() || skmSelesai?.no_hp || "",
+          lampiran_pdf: true,
+        },
+      });
+      setHasilWa(res);
+      toast.success(`PDF hasil terkirim ke WhatsApp (${res.tujuan_samar})`);
+    } catch (err) {
+      toast.error(err?.message || "Gagal mengirim PDF hasil via WhatsApp Gateway");
+    } finally {
+      setWaBusy(false);
     }
   }
 
@@ -159,6 +204,50 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
               {order?.no_lab} · {order?.nama_pasien}
             </DialogDescription>
           </DialogHeader>
+          <div className="space-y-2.5 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-[12.5px] text-emerald-950">
+            <p className="font-semibold">WhatsApp Gateway (PDF Hasil Lab)</p>
+            {hasilWa?.dikirim ? (
+              <p className="text-[12px] text-emerald-900">
+                PDF hasil & notifikasi otomatis sudah terkirim ke <b>{hasilWa.tujuan_samar}</b>.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {hasilWa?.pesan ? (
+                  <p className="text-[11.5px] text-amber-900">
+                    Pengiriman otomatis belum berhasil: {hasilWa.pesan}
+                  </p>
+                ) : (
+                  <p className="text-[12px] text-emerald-900/80">
+                    Kirim berkas PDF hasil pemeriksaan langsung ke WhatsApp pasien tanpa membuka
+                    WhatsApp Web.
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    className="h-8 max-w-[190px] bg-white text-[12px]"
+                    value={noWa || skmSelesai.no_hp || ""}
+                    placeholder="0812xxxxxxxx"
+                    onChange={(e) => setNoWa(e.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-8 gap-1.5 bg-emerald-700 hover:bg-emerald-800"
+                    disabled={waBusy}
+                    onClick={kirimUlangWa}
+                  >
+                    {waBusy ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <MessageCircle className="h-3.5 w-3.5" />
+                    )}
+                    Kirim PDF via WA
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="space-y-2.5 rounded-lg border border-sky-200 bg-sky-50/70 p-3 text-[12.5px] text-sky-950">
             <p className="font-semibold">Ajak pasien mengisi Survei Kepuasan (SKM)</p>
             {skmSelesai.sudah_isi ? (
@@ -247,7 +336,14 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
               </Select>
             </Field>
             <Field label="Media penyerahan" required hint={PETUNJUK_MEDIA[media]}>
-              <Select value={media} onChange={(e) => setMedia(e.target.value)}>
+              <Select
+                value={media}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setMedia(val);
+                  if (val === "whatsapp") setKirimWaSekarang(true);
+                }}
+              >
                 {MEDIA_SERAH.map((m) => (
                   <option key={m.value} value={m.value}>
                     {m.label}
@@ -255,6 +351,33 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
                 ))}
               </Select>
             </Field>
+          </div>
+
+          <div className="space-y-2 rounded-lg border border-emerald-200/80 bg-emerald-50/40 p-2.5">
+            <label className="flex cursor-pointer items-start gap-2 text-[12px]">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 accent-emerald-700"
+                checked={kirimWaSekarang}
+                onChange={(e) => setKirimWaSekarang(e.target.checked)}
+              />
+              <span>
+                <b className="text-foreground">Kirim PDF hasil via WhatsApp Gateway sekarang</b>
+                <span className="block text-[11px] text-muted-foreground">
+                  Otomatis melampirkan PDF hasil lab resmi (+ link SKM bila aktif di Pengaturan WA).
+                </span>
+              </span>
+            </label>
+            {kirimWaSekarang || media === "whatsapp" ? (
+              <Field label="No. WhatsApp tujuan">
+                <Input
+                  value={noWa}
+                  maxLength={30}
+                  placeholder="0812xxxxxxxx (diambil otomatis dari data pasien)"
+                  onChange={(e) => setNoWa(e.target.value)}
+                />
+              </Field>
+            ) : null}
           </div>
 
           {bukanPasien ? (

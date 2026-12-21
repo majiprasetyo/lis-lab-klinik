@@ -9,7 +9,7 @@ import { Field, Input, Select } from "@/components/common/Field";
 import { PrintArea } from "@/components/common/PrintArea";
 import { Button } from "@/components/ui/button";
 import { ImporHasilAlat } from "@/components/hasil/ImporHasilAlat";
-import { daftarAktif } from "@/lib/lab-api";
+import { daftarAktifPerBatch, daftarAktifSemua } from "@/lib/lab-api";
 import { formatJamMenit, formatTanggal, formatTanggalWaktu, hariIniJakarta } from "@/lib/format";
 import { urutkanOrder } from "@/lib/order-meta";
 import { namaBersapaan } from "@/lib/pasien";
@@ -63,6 +63,12 @@ function geser(tgl, hari) {
 /** Pilihan bagian terakhir diingat per pengguna (analis hematologi tidak perlu memilih ulang). */
 function kunciBagian(user) {
   return `lis.worklist.bagian.${user?.email || "anon"}`;
+}
+
+function normJenis(v) {
+  return String(v || "")
+    .trim()
+    .toLowerCase();
 }
 
 function waktuSingkat(iso) {
@@ -159,16 +165,18 @@ function WorklistPage() {
     try {
       // Order dalam rentang tanggal + order lama yang belum selesai (agar pekerjaan tertunda
       // tidak tersembunyi oleh rentang tanggal; hanya tampil di tab yang belum selesai).
+      // Memakai paginasi penuh + batching order_id agar OrderItem/Specimen/Result hari ini
+      // tidak pernah terpotong batas limit saat volume order 7 hari + tertunda tinggi.
       const [dalamRentang, tertunda] = await Promise.all([
-        daftarAktif(
+        daftarAktifSemua(
           "Order",
-          { tgl_order: { $gte: from, $lte: to } },
-          { sort: "-tgl_permintaan", limit: 300 }
+          { tgl_order: { $gte: from, $lte: to }, status: { $ne: "batal" } },
+          { sort: "-tgl_permintaan", limit: 1000 }
         ),
-        daftarAktif(
+        daftarAktifSemua(
           "Order",
           { tgl_order: { $lt: from }, status: { $in: STATUS_ORDER_TERBUKA } },
-          { sort: "-tgl_permintaan", limit: 300 }
+          { sort: "-tgl_permintaan", limit: 1000 }
         ).catch(() => []),
       ]);
       const orders = [
@@ -183,13 +191,13 @@ function WorklistPage() {
         return;
       }
       const [items, specimens, results] = await Promise.all([
-        daftarAktif("OrderItem", { order_id: { $in: ids } }, { sort: "bagian", limit: 1000 }),
-        daftarAktif("Specimen", { order_id: { $in: ids } }, { sort: "created_date", limit: 1000 }),
-        daftarAktif("Result", { order_id: { $in: ids } }, { sort: "-versi", limit: 1000 }),
+        daftarAktifPerBatch("OrderItem", "order_id", ids, { sort: "bagian", limit: 2000 }),
+        daftarAktifPerBatch("Specimen", "order_id", ids, { sort: "-created_date", limit: 2000 }),
+        daftarAktifPerBatch("Result", "order_id", ids, { sort: "-versi", limit: 2000 }),
       ]);
       const kode = [...new Set(items.map((i) => i.test_kode).filter(Boolean))];
       const daftarTes = kode.length
-        ? await daftarAktif("Test", { kode: { $in: kode } }, { limit: 1000 }).catch(() => [])
+        ? await daftarAktifPerBatch("Test", "kode", kode, { limit: 1000 }).catch(() => [])
         : [];
       const petaTes = Object.fromEntries(daftarTes.map((t) => [t.kode, t]));
 
@@ -204,26 +212,22 @@ function WorklistPage() {
       const paket = orders
         .map((order) => {
           const diterima = specimens.filter(
-            (s) =>
-              s.order_id === order.id &&
-              (s.status === "diterima" || s.status === "dibuang" || s.status === "sudah_diambil")
+            (s) => s.order_id === order.id && (s.status === "diterima" || s.status === "dibuang")
           );
-          const jenisTerima = new Set(diterima.map((s) => s.jenis_spesimen));
+          const jenisTerima = new Set(diterima.map((s) => normJenis(s.jenis_spesimen)).filter(Boolean));
           // Pemeriksaan langsung (tanpa spesimen) siap dikerjakan begitu order dibayar.
           const siapLangsung = STATUS_SIAP_PERIKSA.includes(order.status);
           const milik = items
-            .filter(
-              (i) =>
-                i.order_id === order.id &&
-                (tanpaSpesimen(i.jenis_spesimen)
-                  ? siapLangsung
-                  : jenisTerima.has(i.jenis_spesimen) ||
-                    (!i.jenis_spesimen && jenisTerima.size > 0))
-            )
+            .filter((i) => {
+              if (i.order_id !== order.id) return false;
+              if (tanpaSpesimen(i.jenis_spesimen)) return siapLangsung;
+              const jenisItem = normJenis(i.jenis_spesimen);
+              return jenisItem ? jenisTerima.has(jenisItem) : jenisTerima.size > 0;
+            })
             .sort(urutItem(petaTes));
           if (!milik.length) return null;
           const waktuTerima = diterima
-            .map((s) => s.waktu_terima || s.waktu_ambil)
+            .map((s) => s.waktu_terima)
             .filter(Boolean)
             .sort()[0];
           return { ...order, daftarItem: milik, hasilMap, waktuTerima: waktuTerima || "" };
@@ -447,7 +451,7 @@ function WorklistPage() {
     <div>
       <PageHeader
         title="Worklist Hasil"
-        description="Spesimen yang sudah disampling dan pemeriksaan langsung yang sudah dibayar. Cito tampil paling atas."
+        description="Spesimen yang sudah diterima dan pemeriksaan langsung yang sudah dibayar. Cito tampil paling atas."
         actions={
           bolehInput ? (
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setImpor(true)}>
@@ -534,11 +538,11 @@ function WorklistPage() {
           )}
           exportName="worklist-hasil"
           emptyTitle="Tidak ada pemeriksaan"
-          emptyText="Coba ubah rentang tanggal, bagian, atau tab. Worklist memuat order yang spesimennya sudah disampling, atau pemeriksaan langsung yang sudah dibayar."
+          emptyText="Coba ubah rentang tanggal, bagian, atau tab. Worklist memuat order yang spesimennya sudah diterima, atau pemeriksaan langsung yang sudah dibayar."
         />
       </div>
       <p className="mt-1.5 text-[11px] text-muted-foreground">
-        Angka pada tab = jumlah order. TAT dihitung sejak sampling spesimen: kuning ≥ 75% target,
+        Angka pada tab = jumlah order. TAT dihitung sejak spesimen diterima: kuning ≥ 75% target,
         merah melewati target (bawaan cito 60 mnt, rutin 180 mnt bila master tes belum mengisi
         target).
       </p>

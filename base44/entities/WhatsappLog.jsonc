@@ -1,0 +1,77 @@
+{
+  "name": "WhatsappLog",
+  "type": "object",
+  // Riwayat pengiriman pesan & PDF hasil melalui WhatsApp Gateway (oxidezap/whatsapp-rust).
+  // Nomor tujuan disimpan tersamar agar privasi pasien tetap terjaga.
+  "properties": {
+    "waktu": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu pengiriman"
+    },
+    "order_id": {
+      "type": "string",
+      "title": "ID order terkait (opsional)"
+    },
+    "no_lab": {
+      "type": "string",
+      "title": "No. laboratorium terkait"
+    },
+    "jenis": {
+      "type": "string",
+      "enum": ["hasil_valid", "serah_hasil", "manual", "tes"],
+      "title": "Jenis notifikasi"
+    },
+    "pemicu": {
+      "type": "string",
+      "enum": ["otomatis", "manual"],
+      "title": "Pemicu pengiriman"
+    },
+    "tujuan_samar": {
+      "type": "string",
+      "title": "Nomor tujuan (tersamar)"
+    },
+    "lampiran_pdf": {
+      "type": "boolean",
+      "default": false,
+      "title": "Menyertakan lampiran PDF hasil"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["terkirim", "gagal"],
+      "title": "Status pengiriman"
+    },
+    "message_id": {
+      "type": "string",
+      "title": "ID pesan WhatsApp"
+    },
+    "pesan_galat": {
+      "type": "string",
+      "title": "Keterangan galat (bila gagal)"
+    },
+    "pengirim_email": {
+      "type": "string",
+      "title": "Email petugas / pemicu"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    }
+  },
+  "required": ["waktu", "jenis", "pemicu", "status"],
+  "rls": {
+    "read": {
+      "$or": [
+        { "user_condition": { "role": "admin" } },
+        { "user_condition": { "data.lab_role": "admin" } },
+        { "user_condition": { "data.lab_role": "mutu" } },
+        { "user_condition": { "data.lab_role": "pendaftaran" } },
+        { "user_condition": { "data.lab_role": "pimpinan" } }
+      ]
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}
