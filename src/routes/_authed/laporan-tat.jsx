@@ -140,7 +140,7 @@ function LaporanTatPage() {
     <div>
       <PageHeader
         title="Laporan Waktu Tunggu (TAT)"
-        description="Menit dari penerimaan spesimen sampai hasil divalidasi, dibandingkan target TAT master pemeriksaan"
+        description="Menit dari sampling spesimen sampai hasil divalidasi, dibandingkan target TAT master pemeriksaan"
         actions={
           <Button
             size="sm"

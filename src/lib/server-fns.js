@@ -34,12 +34,7 @@ import {
 import {
   ambilUlangSpesimen,
   simpanPenyimpanan,
-  modePenerimaan,
   simpanSampling,
-  tandaiDibuang,
-  terimaSpesimen,
-  terimaSpesimenTertunda,
-  tolakSpesimen,
 } from "@/lib/spesimen.server";
 import {
   daftarValidasi,
@@ -554,36 +549,6 @@ export const simpanSamplingFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => simpanSampling(context.getBase44(), data));
 
-export const modePenerimaanFn = createServerFn({ method: "GET" })
-  .middleware([requireUser])
-  .handler(async ({ context }) => modePenerimaan(context.getBase44()));
-
-export const terimaSpesimenTertundaFn = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .handler(async ({ context }) => terimaSpesimenTertunda(context.getBase44()));
-
-export const terimaSpesimenFn = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .validator(
-    z.object({
-      id: z.string().min(1),
-      kondisi: z.enum(["baik", "tidak_baik"]),
-      catatan_kondisi: z.string().max(500).optional(),
-    })
-  )
-  .handler(async ({ data, context }) => terimaSpesimen(context.getBase44(), data));
-
-export const tolakSpesimenFn = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .validator(
-    z.object({
-      id: z.string().min(1),
-      alasan_tolak: z.string().min(1).max(200),
-      catatan_tolak: z.string().min(1).max(500),
-    })
-  )
-  .handler(async ({ data, context }) => tolakSpesimen(context.getBase44(), data));
-
 export const ambilUlangFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ id: z.string().min(1) }))
@@ -599,11 +564,6 @@ export const simpanPenyimpananFn = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => simpanPenyimpanan(context.getBase44(), data));
-
-export const tandaiDibuangFn = createServerFn({ method: "POST" })
-  .middleware([requireUser])
-  .validator(z.object({ id: z.string().min(1) }))
-  .handler(async ({ data, context }) => tandaiDibuang(context.getBase44(), data));
 
 // ——— Hasil pemeriksaan: input, verifikasi, validasi, koreksi, lapor kritis ———
 

@@ -37,13 +37,14 @@ export async function laporanTat(base44, { from, to }) {
   const petaOrder = new Map(daftar(orders).map((o) => [o.id, o]));
   const petaTest = Object.fromEntries(daftar(tests).map((t) => [t.kode, t]));
 
-  // Waktu terima spesimen paling awal per order (spesimen yang benar-benar diterima).
+  // Waktu mulai TAT paling awal per order (waktu sampling / terima spesimen).
   const terima = new Map();
   daftar(specimens).forEach((s) => {
-    if (!s.waktu_terima) return;
+    const mulai = s.waktu_terima || s.waktu_ambil;
+    if (!mulai) return;
     if (s.status === "ditolak") return;
     const ada = terima.get(s.order_id);
-    if (!ada || String(s.waktu_terima) < String(ada)) terima.set(s.order_id, s.waktu_terima);
+    if (!ada || String(mulai) < String(ada)) terima.set(s.order_id, mulai);
   });
 
   const rows = hasil

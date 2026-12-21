@@ -13,7 +13,6 @@ import {
   Users,
   Droplets,
   Barcode,
-  PackageCheck,
   Package,
   Handshake,
   Timer,
@@ -117,13 +116,6 @@ export const NAV_ITEMS = [
     to: "/sampling",
     label: "Sampling",
     icon: Droplets,
-    visible: canHandleSpecimen,
-    grup: "Pelayanan Lab",
-  },
-  {
-    to: "/penerimaan",
-    label: "Penerimaan Spesimen",
-    icon: PackageCheck,
     visible: canHandleSpecimen,
     grup: "Pelayanan Lab",
   },
@@ -477,11 +469,8 @@ export const NAV_ITEMS = [
   },
 ];
 
-export function navUntuk(user, { terimaOtomatis = false } = {}) {
-  return NAV_ITEMS.filter((item) => (item.visible ? item.visible(user) : true)).map((item) =>
-    // Penerimaan dicatat di buku ekspedisi: halaman tinggal untuk tolak, rekap & pemusnahan.
-    terimaOtomatis && item.to === "/penerimaan" ? { ...item, label: "Penolakan Spesimen" } : item
-  );
+export function navUntuk(user) {
+  return NAV_ITEMS.filter((item) => (item.visible ? item.visible(user) : true));
 }
 
 /**

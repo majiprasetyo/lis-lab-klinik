@@ -245,7 +245,7 @@ export async function muatHasilKerja(base44, { order_id }) {
   );
   const terima = new Set(
     daftar(specimens)
-      .filter((s) => s.status === "diterima" || s.status === "dibuang")
+      .filter((s) => s.status === "diterima" || s.status === "dibuang" || s.status === "sudah_diambil")
       .map((s) => s.jenis_spesimen)
   );
   const petaLaporan = new Map(daftar(laporan).map((l) => [l.result_id, l]));
