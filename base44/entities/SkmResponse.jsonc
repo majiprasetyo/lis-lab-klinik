@@ -1,0 +1,96 @@
+{
+  "name": "SkmResponse",
+  "type": "object",
+  // Respon kuesioner Survei Kepuasan Masyarakat (SKM) sesuai Permenpan RB No. 14 Tahun 2017.
+  // Ditulis server lewat fungsi publik tervalidasi (kirimSkmFn); dibaca staf mutu/pimpinan/admin.
+  "properties": {
+    "waktu_survei": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Waktu pengisian survei"
+    },
+    "tanggal": {
+      "type": "string",
+      "format": "date",
+      "title": "Tanggal survei (WIB)"
+    },
+    "jam_survei": {
+      "type": "string",
+      "title": "Rentang jam survei (WIB)"
+    },
+    "order_id": {
+      "type": "string",
+      "title": "ID order terkait (opsional)"
+    },
+    "no_lab": {
+      "type": "string",
+      "title": "No. laboratorium terkait (opsional)"
+    },
+    "sumber": {
+      "type": "string",
+      "title": "Kanal pengisian (wa, verifikasi, kiosk, qr_umum)"
+    },
+    "jenis_kelamin": {
+      "type": "string",
+      "enum": ["L", "P"],
+      "title": "Jenis kelamin responden"
+    },
+    "usia": {
+      "type": "number",
+      "title": "Usia responden (tahun)"
+    },
+    "pendidikan": {
+      "type": "string",
+      "enum": ["SD", "SMP", "SMA", "DIII", "S1", "S2", "S3"],
+      "title": "Pendidikan terakhir"
+    },
+    "pekerjaan": {
+      "type": "string",
+      "enum": ["PNS", "TNI", "POLRI", "SWASTA", "WIRAUSAHA", "LAINNYA"],
+      "title": "Pekerjaan utama"
+    },
+    "pekerjaan_lainnya": {
+      "type": "string",
+      "title": "Keterangan pekerjaan lainnya"
+    },
+    "jenis_layanan": {
+      "type": "string",
+      "title": "Jenis layanan yang diterima"
+    },
+    "u1": { "type": "number", "title": "U1 Persyaratan (1-4)" },
+    "u2": { "type": "number", "title": "U2 Sistem, Mekanisme, dan Prosedur (1-4)" },
+    "u3": { "type": "number", "title": "U3 Waktu Penyelesaian (1-4)" },
+    "u4": { "type": "number", "title": "U4 Biaya/Tarif (1-4)" },
+    "u5": { "type": "number", "title": "U5 Produk Spesifikasi Jenis Pelayanan (1-4)" },
+    "u6": { "type": "number", "title": "U6 Kompetensi Pelaksana (1-4)" },
+    "u7": { "type": "number", "title": "U7 Perilaku Pelaksana (1-4)" },
+    "u8": { "type": "number", "title": "U8 Penanganan Pengaduan, Saran dan Masukan (1-4)" },
+    "u9": { "type": "number", "title": "U9 Sarana dan Prasarana (1-4)" },
+    "saran": {
+      "type": "string",
+      "title": "Pendapat, saran, kritik, dan apresiasi responden"
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "default": false,
+      "title": "Ditandai terhapus"
+    }
+  },
+  "required": ["waktu_survei", "tanggal", "u1", "u2", "u3", "u4", "u5", "u6", "u7", "u8", "u9"],
+  "rls": {
+    "read": {
+      "$or": [
+        { "user_condition": { "role": "admin" } },
+        { "user_condition": { "data.lab_role": "admin" } },
+        { "user_condition": { "data.lab_role": "mutu" } },
+        { "user_condition": { "data.lab_role": "pimpinan" } },
+        { "user_condition": { "data.lab_role": "validator" } },
+        { "user_condition": { "data.lab_role": "analis" } },
+        { "user_condition": { "data.lab_role": "pendaftaran" } }
+      ]
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

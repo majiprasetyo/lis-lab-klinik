@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, Handshake, Loader2 } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Copy,
+  Handshake,
+  Loader2,
+  MessageCircle,
+} from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import {
   Dialog,
@@ -14,8 +21,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/common/Field";
 import QuickTextTextarea from "@/components/quicktext/QuickTextTextarea";
-import { serahkanHasilFn } from "@/lib/server-fns";
+import { serahkanHasilFn, siapkanTautanSkmFn } from "@/lib/server-fns";
 import { HUBUNGAN_SERAH, IDENTITAS_SERAH, LABEL_IDENTITAS, MEDIA_SERAH } from "@/lib/serah";
+import { tautanWaSkm } from "@/lib/skm";
 import { samarkanNomor } from "@/lib/nik-samar";
 import { formatTanggal } from "@/lib/format";
 import { metaBayar } from "@/lib/kasir";
@@ -47,7 +55,9 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
   const [idPenerima, setIdPenerima] = useState("");
   const [busy, setBusy] = useState(false);
   const [nik, setNik] = useState("");
+  const [skmSelesai, setSkmSelesai] = useState(null);
   const simpan = useServerFn(serahkanHasilFn);
+  const siapkanSkm = useServerFn(siapkanTautanSkmFn);
   const bukanPasien = hubungan !== "pasien_sendiri";
 
   useEffect(() => {
@@ -59,6 +69,7 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
     setCatatan("");
     setIdPenerima("");
     setNik("");
+    setSkmSelesai(null);
     if (!order?.patient_id) return;
     let batal = false;
     base44.entities.Patient.get(order.patient_id)
@@ -98,7 +109,14 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
       });
       toast.success("Hasil diserahkan dan tercatat");
       onSaved?.();
-      onOpenChange(false);
+      try {
+        const info = await siapkanSkm({ data: { order_id: order.id } });
+        const origin = typeof window !== "undefined" ? window.location.origin : "";
+        const urlSkm = `${origin}/skm?k=${encodeURIComponent(info.token)}&s=wa`;
+        setSkmSelesai({ ...info, urlSkm });
+      } catch {
+        onOpenChange(false);
+      }
     } catch (err) {
       toast.error(err?.message || "Gagal menyimpan serah hasil");
     } finally {
@@ -106,10 +124,84 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
     }
   }
 
+  async function salinTautanSkm() {
+    if (!skmSelesai?.urlSkm) return;
+    try {
+      await navigator.clipboard.writeText(skmSelesai.urlSkm);
+      toast.success("Tautan SKM disalin.");
+    } catch {
+      toast.error("Gagal menyalin tautan.");
+    }
+  }
+
   const valid =
     nama.trim().length > 0 &&
     dicek.length === 2 &&
     (hubungan !== "keluarga" || idPenerima.trim().length > 0);
+
+  if (skmSelesai) {
+    const waUrl = tautanWaSkm({
+      noHp: skmSelesai.no_hp,
+      namaPasien: skmSelesai.nama_pasien,
+      noLab: skmSelesai.no_lab,
+      urlSkm: skmSelesai.urlSkm,
+      namaLab: skmSelesai.nama_lab,
+    });
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-[460px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-emerald-800">
+              <CheckCircle2 className="h-5 w-5" />
+              Hasil diserahkan & tercatat
+            </DialogTitle>
+            <DialogDescription>
+              {order?.no_lab} · {order?.nama_pasien}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2.5 rounded-lg border border-sky-200 bg-sky-50/70 p-3 text-[12.5px] text-sky-950">
+            <p className="font-semibold">Ajak pasien mengisi Survei Kepuasan (SKM)</p>
+            {skmSelesai.sudah_isi ? (
+              <p className="text-emerald-800">
+                Pasien sudah mengisi survei kepuasan untuk kunjungan ini.
+              </p>
+            ) : (
+              <>
+                <p className="text-[12px] text-sky-900/80">
+                  Profil dasar pasien (jenis kelamin, usia, layanan) otomatis terisi dari tautan
+                  ini — cukup 1 klik kirim lewat WhatsApp.
+                  {skmSelesai.no_hp ? ` Nomor HP: ${skmSelesai.no_hp}.` : ""}
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button asChild size="sm" className="gap-1.5 bg-emerald-600 hover:bg-emerald-700">
+                    <a href={waUrl} target="_blank" rel="noopener noreferrer">
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      Kirim Link SKM via WA
+                    </a>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5 bg-white"
+                    onClick={salinTautanSkm}
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Salin link
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+          <DialogFooter>
+            <Button size="sm" onClick={() => onOpenChange(false)}>
+              Selesai
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

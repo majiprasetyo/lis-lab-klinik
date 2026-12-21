@@ -112,6 +112,14 @@ export function canLihatMutu(user) {
   return isAdmin(user) || ["analis", "mutu", "validator", "pimpinan"].includes(user?.lab_role);
 }
 
+/** Melihat rekap & publikasi Survei Kepuasan Masyarakat (SKM / IKM). */
+export function canLihatSkm(user) {
+  return (
+    isAdmin(user) ||
+    ["mutu", "pimpinan", "validator", "pendaftaran", "analis"].includes(user?.lab_role)
+  );
+}
+
 /** Input QC harian dan tindakan perbaikan. */
 export function canInputQc(user) {
   return isAdmin(user) || ["analis", "mutu"].includes(user?.lab_role);

@@ -63,6 +63,7 @@ import {
   canValidasiHasil,
   canViewAudit,
   canLihatMutu,
+  canLihatSkm,
   canLihatFasilitas,
   canLihatInsiden,
   canManageSatusehat,
@@ -308,6 +309,13 @@ export const NAV_ITEMS = [
     label: "Keluhan Pelanggan",
     icon: MessagesSquare,
     visible: canLihatMutu,
+    grup: "Mutu & Keselamatan",
+  },
+  {
+    to: "/skm-rekap",
+    label: "Survei Kepuasan (SKM)",
+    icon: ClipboardCheck,
+    visible: canLihatSkm,
     grup: "Mutu & Keselamatan",
   },
   {
