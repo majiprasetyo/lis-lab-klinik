@@ -2,6 +2,7 @@
 // pratinjau, pengiriman per order, koreksi, dan ringkasan halaman.
 import { tanpaSpesimen } from "@/lib/spesimen";
 import { auditedWrite } from "@/lib/lab.server";
+import { bolehAutoKirimSatusehat, buatAntreanBerurutan } from "@/lib/bridging-auto";
 import { BAWAAN_SATUSEHAT as BAWAAN_URL, LABEL_LINGKUNGAN as LABEL, LABEL_STATUS_KIRIM } from "@/lib/satusehat";
 import {
   bacaPengaturan,
@@ -37,6 +38,8 @@ import {
 
 export { statusKredensial };
 
+const antreanSatusehat = buatAntreanBerurutan(300);
+
 function tanpaGarisMiring(url) {
   return teks(url).replace(/\/+$/, "");
 }
@@ -64,6 +67,10 @@ export async function simpanPengaturanSatusehat(base44, data) {
     throw new Error("URL auth dan URL FHIR harus diawali https://");
   }
 
+  const izinProduction = data.izin_production === true;
+  const autoValidasi =
+    data.auto_validasi === true && !(lingkungan === "production" && !izinProduction);
+
   const payload = {
     kunci: "laboratorium",
     satusehat_lingkungan: lingkungan,
@@ -71,7 +78,8 @@ export async function simpanPengaturanSatusehat(base44, data) {
     satusehat_fhir_url: fhirUrl,
     satusehat_location_id: teks(data.location_id),
     satusehat_location_nama: teks(data.location_nama),
-    satusehat_izin_production: data.izin_production === true,
+    satusehat_izin_production: izinProduction,
+    satusehat_auto_validasi: autoValidasi,
   };
 
   const ada = await bacaPengaturan(base44);
@@ -647,14 +655,20 @@ export const MAKS_PER_BATCH = 10;
  * paling banyak MAKS_PER_BATCH resource dikirim per panggilan (lanjutkan dengan
  * `batch: true` sampai `sisa` = 0).
  */
-export async function kirimOrder(base44, { order_id, konfirmasi, lanjutkan_gagal, batch }) {
-  const me = await base44.auth.me();
-  wajibAdmin(me);
+export async function kirimOrder(
+  base44,
+  { order_id, konfirmasi, lanjutkan_gagal, batch, otomatis = false, me: meOverride = null }
+) {
+  const me = meOverride || (await base44.auth.me());
+  if (!otomatis) wajibAdmin(me);
 
   const d = await susunData(base44, order_id);
   if (!d.order) throw new Error("Order tidak ditemukan");
   const { order, pengaturan, submission } = d;
 
+  if (otomatis && !pengaturan.auto_validasi) {
+    throw new Error("Pengiriman otomatis SATUSEHAT tidak aktif.");
+  }
   if (pengaturan.lingkungan === "production" && !pengaturan.izin_production) {
     throw new Error(
       "Pengiriman ke Production diblokir: saklar izin kirim data pasien ke Production masih mati."
@@ -978,6 +992,52 @@ export async function kirimOrder(base44, { order_id, konfirmasi, lanjutkan_gagal
         ? "Seluruh resource berhasil dikirim ke SATUSEHAT."
         : pesanError || `${sisa} resource belum berhasil dikirim.`,
   };
+}
+
+/**
+ * Pemicu aman pengiriman otomatis ke SATUSEHAT di latar belakang saat seluruh hasil order
+ * selesai divalidasi (`status === "selesai"`). Menghormati saklar izin Production, kelengkapan
+ * syarat FHIR (IHS/LOINC/Location), dan antrean berurutan; tidak pernah menggagalkan validasi.
+ */
+export async function picuSatusehatOtomatisOrder(base44, { order_id, me = null } = {}) {
+  if (!order_id) return { dikirim: false, alasan: "order_id_kosong" };
+  return antreanSatusehat(order_id, async () => {
+    try {
+      const d = await susunData(base44, order_id);
+      if (
+        !bolehAutoKirimSatusehat({
+          order: d?.order,
+          pengaturan: d?.pengaturan,
+          submission: d?.submission,
+          kurang: d?.kurang,
+        })
+      ) {
+        return { dikirim: false, alasan: "tidak_memenuhi_syarat" };
+      }
+
+      let terakhir = null;
+      for (let i = 0; i < 10; i++) {
+        terakhir = await kirimOrder(base44, {
+          order_id,
+          konfirmasi: d.order.no_lab,
+          lanjutkan_gagal: true,
+          batch: i > 0,
+          otomatis: true,
+          me,
+        });
+        if (!terakhir || terakhir.sisa === 0 || terakhir.gagal > 0 || terakhir.status === "terkirim") {
+          break;
+        }
+      }
+      return { dikirim: true, status: terakhir?.status || "" };
+    } catch (e) {
+      return {
+        dikirim: false,
+        alasan: "gagal",
+        pesan: e?.message || "Gagal auto-kirim SATUSEHAT",
+      };
+    }
+  });
 }
 
 /** Tandai salah kirim: PUT entered-in-error pada DiagnosticReport, Observation, dan ServiceRequest. */

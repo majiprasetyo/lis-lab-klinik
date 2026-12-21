@@ -5,6 +5,7 @@ import { CheckCircle2, Loader2, PlugZap, Save, XCircle } from "lucide-react";
 import { Panel } from "@/components/common/Panel";
 import { Field, Input, Select } from "@/components/common/Field";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { daftarAktif } from "@/lib/lab-api";
 import { cekPesertaPcareFn, simpanData, statusPcareFn } from "@/lib/server-fns";
@@ -32,6 +33,7 @@ export function PcareSettingsCard() {
   const [setting, setSetting] = useState(null);
   const [daftar, setDaftar] = useState({
     pcare_mode: "development",
+    pcare_auto_validasi: false,
     kd_poli_pcare: "",
     kd_tkp_pcare: "10",
     kd_dokter_pcare: "",
@@ -53,6 +55,7 @@ export function PcareSettingsCard() {
       setSetting(rec);
       setDaftar({
         pcare_mode: rec?.pcare_mode || "development",
+        pcare_auto_validasi: rec?.pcare_auto_validasi === true,
         kd_poli_pcare: rec?.kd_poli_pcare || "",
         kd_tkp_pcare: rec?.kd_tkp_pcare || "10",
         kd_dokter_pcare: rec?.kd_dokter_pcare || "",
@@ -228,6 +231,22 @@ export function PcareSettingsCard() {
                   </Select>
                 </div>
               </Field>
+            </div>
+            <div className="flex items-start gap-2.5 rounded border border-border bg-muted/30 px-2.5 py-2">
+              <Switch
+                checked={daftar.pcare_auto_validasi === true}
+                onCheckedChange={(v) => ubah("pcare_auto_validasi", Boolean(v))}
+              />
+              <div className="min-w-0">
+                <p className="text-[12px] font-semibold text-foreground">
+                  Kirim otomatis ke PCare saat order BPJS selesai divalidasi
+                </p>
+                <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                  Bawaan mati. Bila aktif, order BPJS yang seluruh hasilnya selesai divalidasi akan
+                  otomatis dikirim ke PCare di latar belakang. Order yang gagal tetap bisa dilihat
+                  &amp; dikirim ulang di Antrean Kirim PCare.
+                </p>
+              </div>
             </div>
             <Button
               type="button"
