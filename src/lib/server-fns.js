@@ -45,6 +45,7 @@ import {
   muatHasilKerja,
   simpanHasil,
   validasiHasil,
+  validasiMassalNormal,
   verifikasiHasil,
 } from "@/lib/hasil.server";
 import { catatCetak, muatCetak, verifikasiCetak } from "@/lib/cetak.server";
@@ -624,6 +625,11 @@ export const validasiHasilFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ order_id: z.string().min(1) }))
   .handler(async ({ data, context }) => validasiHasil(context.getBase44(), data));
+
+export const validasiMassalNormalFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ order_ids: z.array(z.string().min(1)).min(1).max(100) }))
+  .handler(async ({ data, context }) => validasiMassalNormal(context.getBase44(), data));
 
 export const daftarValidasiFn = createServerFn({ method: "GET" })
   .middleware([requireUser])

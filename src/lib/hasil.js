@@ -219,6 +219,59 @@ export function deltaSignifikan(persen) {
   return persen !== null && Math.abs(persen) > 50;
 }
 
+const POLA_KUALITATIF_ABNORMAL =
+  /\b(positif|reaktif|keruh|abnormal|tidak normal|buta warna)\b/i;
+
+/**
+ * Apakah nilai teks kualitatif mengindikasikan hasil abnormal (meski tidak masuk nilai kritis),
+ * misalnya Positif, Reaktif, Trace, +, ++, +++, Keruh, atau Abnormal.
+ */
+export function isKualitatifAbnormal(nilaiTeks) {
+  const t = String(nilaiTeks ?? "").trim();
+  if (!t) return false;
+  const peringkat = urutKualitatif(t);
+  if (peringkat !== null) return peringkat > 0;
+  return POLA_KUALITATIF_ABNORMAL.test(t);
+}
+
+/**
+ * Ringkasan hasil berstatus "diverifikasi" pada satu order untuk keputusan validasi:
+ * - `kritis`: nilai kritis (`is_kritis` atau flag LL/HH/kritis)
+ * - `abnormal`: flag di luar N (L/H) atau kualitatif positif/reaktif/+/keruh
+ * - `delta`: perubahan >50% dibanding hasil sebelumnya pasien (delta check)
+ * - `semuaNormal`: ada hasil terverifikasi dan 0 kritis, 0 abnormal, 0 delta signifikan
+ */
+export function ringkasValidasiOrder(items = []) {
+  const target = items.filter((i) => i?.hasil?.status === "diverifikasi");
+  const kritis = [];
+  const abnormal = [];
+  const delta = [];
+
+  for (const it of target) {
+    const h = it.hasil;
+    if (h.is_kritis || isKritisFlag(h.flag)) {
+      kritis.push(it);
+      continue;
+    }
+    if ((h.flag && h.flag !== "N") || isKualitatifAbnormal(h.nilai_teks)) {
+      abnormal.push(it);
+      continue;
+    }
+    const persen = deltaPersen(it.sebelumnya?.nilai_angka, h.nilai_angka);
+    if (deltaSignifikan(persen)) {
+      delta.push(it);
+    }
+  }
+
+  return {
+    target,
+    kritis,
+    abnormal,
+    delta,
+    semuaNormal: target.length > 0 && !kritis.length && !abnormal.length && !delta.length,
+  };
+}
+
 /** Nilai hasil dalam teks, sesuai tipe (angka atau kualitatif). */
 export function teksHasil(hasil) {
   if (!hasil) return "—";
