@@ -64,6 +64,7 @@ import {
   ubahStatusAntrean,
 } from "@/lib/antrean.server";
 import { laporanTat } from "@/lib/tat.server";
+import { catatanPenerimaanSampel } from "@/lib/catatan-penerimaan.server";
 import {
   kunciLotQc,
   statusQcHariIni,
@@ -841,6 +842,11 @@ export const laporanTatFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ from: z.string().min(10).max(10), to: z.string().min(10).max(10) }))
   .handler(async ({ data, context }) => laporanTat(context.getBase44(), data));
+
+export const catatanPenerimaanSampelFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ from: z.string().min(10).max(10), to: z.string().min(10).max(10) }))
+  .handler(async ({ data, context }) => catatanPenerimaanSampel(context.getBase44(), data));
 
 export const alarmKritisFn = createServerFn({ method: "POST" })
   .middleware([requireUser])

@@ -107,6 +107,14 @@ export function canLihatTat(user) {
   return isAdmin(user) || ["mutu", "pimpinan", "validator"].includes(user?.lab_role);
 }
 
+/** Catatan penerimaan sampel (arsip spesimen untuk order yang sudah diperiksa / selesai). */
+export function canLihatCatatanPenerimaan(user) {
+  return (
+    isAdmin(user) ||
+    ["pendaftaran", "analis", "validator", "mutu", "pimpinan"].includes(user?.lab_role)
+  );
+}
+
 /** Melihat modul pemantapan mutu (QC, PME, uji banding, tindakan perbaikan). */
 export function canLihatMutu(user) {
   return isAdmin(user) || ["analis", "mutu", "validator", "pimpinan"].includes(user?.lab_role);
