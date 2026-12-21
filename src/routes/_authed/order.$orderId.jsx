@@ -4,18 +4,26 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   ArrowLeft,
+  ChevronDown,
+  ClipboardCheck,
+  Droplets,
   FileSignature,
   FileText,
   Handshake,
+  History,
   Loader2,
   Printer,
   Share2,
   ShieldCheck,
+  Stethoscope,
+  UserRound,
+  Wallet,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import { PrintArea } from "@/components/common/PrintArea";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { OrderStepper } from "@/components/order/OrderStepper";
 import { OrderInfoCards } from "@/components/order/OrderInfoCards";
 import { namaBersapaan } from "@/lib/pasien";
 import { SuratPengantarCard } from "@/components/order/SuratPengantarCard";
@@ -40,12 +48,25 @@ import { TombolSelesaikanKunjungan } from "@/components/satusehat/TombolSelesaik
 import { TombolPerbaruiDr } from "@/components/satusehat/TombolPerbaruiDr";
 import { TombolCekDr } from "@/components/satusehat/TombolCekDr";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { base44 } from "@/api/base44Client";
 import { daftarAktif } from "@/lib/lab-api";
 import { simpanData, tandaiLabelDicetakFn } from "@/lib/server-fns";
 import { useAuth } from "@/lib/AuthContext";
 import {
   canHandleSpecimen,
+  canInputHasil,
+  canKasir,
+  canKonsul,
   canManageSatusehat,
   canRegister,
   canSerahHasil,
@@ -56,12 +77,51 @@ import { spesimenBerlabel } from "@/lib/spesimen";
 import { ORDER_STATUS, metaOrder } from "@/lib/order-meta";
 import { metaBayar } from "@/lib/kasir";
 import { metaSumber } from "@/lib/konsul";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/order/$orderId")({
   component: OrderDetail,
   validateSearch: (s) => ({ konsen: s.konsen, label: s.label }),
   head: () => ({ meta: [{ title: "Detail Order · LIS Labkes Purwakarta" }] }),
 });
+
+function SkeletonDetailOrder() {
+  return (
+    <div
+      className="space-y-3"
+      aria-busy="true"
+      aria-label="Memuat detail order"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <Skeleton className="h-5 w-32 rounded-lg" />
+        <div className="flex gap-2">
+          <Skeleton className="h-8 w-28 rounded-lg" />
+          <Skeleton className="h-8 w-32 rounded-lg" />
+        </div>
+      </div>
+      <div className="space-y-1.5">
+        <Skeleton className="h-7 w-48 rounded-lg" />
+        <Skeleton className="h-4 w-72 rounded-lg" />
+      </div>
+      <Skeleton className="h-14 w-full rounded-xl" />
+      <Skeleton className="h-10 w-full max-w-xl rounded-xl" />
+      <Skeleton className="h-56 w-full rounded-xl" />
+    </div>
+  );
+}
+
+function TabBadge({ children, warn = false }) {
+  return (
+    <span
+      className={cn(
+        "tnum ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none",
+        warn ? "bg-amber-100 text-amber-800" : "bg-slate-200/80 text-slate-700",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
 
 function OrderDetail() {
   const { orderId } = Route.useParams();
@@ -95,6 +155,7 @@ function OrderDetail() {
   const [satusehatOpen, setSatusehatOpen] = useState(false);
   const [submission, setSubmission] = useState(null);
   const [dokter, setDokter] = useState([]);
+  const [tabAktif, setTabAktif] = useState("pemeriksaan");
   const sudahBuka = useRef(false);
 
   useEffect(() => {
@@ -105,7 +166,7 @@ function OrderDetail() {
     daftarAktif(
       "Test",
       { $or: [{ tes_narkoba: true }, { dasar_surat: { $exists: true } }] },
-      { limit: 500 }
+      { limit: 500 },
     )
       .then((rows) => setTestSurat(new Map(rows.map((t) => [t.kode, t]))))
       .catch(() => setTestSurat(new Map()));
@@ -116,7 +177,7 @@ function OrderDetail() {
     const rows = await daftarAktif(
       "SatusehatSubmission",
       { order_id: orderId },
-      { limit: 1 }
+      { limit: 1 },
     ).catch(() => []);
     setSubmission(rows[0] || null);
   }, [bolehSatusehat, orderId]);
@@ -134,11 +195,27 @@ function OrderDetail() {
         if (o) {
           setStatus(o.status);
           const [it, c, sp, pl, hv] = await Promise.all([
-            daftarAktif("OrderItem", { order_id: orderId }, { sort: "bagian", limit: 200 }),
+            daftarAktif(
+              "OrderItem",
+              { order_id: orderId },
+              { sort: "bagian", limit: 200 },
+            ),
             daftarAktif("Consent", { order_id: orderId }, { limit: 1 }),
-            daftarAktif("Specimen", { order_id: orderId }, { sort: "created_date", limit: 100 }),
-            daftarAktif("PrintLog", { order_id: orderId }, { sort: "waktu_cetak", limit: 100 }),
-            daftarAktif("Handover", { order_id: orderId }, { sort: "waktu_serah", limit: 20 }),
+            daftarAktif(
+              "Specimen",
+              { order_id: orderId },
+              { sort: "created_date", limit: 100 },
+            ),
+            daftarAktif(
+              "PrintLog",
+              { order_id: orderId },
+              { sort: "waktu_cetak", limit: 100 },
+            ),
+            daftarAktif(
+              "Handover",
+              { order_id: orderId },
+              { sort: "waktu_serah", limit: 20 },
+            ),
           ]);
           setItems(it);
           setConsent(c[0] || null);
@@ -150,7 +227,7 @@ function OrderDetail() {
         setLoading(false);
       }
     },
-    [orderId]
+    [orderId],
   );
 
   useEffect(() => {
@@ -165,7 +242,9 @@ function OrderDetail() {
         alive = false;
       };
     }
-    base44.integrations.Core.CreateFileSignedUrl({ file_uri: consent.tanda_tangan })
+    base44.integrations.Core.CreateFileSignedUrl({
+      file_uri: consent.tanda_tangan,
+    })
       .then((r) => {
         if (alive) setTtdUrl(r.signed_url);
       })
@@ -182,19 +261,28 @@ function OrderDetail() {
   useEffect(() => {
     // Hasil konsultasi dokter: pendaftaran yang membuka order langsung mencetak label.
     const dariKonsul = !!order?.label_perlu_cetak && boleh;
-    if ((!label && !dariKonsul) || sudahCetakOtomatis.current || loading || !order) return;
+    if (
+      (!label && !dariKonsul) ||
+      sudahCetakOtomatis.current ||
+      loading ||
+      !order
+    )
+      return;
     const daftar = spesimenBerlabel(specimens);
     if (!daftar.length) return;
     sudahCetakOtomatis.current = true;
     setCetakLabel(daftar);
     // Hapus tanda dari URL agar muat ulang halaman tidak mencetak lagi.
-    if (label) navigate({ search: (p) => ({ ...p, label: undefined }), replace: true });
-    if (dariKonsul) tandaiLabel({ data: { order_id: order.id } }).catch(() => {});
+    if (label)
+      navigate({ search: (p) => ({ ...p, label: undefined }), replace: true });
+    if (dariKonsul)
+      tandaiLabel({ data: { order_id: order.id } }).catch(() => {});
   }, [label, loading, order, specimens, navigate, boleh, tandaiLabel]);
 
   useEffect(() => {
     if (konsen && order && !sudahBuka.current) {
       sudahBuka.current = true;
+      setTabAktif("spesimen");
       setSheetKonsen(true);
     }
   }, [konsen, order]);
@@ -203,7 +291,12 @@ function OrderDetail() {
     setSavingStatus(true);
     try {
       await simpan({
-        data: { tabel: "Order", aksi: "update", id: order.id, data: { status: nilai } },
+        data: {
+          tabel: "Order",
+          aksi: "update",
+          id: order.id,
+          data: { status: nilai },
+        },
       });
       setStatus(nilai);
       toast.success("Status order diperbarui");
@@ -236,16 +329,19 @@ function OrderDetail() {
   }
 
   if (loading) {
-    return <p className="text-[13px] text-muted-foreground">Memuat detail order…</p>;
+    return <SkeletonDetailOrder />;
   }
 
   if (!order) {
     return (
       <div>
-        <Link to="/order" className="text-[12px] text-muted-foreground hover:underline">
+        <Link
+          to="/order"
+          className="text-[12px] text-muted-foreground hover:underline"
+        >
           ← Daftar kunjungan
         </Link>
-        <p className="mt-3 rounded border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
+        <p className="mt-3 rounded-xl border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">
           Order tidak ditemukan atau sudah ditandai terhapus.
         </p>
       </div>
@@ -257,139 +353,203 @@ function OrderDetail() {
   // Sebagian hasil sudah divalidasi → hasil sementara boleh dicetak (mis. kimia selesai dulu).
   const bolehSementara = !bolehCetak && !!order.hasil_sebagian;
   const jenisSurat = jenisSuratTersedia(items, testSurat);
-  const sudahTerkirim = submission && !["sebagian", "gagal"].includes(submission.status);
+  const daftarLabel = spesimenBerlabel(specimens);
+  const sudahTerkirim =
+    submission && !["sebagian", "gagal"].includes(submission.status);
   const labelKirim = sudahTerkirim
     ? `Sudah terkirim · ${formatTanggalWaktu(submission.waktu)}`
     : submission?.status === "sebagian"
       ? "Kirim ulang yang gagal"
       : "Kirim ke SATUSEHAT";
 
+  /** 1 tombol aksi utama yang paling relevan sesuai status order & peran petugas. */
+  function renderAksiUtama() {
+    if (order.status === "menunggu_bayar" && canKasir(user)) {
+      return (
+        <Button
+          asChild
+          size="sm"
+          className="h-8 gap-1.5 rounded-lg text-[12px]"
+        >
+          <Link to="/kasir/$orderId" params={{ orderId: order.id }}>
+            <Wallet className="h-3.5 w-3.5" />
+            Proses pembayaran
+          </Link>
+        </Button>
+      );
+    }
+    if (order.status === "menunggu_konsul" && canKonsul(user)) {
+      return (
+        <Button
+          asChild
+          size="sm"
+          className="h-8 gap-1.5 rounded-lg text-[12px]"
+        >
+          <Link to="/konsul/$orderId" params={{ orderId: order.id }}>
+            <Stethoscope className="h-3.5 w-3.5" />
+            Buka konsultasi
+          </Link>
+        </Button>
+      );
+    }
+    if (
+      ["terdaftar", "sampling", "perlu_sampel_ulang"].includes(order.status) &&
+      canSpecimen
+    ) {
+      return (
+        <Button
+          asChild
+          size="sm"
+          className="h-8 gap-1.5 rounded-lg text-[12px]"
+        >
+          <Link to="/sampling">
+            <Droplets className="h-3.5 w-3.5" />
+            Buka sampling
+          </Link>
+        </Button>
+      );
+    }
+    if (
+      ["diterima", "diperiksa"].includes(order.status) &&
+      canInputHasil(user)
+    ) {
+      return (
+        <Button
+          asChild
+          size="sm"
+          className="h-8 gap-1.5 rounded-lg text-[12px]"
+        >
+          <Link to="/input-hasil/$orderId" params={{ orderId: order.id }}>
+            <ClipboardCheck className="h-3.5 w-3.5" />
+            Input hasil
+          </Link>
+        </Button>
+      );
+    }
+    if (bolehCetak || bolehSementara) {
+      return (
+        <Button
+          size="sm"
+          className="h-8 gap-1.5 rounded-lg text-[12px]"
+          variant={bolehSementara ? "outline" : "default"}
+          onClick={() => setCetakOpen(true)}
+        >
+          <FileText className="h-3.5 w-3.5" />
+          {bolehSementara ? "Cetak hasil sementara" : "Cetak hasil"}
+        </Button>
+      );
+    }
+    return null;
+  }
+
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <Link
           to="/order"
-          className="inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:underline"
+          className="inline-flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground hover:underline"
         >
-          <ArrowLeft className="h-3 w-3" />
+          <ArrowLeft className="h-3.5 w-3.5" />
           Daftar kunjungan
         </Link>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 gap-1.5 text-[12px]"
-            disabled={!spesimenBerlabel(specimens).length}
-            onClick={() => setCetakLabel(spesimenBerlabel(specimens))}
-          >
-            <Printer className="h-3.5 w-3.5" />
-            Cetak label ({spesimenBerlabel(specimens).length})
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 gap-1.5 text-[12px]"
-            disabled={!consent}
-            onClick={() => setCetakKonsen(true)}
-          >
-            <FileSignature className="h-3.5 w-3.5" />
-            Cetak persetujuan
-          </Button>
-          <Button
-            size="sm"
-            className="h-8 gap-1.5 text-[12px]"
-            variant={bolehSementara ? "outline" : "default"}
-            disabled={!bolehCetak && !bolehSementara}
-            title={
-              bolehCetak
-                ? "Cetak lembar hasil A4"
-                : bolehSementara
-                  ? "Cetak hasil yang sudah divalidasi; pemeriksaan lain tertulis 'Dalam proses'"
-                  : "Aktif setelah order selesai (semua hasil divalidasi & kritis dilaporkan)"
-            }
-            onClick={() => setCetakOpen(true)}
-          >
-            <FileText className="h-3.5 w-3.5" />
-            {bolehSementara ? "Cetak hasil sementara" : "Cetak hasil"}
-          </Button>
-          {jenisSurat.map((jenis) => (
-            <Button
-              key={jenis}
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 border-emerald-300 text-[12px] text-emerald-800"
-              disabled={!bolehCetak}
-              title={
-                bolehCetak ? JENIS_SURAT[jenis].judul : "Aktif setelah order selesai divalidasi"
-              }
-              onClick={() => setSuratJenis(jenis)}
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {JENIS_SURAT[jenis].label}
-            </Button>
-          ))}
-          {bolehSatusehat ? (
+
+        <div className="flex flex-wrap items-center gap-2">
+          {renderAksiUtama()}
+
+          {bolehSerah && order.status === "selesai" ? (
             <Button
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 text-[12px]"
-              disabled={!["selesai", "diserahkan"].includes(order.status)}
-              title={
-                ["selesai", "diserahkan"].includes(order.status)
-                  ? "Pratinjau FHIR R4 dan pengiriman manual ke SATUSEHAT"
-                  : "Aktif setelah order selesai"
-              }
-              onClick={() => setSatusehatOpen(true)}
-            >
-              <Share2 className="h-3.5 w-3.5" />
-              {labelKirim}
-            </Button>
-          ) : null}
-          {bolehSatusehat ? (
-            <TombolCekDr
-              order={order}
-              submission={submission}
-              onSelesai={() => {
-                muat(true);
-                muatKirim();
-              }}
-            />
-          ) : null}
-          {bolehSatusehat ? (
-            <TombolPerbaruiDr
-              order={order}
-              submission={submission}
-              onSelesai={() => {
-                muat(true);
-                muatKirim();
-              }}
-            />
-          ) : null}
-          {bolehSatusehat ? (
-            <TombolSelesaikanKunjungan
-              order={order}
-              submission={submission}
-              onSelesai={() => {
-                muat(true);
-                muatKirim();
-              }}
-            />
-          ) : null}
-          {bolehSerah ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 text-[12px]"
-              disabled={order.status !== "selesai"}
-              title={
-                order.status === "selesai"
-                  ? "Catat serah hasil kepada pasien/pengirim"
-                  : "Hanya order selesai yang dapat diserahkan"
-              }
+              className="h-8 gap-1.5 rounded-lg border-emerald-300 bg-emerald-50/70 text-[12px] font-semibold text-emerald-800 hover:bg-emerald-100"
               onClick={() => setSerahOpen(true)}
             >
               <Handshake className="h-3.5 w-3.5" />
               Serahkan hasil
+            </Button>
+          ) : null}
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 rounded-lg text-[12px]"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Cetak &amp; Surat
+                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56 rounded-xl p-1">
+              <DropdownMenuLabel className="px-2 py-1 text-[11px] text-muted-foreground">
+                Dokumen Order
+              </DropdownMenuLabel>
+              <DropdownMenuItem
+                disabled={!bolehCetak && !bolehSementara}
+                className="cursor-pointer rounded-lg text-[12.5px]"
+                onSelect={() => setCetakOpen(true)}
+              >
+                <FileText className="mr-2 h-3.5 w-3.5 text-sky-600" />
+                {bolehSementara
+                  ? "Cetak hasil sementara"
+                  : "Cetak lembar hasil"}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!daftarLabel.length}
+                className="cursor-pointer rounded-lg text-[12.5px]"
+                onSelect={() => setCetakLabel(daftarLabel)}
+              >
+                <Printer className="mr-2 h-3.5 w-3.5 text-slate-500" />
+                Cetak label spesimen ({daftarLabel.length})
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!consent}
+                className="cursor-pointer rounded-lg text-[12.5px]"
+                onSelect={() => setCetakKonsen(true)}
+              >
+                <FileSignature className="mr-2 h-3.5 w-3.5 text-slate-500" />
+                Cetak persetujuan tindakan
+              </DropdownMenuItem>
+              {jenisSurat.length > 0 ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="px-2 py-1 text-[11px] text-muted-foreground">
+                    Surat Keterangan
+                  </DropdownMenuLabel>
+                  {jenisSurat.map((jenis) => (
+                    <DropdownMenuItem
+                      key={jenis}
+                      disabled={!bolehCetak}
+                      className="cursor-pointer rounded-lg text-[12.5px] text-emerald-800"
+                      onSelect={() => setSuratJenis(jenis)}
+                    >
+                      <ShieldCheck className="mr-2 h-3.5 w-3.5 text-emerald-600" />
+                      {JENIS_SURAT[jenis].label}
+                    </DropdownMenuItem>
+                  ))}
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {bolehSatusehat && bolehCetak ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className={cn(
+                "h-8 gap-1.5 rounded-lg text-[12px]",
+                sudahTerkirim &&
+                  "border-emerald-200 bg-emerald-50/70 text-emerald-800",
+              )}
+              onClick={() => setTabAktif("riwayat")}
+              title="Lihat dan kelola pengiriman SATUSEHAT di tab Riwayat & Integrasi"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              {sudahTerkirim
+                ? "SATUSEHAT ✓"
+                : submission?.status === "sebagian"
+                  ? "SATUSEHAT · Sebagian"
+                  : "SATUSEHAT"}
             </Button>
           ) : null}
         </div>
@@ -397,12 +557,29 @@ function OrderDetail() {
 
       <PageHeader
         title={<span className="tnum">{order.no_lab}</span>}
-        description={`${namaBersapaan(order)} · ${order.no_rm} · ${formatTanggalWaktu(
-          order.tgl_permintaan
-        )}`}
+        description={
+          <span>
+            {order.patient_id ? (
+              <Link
+                to="/pasien/$patientId"
+                params={{ patientId: order.patient_id }}
+                className="font-semibold text-foreground hover:text-sky-700 hover:underline"
+              >
+                {namaBersapaan(order)}
+              </Link>
+            ) : (
+              <span className="font-semibold text-foreground">
+                {namaBersapaan(order)}
+              </span>
+            )}
+            {` · ${order.no_rm} · ${formatTanggalWaktu(order.tgl_permintaan)}`}
+          </span>
+        }
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
-            {order.prioritas === "cito" ? <StatusBadge tone="red">Cito</StatusBadge> : null}
+            {order.prioritas === "cito" ? (
+              <StatusBadge tone="red">Cito</StatusBadge>
+            ) : null}
             {order.sumber_permintaan ? (
               <StatusBadge tone={metaSumber(order.sumber_permintaan).tone}>
                 {metaSumber(order.sumber_permintaan).label}
@@ -419,162 +596,283 @@ function OrderDetail() {
         }
       />
 
+      <OrderStepper order={order} />
+
       {order.status === "menunggu_bayar" ? (
-        <div className="mb-3 rounded border border-yellow-300 bg-yellow-50 px-3 py-2 text-[12px] font-semibold text-yellow-900">
-          Menunggu pembayaran di kasir — sampel baru dapat diambil setelah tagihan lunas,
-          dibebaskan, atau ditagihkan ke instansi.
+        <div className="mb-3 rounded-xl border border-yellow-300 bg-yellow-50 px-3.5 py-2 text-[12px] font-semibold text-yellow-900">
+          Menunggu pembayaran di kasir — sampel baru dapat diambil setelah
+          tagihan lunas, dibebaskan, atau ditagihkan ke instansi.
         </div>
       ) : null}
 
       {order.status === "menunggu_konsul" ? (
-        <div className="mb-3 rounded border border-orange-300 bg-orange-50 px-3 py-2 text-[12px] font-semibold text-orange-900">
-          Menunggu konsultasi dokter — anamnesis, diagnosis, dan pemeriksaan diisi pada halaman
-          Konsultasi Dokter.
+        <div className="mb-3 rounded-xl border border-orange-300 bg-orange-50 px-3.5 py-2 text-[12px] font-semibold text-orange-900">
+          Menunggu konsultasi dokter — anamnesis, diagnosis, dan pemeriksaan
+          diisi pada halaman Konsultasi Dokter.
         </div>
       ) : null}
 
-      {boleh ? (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-border bg-card px-3 py-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            Ubah status
-          </span>
-          <select
-            className="h-8 rounded border border-input bg-white px-2 text-[12px] focus:outline-none focus:ring-2 focus:ring-primary/40"
-            value={status}
-            disabled={savingStatus}
-            onChange={(e) => ubahStatus(e.target.value)}
+      <Tabs value={tabAktif} onValueChange={setTabAktif} className="space-y-3">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1">
+          <TabsTrigger
+            value="pemeriksaan"
+            className="gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold"
           >
-            {ORDER_STATUS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-          {savingStatus ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
-          ) : null}
-        </div>
-      ) : null}
+            <ClipboardCheck className="h-3.5 w-3.5" />
+            Pemeriksaan &amp; Hasil
+            <TabBadge>{items.length}</TabBadge>
+          </TabsTrigger>
+          <TabsTrigger
+            value="klinis"
+            className="gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold"
+          >
+            <UserRound className="h-3.5 w-3.5" />
+            Pasien &amp; Klinis
+            {!order.diagnosis_icd10_kode ? <TabBadge warn>!</TabBadge> : null}
+          </TabsTrigger>
+          <TabsTrigger
+            value="spesimen"
+            className="gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold"
+          >
+            <Droplets className="h-3.5 w-3.5" />
+            Spesimen &amp; Persetujuan
+            <TabBadge warn={!consent}>{specimens.length}</TabBadge>
+          </TabsTrigger>
+          <TabsTrigger
+            value="riwayat"
+            className="gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold"
+          >
+            <History className="h-3.5 w-3.5" />
+            Riwayat{bolehSatusehat ? " & SATUSEHAT" : ""}
+            <TabBadge>{printLogs.length + handovers.length}</TabBadge>
+          </TabsTrigger>
+        </TabsList>
 
-      <DokterPjBar order={order} dokter={dokter} boleh={boleh} onSaved={() => muat(true)} />
+        <TabsContent value="pemeriksaan" className="mt-0 space-y-3">
+          <Panel
+            title={`Pemeriksaan · ${items.length} tes`}
+            description={order.bagian || undefined}
+            actions={
+              boleh &&
+              order.sumber_permintaan === "pengantar_luar" &&
+              ["terdaftar", "menunggu_bayar"].includes(order.status) ? (
+                <TombolTambahPemeriksaan
+                  order={order}
+                  onSelesai={() => muat(true)}
+                />
+              ) : null
+            }
+          >
+            <OrderItemsTable
+              items={items}
+              loading={false}
+              onUbahRujukan={boleh ? ubahRujukan : undefined}
+            />
+          </Panel>
 
-      <DiagnosisIcdBar order={order} boleh={boleh} onSaved={() => muat(true)} />
+          <HasilPanel orderId={order.id} onChanged={muat} />
+        </TabsContent>
 
-      <OrderInfoCards order={order} />
+        <TabsContent value="klinis" className="mt-0 space-y-3">
+          <OrderInfoCards order={order} />
 
-      <SuratPengantarCard order={order} />
-
-      <div className="mt-3">
-        <KlarifikasiPengantarPanel order={order} boleh={boleh} onSaved={() => muat(true)} />
-      </div>
-
-      <div className="mt-3 space-y-3">
-        <Panel
-          title={`Pemeriksaan · ${items.length} tes`}
-          description={order.bagian || undefined}
-          actions={
-            boleh &&
-            order.sumber_permintaan === "pengantar_luar" &&
-            ["terdaftar", "menunggu_bayar"].includes(order.status) ? (
-              <TombolTambahPemeriksaan order={order} onSelesai={() => muat(true)} />
-            ) : null
-          }
-        >
-          <OrderItemsTable
-            items={items}
-            loading={false}
-            onUbahRujukan={boleh ? ubahRujukan : undefined}
+          <DokterPjBar
+            order={order}
+            dokter={dokter}
+            boleh={boleh}
+            onSaved={() => muat(true)}
           />
-        </Panel>
 
-        <HasilPanel orderId={order.id} onChanged={muat} />
+          <DiagnosisIcdBar
+            order={order}
+            boleh={boleh}
+            onSaved={() => muat(true)}
+          />
 
-        <Panel
-          title="Persetujuan tindakan"
-          description="Diisi di ruang sampling sebelum pengambilan sampel — dapat dicetak"
-          actions={
-            boleh || canSpecimen ? (
-              <Button
-                variant={consent ? "outline" : "default"}
-                size="sm"
-                className="h-7 gap-1.5 text-[11px]"
-                onClick={() => setSheetKonsen(true)}
+          <SuratPengantarCard order={order} />
+
+          <KlarifikasiPengantarPanel
+            order={order}
+            boleh={boleh}
+            onSaved={() => muat(true)}
+          />
+
+          {boleh ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 shadow-sm">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Ubah status manual
+              </span>
+              <select
+                className="h-8 rounded-lg border border-input bg-white px-2 text-[12px] focus:outline-none focus:ring-2 focus:ring-primary/40"
+                value={status}
+                disabled={savingStatus}
+                onChange={(e) => ubahStatus(e.target.value)}
               >
-                <FileSignature className="h-3.5 w-3.5" />
-                {consent ? "Ubah" : "Isi persetujuan"}
-              </Button>
-            ) : null
-          }
-        >
-          {consent ? (
-            <div className="grid gap-2 text-[12px] sm:grid-cols-2 lg:grid-cols-3">
-              <div>
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                  Jenis tindakan
-                </p>
-                <p className="font-semibold">{consent.jenis_tindakan}</p>
-              </div>
-              <div>
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                  Penandatangan
-                </p>
-                <p className="font-semibold">{consent.nama_penandatangan}</p>
-                <p className="text-[11px] text-muted-foreground">
-                  {consent.hubungan_dengan_pasien}
-                </p>
-              </div>
-              <div>
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                  Penjelasan
-                </p>
-                <StatusBadge tone={consent.penjelasan_diberikan === "ya" ? "green" : "red"}>
-                  {consent.penjelasan_diberikan === "ya" ? "Sudah dijelaskan" : "Belum dijelaskan"}
-                </StatusBadge>
-              </div>
-              <div>
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Saksi</p>
-                <p className="font-semibold">{consent.saksi || "—"}</p>
-              </div>
-              <div>
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Waktu</p>
-                <p className="tnum font-semibold">{formatTanggalWaktu(consent.waktu)}</p>
-              </div>
-              <div>
-                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                  Tanda tangan
-                </p>
-                {ttdUrl ? (
-                  <img
-                    src={ttdUrl}
-                    alt="Tanda tangan penandatangan"
-                    className="h-12 rounded border border-border bg-white object-contain"
-                  />
-                ) : (
-                  <p className="text-[11px] text-muted-foreground">Memuat tanda tangan…</p>
-                )}
-              </div>
+                {ORDER_STATUS.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+              {savingStatus ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+              ) : null}
             </div>
-          ) : (
-            <p className="rounded border border-dashed border-border px-3 py-4 text-center text-[12px] text-muted-foreground">
-              Persetujuan tindakan belum diisi untuk order ini.
-            </p>
-          )}
-        </Panel>
+          ) : null}
+        </TabsContent>
 
-        <SpecimenPanel
-          specimens={specimens}
-          canWrite={canSpecimen}
-          onChanged={muat}
-          onPrint={(daftar) => setCetakLabel(daftar)}
-        />
+        <TabsContent value="spesimen" className="mt-0 space-y-3">
+          <SpecimenPanel
+            specimens={specimens}
+            canWrite={canSpecimen}
+            onChanged={muat}
+            onPrint={(daftar) => setCetakLabel(daftar)}
+          />
 
-        <OrderTimeline
-          order={order}
-          specimens={specimens}
-          printLogs={printLogs}
-          handovers={handovers}
-        />
-      </div>
+          <Panel
+            title="Persetujuan tindakan"
+            description="Diisi di ruang sampling sebelum pengambilan sampel — dapat dicetak"
+            actions={
+              boleh || canSpecimen ? (
+                <Button
+                  variant={consent ? "outline" : "default"}
+                  size="sm"
+                  className="h-7 gap-1.5 text-[11px]"
+                  onClick={() => setSheetKonsen(true)}
+                >
+                  <FileSignature className="h-3.5 w-3.5" />
+                  {consent ? "Ubah" : "Isi persetujuan"}
+                </Button>
+              ) : null
+            }
+          >
+            {consent ? (
+              <div className="grid gap-2 text-[12px] sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Jenis tindakan
+                  </p>
+                  <p className="font-semibold">{consent.jenis_tindakan}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Penandatangan
+                  </p>
+                  <p className="font-semibold">{consent.nama_penandatangan}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {consent.hubungan_dengan_pasien}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Penjelasan
+                  </p>
+                  <StatusBadge
+                    tone={
+                      consent.penjelasan_diberikan === "ya" ? "green" : "red"
+                    }
+                  >
+                    {consent.penjelasan_diberikan === "ya"
+                      ? "Sudah dijelaskan"
+                      : "Belum dijelaskan"}
+                  </StatusBadge>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Saksi
+                  </p>
+                  <p className="font-semibold">{consent.saksi || "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Waktu
+                  </p>
+                  <p className="tnum font-semibold">
+                    {formatTanggalWaktu(consent.waktu)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Tanda tangan
+                  </p>
+                  {ttdUrl ? (
+                    <img
+                      src={ttdUrl}
+                      alt="Tanda tangan penandatangan"
+                      className="h-12 rounded border border-border bg-white object-contain"
+                    />
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      Memuat tanda tangan…
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-[12px] text-muted-foreground">
+                Persetujuan tindakan belum diisi untuk order ini.
+              </p>
+            )}
+          </Panel>
+        </TabsContent>
+
+        <TabsContent value="riwayat" className="mt-0 space-y-3">
+          {bolehSatusehat ? (
+            <Panel
+              title="Integrasi SATUSEHAT"
+              description={
+                bolehCetak
+                  ? "Pratinjau FHIR R4, pengiriman manual, dan pemeriksaan status DiagnosticReport / Encounter"
+                  : "Aktif setelah order berstatus selesai atau diserahkan"
+              }
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant={sudahTerkirim ? "outline" : "default"}
+                  size="sm"
+                  className="h-8 gap-1.5 text-[12px]"
+                  disabled={!bolehCetak}
+                  onClick={() => setSatusehatOpen(true)}
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  {labelKirim}
+                </Button>
+                <TombolCekDr
+                  order={order}
+                  submission={submission}
+                  onSelesai={() => {
+                    muat(true);
+                    muatKirim();
+                  }}
+                />
+                <TombolPerbaruiDr
+                  order={order}
+                  submission={submission}
+                  onSelesai={() => {
+                    muat(true);
+                    muatKirim();
+                  }}
+                />
+                <TombolSelesaikanKunjungan
+                  order={order}
+                  submission={submission}
+                  onSelesai={() => {
+                    muat(true);
+                    muatKirim();
+                  }}
+                />
+              </div>
+            </Panel>
+          ) : null}
+
+          <OrderTimeline
+            order={order}
+            specimens={specimens}
+            printLogs={printLogs}
+            handovers={handovers}
+          />
+        </TabsContent>
+      </Tabs>
 
       <ConsentForm
         open={sheetKonsen}
@@ -585,11 +883,23 @@ function OrderDetail() {
         onSaved={muat}
       />
 
-      <PrintArea aktif={!!cetakLabel} page="50mm 25mm" onSelesai={() => setCetakLabel(null)}>
-        <LabelPrint order={order} specimens={cetakLabel || []} semua={specimens} />
+      <PrintArea
+        aktif={!!cetakLabel}
+        page="50mm 25mm"
+        onSelesai={() => setCetakLabel(null)}
+      >
+        <LabelPrint
+          order={order}
+          specimens={cetakLabel || []}
+          semua={specimens}
+        />
       </PrintArea>
 
-      <PrintArea aktif={cetakKonsen} page="A4" onSelesai={() => setCetakKonsen(false)}>
+      <PrintArea
+        aktif={cetakKonsen}
+        page="A4"
+        onSelesai={() => setCetakKonsen(false)}
+      >
         <ConsentPrint order={order} consent={consent} ttdUrl={ttdUrl} />
       </PrintArea>
 
