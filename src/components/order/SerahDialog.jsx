@@ -71,7 +71,7 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
 
   useEffect(() => {
     if (!open) return;
-    setNama("");
+    setNama(order?.nama_pasien || "");
     setHubungan("pasien_sendiri");
     setDicek([]);
     setMedia("cetak_langsung");
@@ -95,7 +95,7 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
     return () => {
       batal = true;
     };
-  }, [open, order?.patient_id]);
+  }, [open, order?.patient_id, order?.nama_pasien]);
 
   const nilai = nilaiIdentitas(order, nik);
   const belumBayar = (order?.status_bayar || "belum_bayar") === "belum_bayar";
@@ -327,7 +327,19 @@ export function SerahDialog({ open, onOpenChange, order, onSaved }) {
 
           <div className="grid gap-2.5 sm:grid-cols-2">
             <Field label="Hubungan" required>
-              <Select value={hubungan} onChange={(e) => setHubungan(e.target.value)}>
+              <Select
+                value={hubungan}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const namaPasien = String(order?.nama_pasien || "").trim();
+                  setHubungan(val);
+                  if (val === "pasien_sendiri") {
+                    setNama(namaPasien);
+                  } else if (nama.trim() === namaPasien) {
+                    setNama("");
+                  }
+                }}
+              >
                 {HUBUNGAN_SERAH.map((h) => (
                   <option key={h.value} value={h.value}>
                     {h.label}

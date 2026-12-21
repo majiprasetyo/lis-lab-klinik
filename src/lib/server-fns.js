@@ -1911,6 +1911,7 @@ export const simpanPengaturanWaFn = createServerFn({ method: "POST" })
       wa_auto_serah: z.boolean(),
       wa_kirim_pdf: z.boolean(),
       wa_sertakan_skm: z.boolean(),
+      wa_auto_tandai_serah: z.boolean().optional(),
       wa_public_url: z.string().max(240).optional(),
       wa_template_validasi: z.string().max(2000).optional(),
       wa_template_serah: z.string().max(2000).optional(),
