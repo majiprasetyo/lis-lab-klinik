@@ -10,14 +10,13 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
 import { canRegister } from "@/lib/roles";
 import { formatJam } from "@/lib/format";
+import { LOKET_ANTREAN_STORAGE, ringkasAntreanLoket } from "@/lib/antrean";
 import { daftarAntreanFn, panggilAntreanFn, ubahStatusAntreanFn } from "@/lib/server-fns";
 
 export const Route = createFileRoute("/_authed/antrean")({
   component: AntreanPage,
   head: () => ({ meta: [{ title: "Panggil Antrean · LIS Labkes Purwakarta" }] }),
 });
-
-const LOKET_STORAGE = "lis-antrean-loket";
 
 const META = {
   menunggu: { label: "Menunggu", tone: "yellow" },
@@ -34,7 +33,9 @@ function AntreanPage() {
   const ubahFn = useServerFn(ubahStatusAntreanFn);
 
   const [loket, setLoket] = useState(
-    () => (typeof window !== "undefined" && window.localStorage.getItem(LOKET_STORAGE)) || "Loket 1"
+    () =>
+      (typeof window !== "undefined" && window.localStorage.getItem(LOKET_ANTREAN_STORAGE)) ||
+      "Loket 1"
   );
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -59,17 +60,10 @@ function AntreanPage() {
   }, [boleh, muat]);
 
   useEffect(() => {
-    if (loket.trim()) window.localStorage.setItem(LOKET_STORAGE, loket.trim());
+    if (loket.trim()) window.localStorage.setItem(LOKET_ANTREAN_STORAGE, loket.trim());
   }, [loket]);
 
-  const menunggu = useMemo(() => rows.filter((r) => r.status === "menunggu"), [rows]);
-  const dilayani = useMemo(
-    () =>
-      rows
-        .filter((r) => r.status === "dipanggil" && r.loket === loket.trim())
-        .sort((a, b) => String(b.waktu_panggil).localeCompare(String(a.waktu_panggil)))[0] || null,
-    [rows, loket]
-  );
+  const { menunggu, dilayani } = useMemo(() => ringkasAntreanLoket(rows, loket), [rows, loket]);
 
   async function jalankan(kunci, fn, sukses) {
     if (!loket.trim()) {

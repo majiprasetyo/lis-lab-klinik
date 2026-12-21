@@ -17,6 +17,7 @@ import { PeringatanBpjs } from "@/components/pendaftaran/PeringatanBpjs";
 import { PatientSheet } from "@/components/pasien/PatientSheet";
 import { daftarAktif } from "@/lib/lab-api";
 import { SiapCetakLabel } from "@/components/pendaftaran/SiapCetakLabel";
+import { BilahAntrean } from "@/components/pendaftaran/BilahAntrean";
 import { daftarDokter, dokterBawaan } from "@/lib/dokter";
 import { namaDokterValid } from "@/lib/nama-dokter";
 import { CATATAN_APS, PENGIRIM_APS, labelAsalPerujuk, metaSumber } from "@/lib/konsul";
@@ -33,6 +34,7 @@ import {
   riwayatBpjsFn,
   saranAsalRuangFn,
   simpanData,
+  ubahStatusAntreanFn,
 } from "@/lib/server-fns";
 import { seringDipakaiFn } from "@/lib/sering-fns";
 import { periksaFrekuensiBpjs } from "@/lib/frekuensi-bpjs";
@@ -144,7 +146,9 @@ function PendaftaranPage() {
   const muatKlinisTerakhir = useServerFn(klinisTerakhirFn);
   const muatSering = useServerFn(seringDipakaiFn);
   const simpanPasien = useServerFn(simpanData);
+  const ubahStatusAntrean = useServerFn(ubahStatusAntreanFn);
 
+  const [antreanAktif, setAntreanAktif] = useState(null);
   const [pasienList, setPasienList] = useState([]);
   const [tests, setTests] = useState([]);
   const [paketMaster, setPaketMaster] = useState([]);
@@ -834,10 +838,19 @@ function PendaftaranPage() {
               : undefined,
         },
       });
+      let catatanAntrean = "";
+      if (antreanAktif?.id) {
+        const okAntrean = await ubahStatusAntrean({
+          data: { id: antreanAktif.id, status: "selesai" },
+        })
+          .then(() => true)
+          .catch(() => false);
+        if (okAntrean) catatanAntrean = ` · Antrean ${antreanAktif.nomor} selesai`;
+      }
       toast.success(
         konsul
-          ? `Pasien terdaftar (${res.no_lab}), masuk antrean konsultasi dokter`
-          : `Order ${res.no_lab} tersimpan`
+          ? `Pasien terdaftar (${res.no_lab}), masuk antrean konsultasi dokter${catatanAntrean}`
+          : `Order ${res.no_lab} tersimpan${catatanAntrean}`
       );
       if (res?.pcare?.pesan) {
         if (res.pcare.ok) toast.success(res.pcare.pesan);
@@ -875,6 +888,7 @@ function PendaftaranPage() {
         description="Formulir permintaan pemeriksaan (MI 2) · cari pasien, isi data klinis, pilih pemeriksaan"
       />
       <SiapCetakLabel />
+      <BilahAntrean aktif={boleh} onAktifChange={setAntreanAktif} />
 
       <div className="grid grid-cols-1 gap-3 pb-16 xl:grid-cols-[minmax(0,1fr)_320px] xl:pb-0">
         <div className="space-y-3">

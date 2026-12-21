@@ -1,6 +1,26 @@
 // Utilitas klien untuk antrean: kunci perangkat (kiosk/layar), suara panggilan, dan teks nomor.
 
 const KUNCI_STORAGE = "lis-antrean-kunci";
+export const LOKET_ANTREAN_STORAGE = "lis-antrean-loket";
+
+/** Ringkasan antrean hari ini untuk satu loket tertentu. */
+export function ringkasAntreanLoket(rows = [], loket = "") {
+  const daftar = Array.isArray(rows) ? rows : [];
+  const namaLoket = String(loket || "").trim();
+  const menunggu = daftar.filter((r) => r?.status === "menunggu");
+  const dilayani =
+    daftar
+      .filter((r) => r?.status === "dipanggil" && r?.loket === namaLoket)
+      .sort((a, b) => String(b.waktu_panggil || "").localeCompare(String(a.waktu_panggil || "")))[0] ||
+    null;
+  return {
+    menunggu,
+    berikutnya: menunggu[0] || null,
+    dilayani,
+    jumlahMenunggu: menunggu.length,
+    jumlahTotal: daftar.length,
+  };
+}
 
 /**
  * Kunci perangkat diberikan sekali lewat alamat (?kunci=...), lalu disimpan di browser perangkat
