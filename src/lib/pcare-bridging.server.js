@@ -1,9 +1,12 @@
 // Bridging PCare tahap 2 — pengiriman pelayanan laboratorium BPJS ke PCare.
 // Semua panggilan memakai pcareRequest (tahap 1) sehingga tercatat di PcareLog.
-// Pengiriman manual: tidak ada retry otomatis dan tidak ada pengiriman latar belakang.
+// Mendukung pengiriman manual maupun pengiriman otomatis latar belakang setelah validasi (opt-in).
 import { pcareRequest } from "@/lib/pcare.server";
 import { auditedWrite } from "@/lib/lab.server";
 import { canKirimPcare, canRegister } from "@/lib/roles";
+import { bolehAutoKirimPcare, buatAntreanBerurutan } from "@/lib/bridging-auto";
+
+const antreanPcare = buatAntreanBerurutan(350);
 
 const daftar = (res) => (Array.isArray(res) ? res : res?.items || []);
 const teks = (v) => (v === null || v === undefined ? "" : String(v).trim());
@@ -118,9 +121,12 @@ function progresAwal(order) {
  * Kirim pelayanan order BPJS ke PCare.
  * dryRun=true hanya menyusun payload (tanpa memanggil PCare).
  */
-export async function kirimOrderPcare(base44, { order_id, dryRun }) {
-  const me = await base44.auth.me();
-  wajibKirim(me);
+export async function kirimOrderPcare(
+  base44,
+  { order_id, dryRun, otomatis = false, me: meOverride = null }
+) {
+  const me = meOverride || (await base44.auth.me());
+  if (!otomatis) wajibKirim(me);
   const svc = base44.asServiceRole;
 
   const order = await svc.entities.Order.get(order_id);
@@ -811,4 +817,33 @@ export async function tandaiManualPcare(base44, { order_id, no_kunjungan, catata
   });
 
   return { ok: true, order_id: order.id };
+}
+
+/**
+ * Pemicu aman pengiriman otomatis ke PCare di latar belakang saat seluruh hasil order BPJS
+ * selesai divalidasi (`status === "selesai"`). Tidak pernah melempar galat ke proses validasi.
+ */
+export async function picuPcareOtomatisOrder(base44, { order_id, me = null } = {}) {
+  if (!order_id) return { dikirim: false, alasan: "order_id_kosong" };
+  return antreanPcare(order_id, async () => {
+    try {
+      const svc = base44.asServiceRole;
+      const [order, setting] = await Promise.all([
+        svc.entities.Order.get(order_id).catch(() => null),
+        muatSetting(svc),
+      ]);
+      if (!bolehAutoKirimPcare({ order, setting })) {
+        return { dikirim: false, alasan: "tidak_memenuhi_syarat" };
+      }
+      const res = await kirimOrderPcare(base44, {
+        order_id,
+        dryRun: false,
+        otomatis: true,
+        me,
+      });
+      return { dikirim: true, status: res?.status || "" };
+    } catch (e) {
+      return { dikirim: false, alasan: "gagal", pesan: e?.message || "Gagal auto-kirim PCare" };
+    }
+  });
 }

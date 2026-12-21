@@ -115,6 +115,11 @@
       "default": false,
       "title": "Izinkan kirim data pasien ke Production"
     },
+    "satusehat_auto_validasi": {
+      "type": "boolean",
+      "default": false,
+      "title": "Kirim otomatis ke SATUSEHAT saat semua hasil selesai divalidasi"
+    },
     "wa_aktif": {
       "type": "boolean",
       "default": false,
@@ -186,6 +191,11 @@
         "purple"
       ],
       "default": "development"
+    },
+    "pcare_auto_validasi": {
+      "type": "boolean",
+      "default": false,
+      "title": "Kirim otomatis order BPJS ke PCare saat semua hasil selesai divalidasi"
     },
     "kd_dokter_pcare": {
       "type": "string",

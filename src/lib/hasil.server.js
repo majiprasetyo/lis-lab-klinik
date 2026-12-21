@@ -5,6 +5,8 @@ import { auditedWrite, catatAudit, wajibPetugas } from "@/lib/lab.server";
 import { bolehSelesaikan } from "@/lib/selesai.server";
 import { cekBlokirQc } from "@/lib/qc.server";
 import { picuWaOtomatisOrder } from "@/lib/whatsapp.server";
+import { picuPcareOtomatisOrder } from "@/lib/pcare-bridging.server";
+import { picuSatusehatOtomatisOrder } from "@/lib/satusehat.server";
 import { sisaHari } from "@/lib/format";
 import {
   diLuarLinearitas,
@@ -206,6 +208,8 @@ async function selaraskanStatusOrder(base44, me, order) {
   });
   if (target === "selesai" && order.status !== "selesai") {
     void picuWaOtomatisOrder(base44, { order_id: order.id, event: "hasil_valid" });
+    void picuPcareOtomatisOrder(base44, { order_id: order.id, me });
+    void picuSatusehatOtomatisOrder(base44, { order_id: order.id, me });
   }
   return target;
 }

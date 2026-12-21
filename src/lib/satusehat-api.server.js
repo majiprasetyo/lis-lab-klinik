@@ -76,6 +76,7 @@ export async function bacaPengaturan(base44) {
     location_id: teks(rec?.satusehat_location_id),
     location_nama: teks(rec?.satusehat_location_nama),
     izin_production: rec?.satusehat_izin_production === true,
+    auto_validasi: rec?.satusehat_auto_validasi === true,
   };
 }
 

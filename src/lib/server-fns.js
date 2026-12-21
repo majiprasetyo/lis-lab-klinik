@@ -1357,6 +1357,7 @@ export const simpanSatusehatFn = createServerFn({ method: "POST" })
       location_id: z.string().max(120).optional(),
       location_nama: z.string().max(200).optional(),
       izin_production: z.boolean().optional(),
+      auto_validasi: z.boolean().optional(),
     })
   )
   .handler(async ({ data, context }) => simpanPengaturanSatusehat(context.getBase44(), data));

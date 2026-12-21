@@ -44,6 +44,7 @@ export function FormPengaturan({ pengaturan, kredensial, onSaved }) {
   const [locationId, setLocationId] = useState("");
   const [locationNama, setLocationNama] = useState("");
   const [izin, setIzin] = useState(false);
+  const [autoValidasi, setAutoValidasi] = useState(false);
   const [saving, setSaving] = useState(false);
   const [konfirmasi, setKonfirmasi] = useState(false);
   const [cariLocation, setCariLocation] = useState(false);
@@ -57,12 +58,14 @@ export function FormPengaturan({ pengaturan, kredensial, onSaved }) {
     setLocationId(pengaturan.location_id || "");
     setLocationNama(pengaturan.location_nama || "");
     setIzin(pengaturan.izin_production);
+    setAutoValidasi(pengaturan.auto_validasi === true);
   }, [pengaturan]);
 
   function gantiLingkungan(v) {
     setLingkungan(v);
     setAuthUrl(BAWAAN_SATUSEHAT[v].auth_url);
     setFhirUrl(BAWAAN_SATUSEHAT[v].fhir_url);
+    if (v === "production" && !izin) setAutoValidasi(false);
   }
 
   function isiBawaan() {
@@ -81,6 +84,7 @@ export function FormPengaturan({ pengaturan, kredensial, onSaved }) {
           location_id: locationId,
           location_nama: locationNama,
           izin_production: izin,
+          auto_validasi: autoValidasi,
         },
       });
       toast.success("Pengaturan SATUSEHAT disimpan");
@@ -190,7 +194,10 @@ export function FormPengaturan({ pengaturan, kredensial, onSaved }) {
             checked={izin}
             onCheckedChange={(v) => {
               if (v) setKonfirmasi(true);
-              else setIzin(false);
+              else {
+                setIzin(false);
+                if (lingkungan === "production") setAutoValidasi(false);
+              }
             }}
           />
           <div className="min-w-0">
@@ -200,6 +207,25 @@ export function FormPengaturan({ pengaturan, kredensial, onSaved }) {
             <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
               Bawaan mati. Bila mati, pengiriman dan pencarian ID IHS di Production diblokir di server.
               {izin ? " Status: MENYALA." : " Status: MATI."}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-start gap-2.5 rounded border border-border bg-muted/30 px-2.5 py-2">
+          <Switch
+            checked={autoValidasi}
+            disabled={lingkungan === "production" && !izin}
+            onCheckedChange={(v) => setAutoValidasi(Boolean(v))}
+          />
+          <div className="min-w-0">
+            <p className="text-[12px] font-semibold text-foreground">
+              Kirim otomatis ke SATUSEHAT saat hasil selesai divalidasi
+            </p>
+            <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+              Bawaan mati. Bila aktif, order yang seluruh syarat FHIR-nya lengkap (ID IHS
+              pasien/nakes, kode LOINC, Location) otomatis dikirim di latar belakang saat selesai
+              divalidasi. Order yang kurang syarat atau gagal dilewati dan tetap dapat dikirim
+              manual dari detail order.
             </p>
           </div>
         </div>

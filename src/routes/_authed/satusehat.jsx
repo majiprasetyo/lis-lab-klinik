@@ -69,7 +69,7 @@ function SatusehatPage() {
     <div>
       <PageHeader
         title="Integrasi SATUSEHAT"
-        description="Pengiriman manual per order dengan pengaman — hanya admin"
+        description="Pengaturan pengiriman manual per order & opsi kirim otomatis setelah validasi — hanya admin"
       />
 
       {loading && !data ? (
@@ -90,8 +90,8 @@ function SatusehatPage() {
                 ditulis ke log, dan tidak disimpan di entity.
               </li>
               <li>
-                Pengiriman hanya manual per order dari detail order. Tidak ada pengiriman otomatis
-                atau massal.
+                Bawaan pengiriman bersifat manual per order dari detail order. Admin dapat
+                mengaktifkan saklar kirim otomatis setelah validasi bila syarat FHIR sudah siap.
               </li>
               <li>
                 Urutan resource: Encounter → ServiceRequest → Specimen → Observation →
