@@ -56,6 +56,7 @@ import {
   canHandleSpecimen,
   canLihatRekapKritis,
   canLihatTat,
+  canLihatCatatanPenerimaan,
   canManageMaster,
   canManageUsers,
   canRegister,
@@ -220,6 +221,13 @@ export const NAV_ITEMS = [
     label: "Laporan TAT",
     icon: Timer,
     visible: canLihatTat,
+    grup: "Laporan & Kritis",
+  },
+  {
+    to: "/catatan-penerimaan",
+    label: "Catatan Penerimaan Sampel",
+    icon: ClipboardList,
+    visible: canLihatCatatanPenerimaan,
     grup: "Laporan & Kritis",
   },
 
