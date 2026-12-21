@@ -88,6 +88,18 @@ export const KARTU_ALUR = [
   },
 ];
 
+/** Pemetaan rute menu → kunci angka antrean (dipakai badge Sidebar & pencarian cepat). */
+export const BADGE_RUTE = Object.fromEntries(
+  KARTU_ALUR.map((k) => [k.to, k.key]),
+);
+
+/** Nilai badge antrean untuk sebuah rute (0 bila tidak punya badge / belum dimuat). */
+export function badgeUntukRute(to, angka) {
+  const key = BADGE_RUTE[to];
+  if (!key || !angka) return 0;
+  return Number(angka[key]) || 0;
+}
+
 /** Pimpinan, mutu, dan admin memantau seluruh alur. */
 export function lihatSemuaAlur(user) {
   return isAdmin(user) || ["pimpinan", "mutu"].includes(user?.lab_role);

@@ -14,6 +14,8 @@ import {
   navUntuk,
   ruteAktifUntuk,
 } from "@/lib/navigation";
+import { useAntreanHarian } from "@/hooks/useAntreanHarian";
+import { badgeUntukRute } from "@/lib/beranda-operasional";
 import { cn } from "@/lib/utils";
 
 const kunciGrup = (email) => `lis.sidebar.grup.${email || "anon"}`;
@@ -46,17 +48,23 @@ function simpanGrupTerbuka(email, setGrup) {
  */
 export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
   const { pathname } = useLocation();
+  const { angka } = useAntreanHarian();
   const [cari, setCari] = useState("");
-  const [grupTerbuka, setGrupTerbuka] = useState(() => new Set(GRUP_DEFAULT_TERBUKA));
+  const [grupTerbuka, setGrupTerbuka] = useState(
+    () => new Set(GRUP_DEFAULT_TERBUKA),
+  );
   const cariRef = useRef(null);
   const fokusCariSetelahBuka = useRef(false);
 
   const items = useMemo(() => navUntuk(user), [user]);
 
-  const activeTo = useMemo(() => ruteAktifUntuk(items, pathname), [items, pathname]);
+  const activeTo = useMemo(
+    () => ruteAktifUntuk(items, pathname),
+    [items, pathname],
+  );
   const grupAktif = useMemo(
     () => items.find((item) => item.to === activeTo)?.grup ?? null,
-    [items, activeTo]
+    [items, activeTo],
   );
 
   useEffect(() => {
@@ -90,7 +98,7 @@ export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
     const cocok = items.filter(
       (item) =>
         item.label.toLowerCase().includes(kataCari) ||
-        (item.grup && item.grup.toLowerCase().includes(kataCari))
+        (item.grup && item.grup.toLowerCase().includes(kataCari)),
     );
     return kelompokkanNav(cocok);
   }, [items, kataCari, sedangCari, ciut]);
@@ -118,7 +126,7 @@ export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
         className={cn(
           "flex items-center gap-2.5 border-b border-slate-200",
           ciut ? "justify-center px-2 py-3.5" : "px-4 py-3.5",
-          !onCiut && "pr-12"
+          !onCiut && "pr-12",
         )}
       >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 text-sky-600">
@@ -192,10 +200,17 @@ export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
         </div>
       )}
 
-      <nav className={cn("flex-1 overflow-y-auto", ciut ? "space-y-0.5 px-2 py-2" : "space-y-1 p-2.5")}>
+      <nav
+        className={cn(
+          "flex-1 overflow-y-auto",
+          ciut ? "space-y-0.5 px-2 py-2" : "space-y-1 p-2.5",
+        )}
+      >
         {kelompokTampil.length === 0 ? (
           <div className="px-2 py-6 text-center">
-            <p className="text-[12px] font-medium text-slate-500">Menu tidak ditemukan</p>
+            <p className="text-[12px] font-medium text-slate-500">
+              Menu tidak ditemukan
+            </p>
             <button
               type="button"
               onClick={() => setCari("")}
@@ -207,14 +222,25 @@ export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
         ) : (
           kelompokTampil.map((kelompok, idx) => {
             const terbuka =
-              ciut || !kelompok.grup || sedangCari || grupTerbuka.has(kelompok.grup);
-            const punyaAktif = kelompok.items.some((item) => item.to === activeTo);
+              ciut ||
+              !kelompok.grup ||
+              sedangCari ||
+              grupTerbuka.has(kelompok.grup);
+            const punyaAktif = kelompok.items.some(
+              (item) => item.to === activeTo,
+            );
+            const totalBadgeGrup = kelompok.items.reduce(
+              (sum, item) => sum + badgeUntukRute(item.to, angka),
+              0,
+            );
 
             return (
               <Fragment key={kelompok.grup ?? `utama-${idx}`}>
                 {kelompok.grup ? (
                   ciut ? (
-                    idx > 0 ? <div className="mx-2 my-2 h-px bg-slate-200" /> : null
+                    idx > 0 ? (
+                      <div className="mx-2 my-2 h-px bg-slate-200" />
+                    ) : null
                   ) : (
                     <button
                       type="button"
@@ -222,7 +248,7 @@ export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
                       aria-expanded={terbuka}
                       className={cn(
                         "flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-slate-100/80",
-                        idx > 0 && "mt-1.5"
+                        idx > 0 && "mt-1.5",
                       )}
                     >
                       <span className="flex min-w-0 items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
@@ -234,12 +260,19 @@ export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
                           />
                         ) : null}
                       </span>
-                      <ChevronDown
-                        className={cn(
-                          "h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150",
-                          !terbuka && "-rotate-90"
-                        )}
-                      />
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        {!terbuka && totalBadgeGrup > 0 ? (
+                          <span className="tnum rounded-full bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold leading-none text-sky-800">
+                            {totalBadgeGrup > 99 ? "99+" : totalBadgeGrup}
+                          </span>
+                        ) : null}
+                        <ChevronDown
+                          className={cn(
+                            "h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150",
+                            !terbuka && "-rotate-90",
+                          )}
+                        />
+                      </span>
                     </button>
                   )
                 ) : null}
@@ -249,29 +282,74 @@ export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
                     {kelompok.items.map((item) => {
                       const Icon = item.icon;
                       const active = item.to === activeTo;
+                      const jumlah = badgeUntukRute(item.to, angka);
+                      const teksBadge = jumlah > 99 ? "99+" : String(jumlah);
                       return (
                         <Link
                           key={item.to}
                           to={item.to}
                           onClick={handleKlikItem}
-                          title={ciut ? item.label : undefined}
-                          aria-label={ciut ? item.label : undefined}
+                          title={
+                            ciut
+                              ? jumlah > 0
+                                ? `${item.label} (${jumlah})`
+                                : item.label
+                              : undefined
+                          }
+                          aria-label={
+                            ciut
+                              ? jumlah > 0
+                                ? `${item.label}, ${jumlah} antrean`
+                                : item.label
+                              : undefined
+                          }
                           aria-current={active ? "page" : undefined}
                           className={cn(
-                            "flex items-center gap-2.5 rounded-xl text-[13px] font-semibold transition-colors",
+                            "relative flex items-center gap-2.5 rounded-xl text-[13px] font-semibold transition-colors",
                             ciut ? "justify-center p-2" : "px-2.5 py-1.5",
                             active
                               ? "bg-sky-700 text-white shadow-sm"
-                              : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                              : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
                           )}
                         >
                           <Icon
                             className={cn(
                               "h-4 w-4 shrink-0",
-                              active ? "text-white" : "text-slate-400"
+                              active ? "text-white" : "text-slate-400",
                             )}
                           />
-                          {ciut ? null : <span className="truncate">{item.label}</span>}
+                          {ciut ? (
+                            jumlah > 0 ? (
+                              <span
+                                className={cn(
+                                  "tnum absolute right-1 top-0.5 min-w-[16px] rounded-full px-1 text-center text-[9.5px] font-bold leading-[15px]",
+                                  active
+                                    ? "bg-white text-sky-800"
+                                    : "bg-sky-600 text-white",
+                                )}
+                              >
+                                {jumlah > 9 ? "9+" : jumlah}
+                              </span>
+                            ) : null
+                          ) : (
+                            <>
+                              <span className="min-w-0 flex-1 truncate">
+                                {item.label}
+                              </span>
+                              {jumlah > 0 ? (
+                                <span
+                                  className={cn(
+                                    "tnum shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px] font-bold leading-none",
+                                    active
+                                      ? "bg-white/20 text-white"
+                                      : "bg-sky-100 text-sky-800",
+                                  )}
+                                >
+                                  {teksBadge}
+                                </span>
+                              ) : null}
+                            </>
+                          )}
                         </Link>
                       );
                     })}
@@ -291,7 +369,7 @@ export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
             title={ciut ? "Lebarkan menu" : "Ciutkan menu"}
             className={cn(
               "flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-[12px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800",
-              ciut && "justify-center px-2"
+              ciut && "justify-center px-2",
             )}
           >
             {ciut ? (
