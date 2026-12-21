@@ -31,13 +31,15 @@ else
   echo "   $DUMP (dihapus otomatis setelah 14 hari oleh backup.sh)"
 fi
 
-echo "== Build & jalankan ulang (bisa beberapa menit)"
-docker compose up -d --build
+echo "== Build & jalankan ulang aplikasi utama (db, app, caddy)"
+docker compose up -d --build db app caddy
 
 echo "== Cek /healthz"
 CEK="fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+SEHAT=0
 for i in $(seq 1 40); do
   if docker compose exec -T app node -e "$CEK" >/dev/null 2>&1; then
+    SEHAT=1
     echo "   Aplikasi sehat (cek dari dalam container)."
     DOMAIN=$(grep -E '^DOMAIN=' .env | cut -d= -f2- | tr -d "\"' \r")
     if [ -n "$DOMAIN" ]; then
@@ -45,15 +47,30 @@ for i in $(seq 1 40); do
       echo "   https://$DOMAIN/healthz -> HTTP $KODE"
       [ "$KODE" = "200" ] || echo "   PERINGATAN: lewat domain belum 200; cek Caddy:  docker compose logs --tail=50 caddy"
     fi
-    docker image prune -f >/dev/null 2>&1 || true
-    echo "Selesai. Versi berjalan: $SESUDAH"
-    exit 0
+    break
   fi
   sleep 3
 done
 
-echo "GAGAL: /healthz tidak merespons dalam 2 menit. Status & log terakhir:"
-docker compose ps
-docker compose logs --tail=60 app
-echo "Untuk kembali ke versi sebelumnya:  git checkout $SEBELUM && docker compose up -d --build"
-exit 1
+if [ "$SEHAT" != "1" ]; then
+  echo "GAGAL: /healthz tidak merespons dalam 2 menit. Status & log terakhir:"
+  docker compose ps
+  docker compose logs --tail=60 app
+  echo "Untuk kembali ke versi sebelumnya:  git checkout $SEBELUM && docker compose up -d --build db app caddy"
+  exit 1
+fi
+
+WA_SECRET=$(grep -E '^WA_GATEWAY_SECRET=' .env 2>/dev/null | cut -d= -f2- | tr -d "\"' \r" || true)
+if [ -n "$WA_SECRET" ]; then
+  echo "== Perbarui sidecar wa-gateway (biner prebuilt)"
+  WA_VER=$(git rev-parse --short HEAD:wa-gateway 2>/dev/null || echo "$SESUDAH")
+  if ! docker compose build --build-arg "WA_VERSION=$WA_VER" wa-gateway || ! docker compose up -d wa-gateway; then
+    echo "   PERINGATAN: wa-gateway gagal diperbarui, tetapi aplikasi LIS utama tetap berjalan normal."
+  fi
+else
+  echo "== Lewati wa-gateway (WA_GATEWAY_SECRET belum diisi di .env)"
+fi
+
+docker image prune -f >/dev/null 2>&1 || true
+echo "Selesai. Versi berjalan: $SESUDAH"
+exit 0
