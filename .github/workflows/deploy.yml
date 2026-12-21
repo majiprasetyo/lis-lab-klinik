@@ -81,7 +81,7 @@ jobs:
             -v "$HOME/.cargo-wa:/cargo-cache" \
             -w /build \
             rust:1.95-bookworm \
-            bash -lc "apt-get update && apt-get install -y --no-install-recommends pkg-config libsqlite3-dev && cargo build --release"
+            /usr/local/cargo/bin/cargo build --release
           sudo chown -R "$(id -u):$(id -g)" "$HOME/.cargo-wa" wa-gateway/target
           ls -lh wa-gateway/target/release/lis-wa-gateway
 
