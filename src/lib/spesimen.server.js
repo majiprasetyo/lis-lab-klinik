@@ -1,5 +1,5 @@
-// Operasi spesimen: pembuatan otomatis, sampling, penerimaan/penolakan,
-// ambil ulang, penyimpanan, dan pemusnahan. Semua penulisan lewat auditedWrite.
+// Operasi spesimen: pembuatan otomatis, sampling (otomatis diterima untuk Worklist),
+// ambil ulang, dan penyimpanan. Semua penulisan lewat auditedWrite.
 import { auditedWrite } from "@/lib/lab.server";
 import { rencanaSpesimen, statusOrderDariSpesimen } from "@/lib/spesimen";
 import { LOKASI_DEFAULT } from "@/lib/quicktext";
@@ -26,7 +26,7 @@ async function selaraskanOrder(base44, me, order_id) {
   const order = await svc.entities.Order.get(order_id);
   if (order.status === status) return status;
   // Order yang sudah berisi hasil (mis. pemeriksaan langsung tanpa spesimen sudah diisi)
-  // tidak diturunkan kembali ke "diterima" saat spesimen lain menyusul diterima.
+  // tidak diturunkan kembali ke "diterima" saat spesimen lain menyusul diambil.
   if (status === "diterima" && ["diperiksa", "selesai", "diserahkan"].includes(order.status)) {
     return order.status;
   }
@@ -41,26 +41,6 @@ async function selaraskanOrder(base44, me, order_id) {
   return status;
 }
 
-/**
- * Mode penerimaan: bila Setting.terima_otomatis_saat_sampling aktif, penerimaan spesimen
- * dicatat di luar aplikasi (buku ekspedisi) dan tabung otomatis diterima saat sampling.
- */
-export async function terimaOtomatisAktif(svc) {
-  const set = daftar(
-    await svc.entities.Setting.filter(
-      { kunci: "laboratorium", is_deleted: { $ne: true } },
-      { limit: 1 }
-    ).catch(() => [])
-  )[0];
-  return !!set?.terima_otomatis_saat_sampling;
-}
-
-/** Untuk antarmuka (menu, halaman sampling/penerimaan): semua pengguna login boleh membaca. */
-export async function modePenerimaan(base44) {
-  await base44.auth.me();
-  return { terima_otomatis: await terimaOtomatisAktif(base44.asServiceRole) };
-}
-
 function dataTerimaOtomatis(me, waktu) {
   return {
     status: "diterima",
@@ -72,53 +52,10 @@ function dataTerimaOtomatis(me, waktu) {
   };
 }
 
-/**
- * Saat penerimaan di aplikasi dimatikan: spesimen yang sudah diambil tetapi belum diterima
- * (tertunda dari sebelumnya) diterima sekaligus, dengan waktu terima = waktu ambil.
- */
-export async function terimaSpesimenTertunda(base44) {
-  const me = await base44.auth.me();
-  if (!(me?.role === "admin" || me?.lab_role === "admin")) {
-    throw Object.assign(new Error("Hanya admin."), { status: 403 });
-  }
-  const svc = base44.asServiceRole;
-  if (!(await terimaOtomatisAktif(svc))) {
-    throw new Error("Aktifkan dulu mode penerimaan lewat buku ekspedisi.");
-  }
-  const tertunda = daftar(
-    await svc.entities.Specimen.filter(
-      { status: "sudah_diambil", is_deleted: { $ne: true } },
-      { sort: "created_date", limit: 2000 }
-    )
-  );
-  const orders = new Set();
-  for (const sp of tertunda) {
-    await auditedWrite(base44, {
-      tabel: "Specimen",
-      aksi: "update",
-      id: sp.id,
-      me,
-      data: dataTerimaOtomatis(me, sp.waktu_ambil || new Date().toISOString()),
-    });
-    orders.add(sp.order_id);
-  }
-  for (const id of orders) await selaraskanOrder(base44, me, id);
-  return { jumlah: tertunda.length };
-}
-
 async function ambilSpesimen(svc, id) {
   const sp = await svc.entities.Specimen.get(id).catch(() => null);
   if (!sp) throw Object.assign(new Error("Spesimen tidak ditemukan"), { status: 404 });
   return sp;
-}
-
-function harusSudahDiambil(sp) {
-  if (sp.status === "menunggu_sampling") {
-    throw new Error("Spesimen belum diambil. Lakukan sampling terlebih dahulu.");
-  }
-  if (sp.status !== "sudah_diambil") {
-    throw new Error(`Spesimen sudah diproses (${sp.status}).`);
-  }
 }
 
 /** Buat satu spesimen per jenis spesimen saat order disimpan. */
@@ -149,6 +86,7 @@ export async function buatSpesimenOrder(base44, { me, order, items, sampel_luar 
 /**
  * Simpan sampling: minimal 2 identitas dicocokkan, status per tabung (terambil / gagal /
  * ditunda + alasan), status puasa; waktu & petugas diisi server.
+ * Tabung yang terambil langsung berstatus diterima agar segera masuk ke Worklist.
  */
 export async function simpanSampling(
   base44,
@@ -205,7 +143,6 @@ export async function simpanSampling(
     }
   }
   const diambil = tunggu.filter((sp) => statusOf(sp) === "terambil");
-  const otomatis = await terimaOtomatisAktif(svc);
 
   const now = new Date().toISOString();
   // Input setelah pasien selesai: jam ambil boleh dimundurkan maks. 60 menit.
@@ -240,7 +177,6 @@ export async function simpanSampling(
       id: sp.id,
       me,
       data: {
-        status: "sudah_diambil",
         // Waktu pengambilan di faskes perujuk (sampel kiriman) tidak ditimpa.
         waktu_ambil: sp.waktu_ambil || waktuAmbil,
         pengambil_email: me.email,
@@ -252,7 +188,7 @@ export async function simpanSampling(
         sampling_kendala_alasan: "",
         puasa: puasaStatus,
         lama_puasa_jam: puasaJam,
-        ...(otomatis ? dataTerimaOtomatis(me, now) : {}),
+        ...dataTerimaOtomatis(me, now),
       },
     });
   }
@@ -267,69 +203,13 @@ export async function simpanSampling(
       alur_spesimen: true,
     });
   }
-  // Mode buku ekspedisi: order langsung "diterima" bila semua tabungnya sudah diterima.
-  if (otomatis && diambil.length) await selaraskanOrder(base44, me, order_id);
+  // Order langsung berstatus "diterima" bila seluruh tabungnya sudah terambil.
+  if (diambil.length) await selaraskanOrder(base44, me, order_id);
 
   return {
     jumlah: diambil.length,
     kendala: tunggu.length - diambil.length,
-    terima_otomatis: otomatis,
   };
-}
-
-/** Terima spesimen: hanya yang sudah diambil. */
-export async function terimaSpesimen(base44, { id, kondisi, catatan_kondisi }) {
-  const me = await base44.auth.me();
-  const svc = base44.asServiceRole;
-  const sp = await ambilSpesimen(svc, id);
-  harusSudahDiambil(sp);
-
-  await auditedWrite(base44, {
-    tabel: "Specimen",
-    aksi: "update",
-    id,
-    me,
-    data: {
-      status: "diterima",
-      waktu_terima: new Date().toISOString(),
-      penerima_email: me.email,
-      kondisi: kondisi || "baik",
-      catatan_kondisi: catatan_kondisi || "",
-    },
-  });
-
-  const statusOrder = await selaraskanOrder(base44, me, sp.order_id);
-  return { statusOrder };
-}
-
-/** Tolak spesimen: alasan dari master + catatan wajib. */
-export async function tolakSpesimen(base44, { id, alasan_tolak, catatan_tolak }) {
-  const me = await base44.auth.me();
-  const svc = base44.asServiceRole;
-  const sp = await ambilSpesimen(svc, id);
-  // Mode buku ekspedisi: spesimen yang diterima otomatis masih boleh ditolak selama
-  // order belum berisi hasil (mis. analis menemukan sampel lisis/beku di meja kerja).
-  const tolakOtomatis =
-    sp.status === "diterima" &&
-    sp.terima_otomatis &&
-    ["sampling", "diterima"].includes((await svc.entities.Order.get(sp.order_id))?.status);
-  if (!tolakOtomatis) harusSudahDiambil(sp);
-
-  await auditedWrite(base44, {
-    tabel: "Specimen",
-    aksi: "update",
-    id,
-    me,
-    data: {
-      status: "ditolak",
-      waktu_tolak: new Date().toISOString(),
-      alasan_tolak,
-      catatan_tolak,
-    },
-  });
-
-  const statusOrder = await selaraskanOrder(base44, me, sp.order_id);
-  return { statusOrder };
 }
 
 /** Ambil ulang: spesimen baru untuk order yang sama, riwayat lama tetap tersimpan. */
@@ -369,8 +249,8 @@ export async function simpanPenyimpanan(base44, { id, lokasi_simpan, rencana_bua
   const me = await base44.auth.me();
   const svc = base44.asServiceRole;
   const sp = await ambilSpesimen(svc, id);
-  if (sp.status !== "diterima") {
-    throw new Error("Penyimpanan diisi untuk spesimen yang sudah diterima.");
+  if (!["diterima", "sudah_diambil"].includes(sp.status)) {
+    throw new Error("Penyimpanan diisi untuk spesimen yang sudah diambil.");
   }
 
   await auditedWrite(base44, {
@@ -383,27 +263,3 @@ export async function simpanPenyimpanan(base44, { id, lokasi_simpan, rencana_bua
   return { ok: true };
 }
 
-/** Tandai dibuang — petugas dan waktu tercatat. */
-export async function tandaiDibuang(base44, { id }) {
-  const me = await base44.auth.me();
-  const svc = base44.asServiceRole;
-  const sp = await ambilSpesimen(svc, id);
-  if (sp.status !== "diterima") {
-    throw new Error("Hanya spesimen yang diterima dapat ditandai dibuang.");
-  }
-
-  await auditedWrite(base44, {
-    tabel: "Specimen",
-    aksi: "update",
-    id,
-    me,
-    data: {
-      status: "dibuang",
-      waktu_buang: new Date().toISOString(),
-      pembuang_email: me.email,
-    },
-  });
-
-  await selaraskanOrder(base44, me, sp.order_id);
-  return { ok: true };
-}

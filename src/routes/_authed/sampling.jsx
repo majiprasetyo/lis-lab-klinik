@@ -313,7 +313,7 @@ function SamplingPage() {
         kendala: res.kendala || 0,
       });
       toast.success(
-        `Sampling tersimpan: ${res.jumlah} tabung${res.kendala ? ` · ${res.kendala} gagal/ditunda` : ""}${res.terima_otomatis && res.jumlah ? " · langsung diterima (catat di buku ekspedisi)" : ""}`
+        `Sampling tersimpan: ${res.jumlah} tabung${res.kendala ? ` · ${res.kendala} gagal/ditunda` : ""}${res.jumlah ? " · langsung masuk Worklist" : ""}`
       );
       setHasil(null);
       setKode("");

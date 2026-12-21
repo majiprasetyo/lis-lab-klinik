@@ -15,7 +15,6 @@ import {
   ruteAktifUntuk,
 } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import { useModePenerimaan } from "@/lib/useModePenerimaan";
 
 const kunciGrup = (email) => `lis.sidebar.grup.${email || "anon"}`;
 
@@ -47,16 +46,12 @@ function simpanGrupTerbuka(email, setGrup) {
  */
 export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
   const { pathname } = useLocation();
-  const mode = useModePenerimaan();
   const [cari, setCari] = useState("");
   const [grupTerbuka, setGrupTerbuka] = useState(() => new Set(GRUP_DEFAULT_TERBUKA));
   const cariRef = useRef(null);
   const fokusCariSetelahBuka = useRef(false);
 
-  const items = useMemo(
-    () => navUntuk(user, { terimaOtomatis: !!mode?.terima_otomatis }),
-    [user, mode?.terima_otomatis]
-  );
+  const items = useMemo(() => navUntuk(user), [user]);
 
   const activeTo = useMemo(() => ruteAktifUntuk(items, pathname), [items, pathname]);
   const grupAktif = useMemo(

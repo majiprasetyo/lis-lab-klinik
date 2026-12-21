@@ -204,7 +204,9 @@ function WorklistPage() {
       const paket = orders
         .map((order) => {
           const diterima = specimens.filter(
-            (s) => s.order_id === order.id && (s.status === "diterima" || s.status === "dibuang")
+            (s) =>
+              s.order_id === order.id &&
+              (s.status === "diterima" || s.status === "dibuang" || s.status === "sudah_diambil")
           );
           const jenisTerima = new Set(diterima.map((s) => s.jenis_spesimen));
           // Pemeriksaan langsung (tanpa spesimen) siap dikerjakan begitu order dibayar.
@@ -221,7 +223,7 @@ function WorklistPage() {
             .sort(urutItem(petaTes));
           if (!milik.length) return null;
           const waktuTerima = diterima
-            .map((s) => s.waktu_terima)
+            .map((s) => s.waktu_terima || s.waktu_ambil)
             .filter(Boolean)
             .sort()[0];
           return { ...order, daftarItem: milik, hasilMap, waktuTerima: waktuTerima || "" };
@@ -445,7 +447,7 @@ function WorklistPage() {
     <div>
       <PageHeader
         title="Worklist Hasil"
-        description="Spesimen yang sudah diterima dan pemeriksaan langsung yang sudah dibayar. Cito tampil paling atas."
+        description="Spesimen yang sudah disampling dan pemeriksaan langsung yang sudah dibayar. Cito tampil paling atas."
         actions={
           bolehInput ? (
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setImpor(true)}>
@@ -532,11 +534,11 @@ function WorklistPage() {
           )}
           exportName="worklist-hasil"
           emptyTitle="Tidak ada pemeriksaan"
-          emptyText="Coba ubah rentang tanggal, bagian, atau tab. Worklist memuat order yang spesimennya sudah diterima, atau pemeriksaan langsung yang sudah dibayar."
+          emptyText="Coba ubah rentang tanggal, bagian, atau tab. Worklist memuat order yang spesimennya sudah disampling, atau pemeriksaan langsung yang sudah dibayar."
         />
       </div>
       <p className="mt-1.5 text-[11px] text-muted-foreground">
-        Angka pada tab = jumlah order. TAT dihitung sejak spesimen diterima: kuning ≥ 75% target,
+        Angka pada tab = jumlah order. TAT dihitung sejak sampling spesimen: kuning ≥ 75% target,
         merah melewati target (bawaan cito 60 mnt, rutin 180 mnt bila master tes belum mengisi
         target).
       </p>

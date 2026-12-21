@@ -11,8 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { base44 } from "@/api/base44Client";
 import { daftarAktif } from "@/lib/lab-api";
-import { simpanData, terimaSpesimenTertundaFn } from "@/lib/server-fns";
-import { segarkanModePenerimaan } from "@/lib/useModePenerimaan";
+import { simpanData } from "@/lib/server-fns";
 import { useAuth } from "@/lib/AuthContext";
 import { isAdmin } from "@/lib/roles";
 import { PcareSettingsCard } from "@/components/pcare/PcareSettingsCard";
@@ -33,7 +32,6 @@ const AWAL = {
   logo: "",
   blokir_hasil_tanpa_qc: false,
   verifikator_beda: false,
-  terima_otomatis_saat_sampling: false,
   lokasi_suhu: LOKASI_SUHU_AWAL,
   nama_laboratorium: "UPTD Laboratorium Kesehatan Kabupaten Purwakarta",
   kode_faskes_bpjs: "",
@@ -58,7 +56,6 @@ function PengaturanPage() {
   const [uploading, setUploading] = useState(false);
   const [logoUrl, setLogoUrl] = useState("");
   const simpan = useServerFn(simpanData);
-  const terimaTertunda = useServerFn(terimaSpesimenTertundaFn);
 
   const muat = useCallback(async () => {
     setLoading(true);
@@ -171,7 +168,6 @@ function PengaturanPage() {
         format_nomor_skbw: (form.format_nomor_skbw || "").trim(),
         blokir_hasil_tanpa_qc: !!form.blokir_hasil_tanpa_qc,
         verifikator_beda: !!form.verifikator_beda,
-        terima_otomatis_saat_sampling: !!form.terima_otomatis_saat_sampling,
         lokasi_suhu: (form.lokasi_suhu || [])
           .map((l) => ({
             nama: String(l.nama || "").trim(),
@@ -188,12 +184,6 @@ function PengaturanPage() {
         await simpan({ data: { tabel: "Setting", aksi: "create", data } });
       }
       toast.success("Pengaturan laboratorium disimpan");
-      // Baru dialihkan ke buku ekspedisi: spesimen yang masih menunggu penerimaan ikut diterima.
-      if (data.terima_otomatis_saat_sampling && !record?.terima_otomatis_saat_sampling) {
-        const { jumlah } = await terimaTertunda();
-        if (jumlah) toast.success(`${jumlah} spesimen yang menunggu penerimaan ikut diterima`);
-      }
-      segarkanModePenerimaan();
       muat();
     } catch (err) {
       toast.error(err?.message || "Gagal menyimpan pengaturan");
@@ -466,32 +456,6 @@ function PengaturanPage() {
           <PcareSettingsCard />
         </div>
       ) : null}
-
-      <div className="mt-3">
-        <Panel
-          title="Penerimaan spesimen"
-          description="Alur serah terima spesimen dari ruang sampling ke laboratorium"
-        >
-          <div className="flex items-start gap-2.5">
-            <Switch
-              checked={!!form.terima_otomatis_saat_sampling}
-              onCheckedChange={(v) => ubah("terima_otomatis_saat_sampling", v)}
-            />
-            <div className="min-w-0">
-              <p className="text-[12px] font-semibold text-foreground">
-                Matikan penerimaan spesimen di aplikasi (pakai buku ekspedisi)
-              </p>
-              <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                Bila aktif, tabung yang tersimpan di Sampling langsung berstatus diterima (waktu
-                terima = waktu sampling) dan langsung muncul di Worklist; serah terima dicatat di
-                buku ekspedisi. Spesimen yang saat ini menunggu penerimaan ikut diterima ketika
-                disimpan. Penolakan spesimen tetap bisa dilakukan selama hasil belum diisi. Bawaan:
-                mati.
-              </p>
-            </div>
-          </div>
-        </Panel>
-      </div>
 
       <div className="mt-3">
         <Panel
