@@ -291,7 +291,7 @@ async fn send_text_handler(
 
     Ok(Json(SendOk {
         ok: true,
-        message_id: sent.message_id,
+        message_id: sent.message_id.to_string(),
         to: sent.to.to_string(),
     }))
 }
@@ -349,9 +349,9 @@ async fn send_document_handler(
             let mut doc = wa::message::DocumentMessage::default();
             doc.url = Some(upload.url.clone());
             doc.direct_path = Some(upload.direct_path.clone());
-            doc.media_key = Some(upload.media_key_vec());
-            doc.file_enc_sha256 = Some(upload.file_enc_sha256_vec());
-            doc.file_sha256 = Some(upload.file_sha256_vec());
+            doc.media_key = Some(upload.media_key.to_vec());
+            doc.file_enc_sha256 = Some(upload.file_enc_sha256.to_vec());
+            doc.file_sha256 = Some(upload.file_sha256.to_vec());
             doc.file_length = Some(upload.file_length);
             doc.media_key_timestamp = Some(upload.media_key_timestamp);
             doc.file_name = Some(filename.to_string());
@@ -375,7 +375,7 @@ async fn send_document_handler(
 
     Ok(Json(SendOk {
         ok: true,
-        message_id: sent.message_id,
+        message_id: sent.message_id.to_string(),
         to: sent.to.to_string(),
     }))
 }
@@ -444,7 +444,7 @@ async fn run_whatsapp_supervisor(state: AppState, db_path: String) {
                 let st = st_conn.clone();
                 async move {
                     info!("WhatsApp Gateway terhubung!");
-                    let snap = client.persistence_manager().get_device_snapshot().await;
+                    let snap = client.persistence_manager().get_device_snapshot();
                     let jid = snap.pn.as_ref().map(|j| j.to_string());
                     let mut guard = st.write().await;
                     guard.status = "connected".to_string();
