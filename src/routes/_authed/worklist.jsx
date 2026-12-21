@@ -22,6 +22,7 @@ import {
   masukTab,
   progresBagian,
   ringkasPemeriksaan,
+  simpanAntreanWorklist,
   statusTat,
   targetTat,
   teksDurasi,
@@ -293,6 +294,7 @@ function WorklistPage() {
   );
 
   function bukaInput(r) {
+    simpanAntreanWorklist(tampil);
     navigate({ to: "/input-hasil/$orderId", params: { orderId: r.id } });
   }
 
