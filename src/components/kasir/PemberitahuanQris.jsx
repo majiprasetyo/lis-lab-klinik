@@ -38,6 +38,39 @@ export function useSuaraQris() {
   );
 }
 
+// ——— Pengaturan cetak kwitansi otomatis saat QRIS masuk (per peramban) ———
+const KUNCI_CETAK_OTOMATIS = "lis.qris.cetak_otomatis";
+const pendengarCetakOtomatis = new Set();
+
+export function cetakOtomatisQrisAktif() {
+  try {
+    return localStorage.getItem(KUNCI_CETAK_OTOMATIS) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function setCetakOtomatisQris(aktif) {
+  try {
+    localStorage.setItem(KUNCI_CETAK_OTOMATIS, aktif ? "1" : "0");
+  } catch {
+    /* abaikan */
+  }
+  for (const fn of pendengarCetakOtomatis) fn();
+}
+
+export function useCetakOtomatisQris() {
+  return useSyncExternalStore(
+    (fn) => {
+      pendengarCetakOtomatis.add(fn);
+      return () => pendengarCetakOtomatis.delete(fn);
+    },
+    cetakOtomatisQrisAktif,
+    () => true
+  );
+}
+
+
 // Pemutar suara dibuat sekali, setelah ada klik/sentuhan pertama (aturan autoplay browser).
 let pengumum = null;
 function pemutar() {

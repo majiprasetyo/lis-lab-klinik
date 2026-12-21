@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -21,7 +21,7 @@ import { formatTanggalWaktu } from "@/lib/format";
 /** Ukuran kertas terakhir disimpan per komputer (loket thermal tidak perlu memilih ulang). */
 const KUNCI_UKURAN = "lis.kwitansi.ukuran";
 
-function ukuranTersimpan() {
+export function ukuranKwitansiTersimpan() {
   try {
     const v = window.localStorage.getItem(KUNCI_UKURAN);
     return v === "thermal" ? "thermal" : "a5";
@@ -30,33 +30,111 @@ function ukuranTersimpan() {
   }
 }
 
+/** Tunggu gambar logo termuat (maks. 1 detik) agar tidak hilang saat cetak otomatis. */
+function tungguGambar(url) {
+  if (!url || typeof Image === "undefined") return Promise.resolve();
+  return new Promise((resolve) => {
+    const img = new Image();
+    const batas = setTimeout(resolve, 1000);
+    const selesai = () => {
+      clearTimeout(batas);
+      resolve();
+    };
+    img.onload = selesai;
+    img.onerror = selesai;
+    img.src = url;
+  });
+}
+
 /** Pratinjau & cetak kwitansi (A5 atau struk thermal 80mm). Setiap cetak dicatat. */
-export function CetakKwitansi({ open, onOpenChange, payment, order, setting, onDicetak }) {
+export function CetakKwitansi({
+  open,
+  onOpenChange,
+  autoCetak = false,
+  onAutoCetakSelesai,
+  payment,
+  order,
+  setting,
+  onDicetak,
+}) {
   const catatFn = useServerFn(catatCetakKwitansiFn);
   const [ukuran, setUkuran] = useState("a5");
   const [cetak, setCetak] = useState(null);
   const [busy, setBusy] = useState(false);
   const [logoUrl, setLogoUrl] = useState("");
+  const [logoSiap, setLogoSiap] = useState(false);
+  const autoDipicuRef = useRef("");
+  const onDicetakRef = useRef(onDicetak);
+  onDicetakRef.current = onDicetak;
+  const onAutoSelesaiRef = useRef(onAutoCetakSelesai);
+  onAutoSelesaiRef.current = onAutoCetakSelesai;
 
   useEffect(() => {
-    setUkuran(ukuranTersimpan());
+    setUkuran(ukuranKwitansiTersimpan());
   }, []);
 
   useEffect(() => {
     let alive = true;
     if (!setting?.logo) {
       setLogoUrl("");
+      setLogoSiap(true);
       return () => {
         alive = false;
       };
     }
+    setLogoSiap(false);
     base44.integrations.Core.CreateFileSignedUrl({ file_uri: setting.logo })
-      .then((r) => alive && setLogoUrl(r.signed_url))
-      .catch(() => alive && setLogoUrl(""));
+      .then((r) => {
+        if (alive) setLogoUrl(r.signed_url);
+      })
+      .catch(() => {
+        if (alive) setLogoUrl("");
+      })
+      .finally(() => {
+        if (alive) setLogoSiap(true);
+      });
     return () => {
       alive = false;
     };
   }, [setting?.logo]);
+
+  const jalankanCetak = useCallback(
+    async (ukuranPakai, { otomatis = false } = {}) => {
+      if (!payment?.id) return;
+      setBusy(true);
+      try {
+        setUkuran(ukuranPakai);
+        const [res] = await Promise.all([
+          catatFn({ data: { payment_id: payment.id, ukuran: ukuranPakai } }),
+          tungguGambar(logoUrl),
+        ]);
+        setCetak({
+          ke: res.cetak_ke,
+          token: res.token_verifikasi,
+          ukuran: ukuranPakai,
+          otomatis,
+        });
+        onDicetakRef.current?.();
+      } catch (err) {
+        toast.error(err?.message || "Gagal mencatat cetak kwitansi.");
+        if (otomatis) onAutoSelesaiRef.current?.();
+      } finally {
+        setBusy(false);
+      }
+    },
+    [catatFn, logoUrl, payment?.id]
+  );
+
+  useEffect(() => {
+    if (!autoCetak) {
+      autoDipicuRef.current = "";
+      return;
+    }
+    if (!payment?.id || !logoSiap) return;
+    if (autoDipicuRef.current === payment.id) return;
+    autoDipicuRef.current = payment.id;
+    jalankanCetak(ukuranKwitansiTersimpan(), { otomatis: true });
+  }, [autoCetak, payment?.id, logoSiap, jalankanCetak]);
 
   if (!payment) return null;
 
@@ -69,6 +147,7 @@ export function CetakKwitansi({ open, onOpenChange, payment, order, setting, onD
     !setting?.alamat && "alamat",
     !setting?.telepon && "telepon",
   ].filter(Boolean);
+  const ukuranCetak = cetak?.ukuran || ukuran;
 
   function pilihUkuran(v) {
     setUkuran(v);
@@ -79,17 +158,8 @@ export function CetakKwitansi({ open, onOpenChange, payment, order, setting, onD
     }
   }
 
-  async function mulaiCetak() {
-    setBusy(true);
-    try {
-      const res = await catatFn({ data: { payment_id: payment.id, ukuran } });
-      setCetak({ ke: res.cetak_ke, token: res.token_verifikasi });
-      onDicetak?.();
-    } catch (err) {
-      toast.error(err?.message || "Gagal mencatat cetak kwitansi.");
-    } finally {
-      setBusy(false);
-    }
+  function mulaiCetak() {
+    return jalankanCetak(ukuran, { otomatis: false });
   }
 
   return (
@@ -173,8 +243,12 @@ export function CetakKwitansi({ open, onOpenChange, payment, order, setting, onD
 
       <PrintArea
         aktif={Boolean(cetak)}
-        onSelesai={() => setCetak(null)}
-        page={ukuran === "a5" ? "A5" : "80mm 200mm"}
+        onSelesai={() => {
+          const wasOtomatis = Boolean(cetak?.otomatis);
+          setCetak(null);
+          if (wasOtomatis) onAutoSelesaiRef.current?.();
+        }}
+        page={ukuranCetak === "a5" ? "A5" : "80mm 200mm"}
       >
         {cetak ? (
           <Kwitansi
@@ -182,7 +256,7 @@ export function CetakKwitansi({ open, onOpenChange, payment, order, setting, onD
             payment={payment}
             order={order}
             logoUrl={logoUrl}
-            ukuran={ukuran}
+            ukuran={ukuranCetak}
             salinanKe={cetak.ke}
             token={cetak.token}
           />
@@ -191,3 +265,4 @@ export function CetakKwitansi({ open, onOpenChange, payment, order, setting, onD
     </>
   );
 }
+

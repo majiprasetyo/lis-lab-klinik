@@ -118,3 +118,15 @@ export function labelSalinan(ke) {
   const n = Number(ke) || 1;
   return n >= 2 ? `SALINAN ke-${n}` : "";
 }
+
+/**
+ * Cari transaksi QRIS baru (belum pernah terlihat, belum dipakai) yang nominalnya
+ * sama persis dengan total tagihan. Bila lebih dari satu tiba bersamaan, ambil yang paling awal.
+ */
+export function cariQrisBaruCocok(items, terlihat, total) {
+  const target = Number(total) || 0;
+  if (target <= 0 || !Array.isArray(items) || !(terlihat instanceof Set)) return null;
+  const baru = items.filter((q) => q?.id && !terlihat.has(q.id)).reverse();
+  return baru.find((q) => !q.dipakai && Number(q.nominal) === target && q.rrn) || null;
+}
+

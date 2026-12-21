@@ -33,9 +33,11 @@ import {
 } from "@/components/ui/dialog";
 import { FormBayar } from "@/components/kasir/FormBayar";
 import { CetakKwitansi } from "@/components/kasir/CetakKwitansi";
+import { cetakOtomatisQrisAktif } from "@/components/kasir/PemberitahuanQris";
 import { useAuth } from "@/lib/AuthContext";
 import { canKasir, canLihatKasir } from "@/lib/roles";
 import { ajukanPembatalanFn, muatKasirFn, simpanPembayaranFn } from "@/lib/server-fns";
+import { segarkanQris } from "@/lib/useQrisMasuk";
 import { formatTanggalWaktu, rupiah } from "@/lib/format";
 import { metaOrder } from "@/lib/order-meta";
 import { labelJenis, labelMetode, metaBayar } from "@/lib/kasir";
@@ -60,6 +62,7 @@ function KasirDetailPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [cetakId, setCetakId] = useState("");
+  const [autoCetakId, setAutoCetakId] = useState("");
   const [batal, setBatal] = useState(null);
   const [alasan, setAlasan] = useState("");
   const [refund, setRefund] = useState("");
@@ -71,31 +74,49 @@ function KasirDetailPage() {
     try {
       const res = await muatFn({ data: { order_id: orderId } });
       setData(res);
+      return res;
     } catch (err) {
       toast.error(err?.message || "Gagal memuat tagihan.");
+      return null;
     } finally {
       setLoading(false);
     }
   }, [muatFn, orderId]);
 
   useEffect(() => {
+    setSelesai(null);
+    setCetakId("");
+    setAutoCetakId("");
     if (boleh) muat();
   }, [boleh, muat]);
 
   const kwitansi = useMemo(
-    () => (data?.pembayaran || []).find((p) => p.id === cetakId) || null,
-    [data, cetakId]
+    () => (data?.pembayaran || []).find((p) => p.id === (cetakId || autoCetakId)) || null,
+    [data, cetakId, autoCetakId]
   );
 
-  async function simpan(payload) {
+  async function simpan(payload, opsi = {}) {
     setBusy(true);
     try {
       const res = await simpanFn({ data: { order_id: orderId, ...payload } });
-      toast.success(`Pembayaran tersimpan · ${res.no_kwitansi}`);
+      const harusAutoCetak = Boolean(
+        opsi.cetakOtomatis || (payload.metode === "qris" && cetakOtomatisQrisAktif())
+      );
+      toast.success(
+        harusAutoCetak
+          ? `Pembayaran QRIS tersimpan · ${res.no_kwitansi} — mencetak kwitansi…`
+          : `Pembayaran tersimpan · ${res.no_kwitansi}`
+      );
       setSelesai(res);
-      await muat();
+      if (payload.metode === "qris") segarkanQris();
+      const dataBaru = await muat();
+      if (harusAutoCetak && dataBaru?.pembayaran?.some((p) => p.id === res.id)) {
+        setAutoCetakId(res.id);
+      }
+      return true;
     } catch (err) {
       toast.error(err?.message || "Gagal menyimpan pembayaran.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -433,8 +454,17 @@ function KasirDetailPage() {
                 ) : null}
               </dl>
               <div className="flex flex-wrap gap-2">
-                <Button autoFocus onClick={() => setCetakId(selesai.id)}>
-                  <Printer className="h-4 w-4" /> Cetak kuitansi
+                <Button
+                  autoFocus
+                  disabled={autoCetakId === selesai.id}
+                  onClick={() => setCetakId(selesai.id)}
+                >
+                  {autoCetakId === selesai.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Printer className="h-4 w-4" />
+                  )}
+                  {autoCetakId === selesai.id ? "Mencetak kuitansi…" : "Cetak kuitansi"}
                 </Button>
                 <Button asChild variant="outline">
                   <Link to="/kasir">Pasien berikutnya →</Link>
@@ -461,6 +491,7 @@ function KasirDetailPage() {
               ) : null}
               {totalPasien > 0 || !fktp ? (
                 <FormBayar
+                  key={order.id}
                   data={{ total: totalPasien, alasan: masterAlasan, instansi }}
                   kasirNama={user?.full_name || user?.email || ""}
                   busy={busy}
@@ -561,8 +592,10 @@ function KasirDetailPage() {
       </div>
 
       <CetakKwitansi
-        open={!!kwitansi}
+        open={Boolean(cetakId && kwitansi)}
         onOpenChange={(v) => !v && setCetakId("")}
+        autoCetak={Boolean(autoCetakId && kwitansi && kwitansi.id === autoCetakId)}
+        onAutoCetakSelesai={() => setAutoCetakId("")}
         payment={kwitansi}
         order={order}
         setting={setting}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { QrCode, Volume2, VolumeX } from "lucide-react";
+import { Printer, QrCode, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 import { Panel } from "@/components/common/Panel";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -12,8 +12,10 @@ import { simpanKalimatQrisFn } from "@/lib/server-fns";
 import {
   KALIMAT_QRIS_BAWAAN,
   kalimatQris,
+  setCetakOtomatisQris,
   setSuaraQris,
   tesSuaraQris,
+  useCetakOtomatisQris,
   useSuaraQris,
 } from "@/components/kasir/PemberitahuanQris";
 
@@ -147,6 +149,7 @@ function StatusPembaca({ pembaca, admin }) {
 export function PanelQrisMasuk({ admin = false }) {
   const { items, pembaca, siap, kalimat } = useQrisMasuk(true);
   const suara = useSuaraQris();
+  const cetakOtomatis = useCetakOtomatisQris();
   const belum = items.filter((q) => !q.dipakai);
 
   return (
@@ -154,7 +157,18 @@ export function PanelQrisMasuk({ admin = false }) {
       title="QRIS masuk hari ini"
       description="Dibaca otomatis dari email notifikasi bank. Pilih transaksinya saat mencatat pembayaran QRIS."
       actions={
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            size="sm"
+            variant={cetakOtomatis ? "default" : "outline"}
+            onClick={() => setCetakOtomatisQris(!cetakOtomatis)}
+            aria-pressed={cetakOtomatis}
+            title="Otomatis simpan dan cetak kwitansi begitu pembayaran QRIS masuk"
+          >
+            <Printer className="h-4 w-4" />
+            {cetakOtomatis ? "Cetak otomatis aktif" : "Cetak otomatis mati"}
+          </Button>
           <Button
             type="button"
             size="sm"

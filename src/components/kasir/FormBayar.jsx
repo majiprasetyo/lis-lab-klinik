@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   Banknote,
@@ -7,6 +7,7 @@ import {
   Gift,
   Loader2,
   Paperclip,
+  Printer,
   QrCode,
   Wallet,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import {
 import {
   JENIS_BAYAR,
   METODE_BAYAR,
+  cariQrisBaruCocok,
   labelJenis,
   labelMetode,
   nominalCepat,
@@ -33,7 +35,13 @@ import {
 import { rupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { base44 } from "@/api/base44Client";
+import { useQrisMasuk } from "@/lib/useQrisMasuk";
 import { PilihQrisMasuk } from "@/components/kasir/PanelQrisMasuk";
+import {
+  setCetakOtomatisQris,
+  useCetakOtomatisQris,
+} from "@/components/kasir/PemberitahuanQris";
+import { ukuranKwitansiTersimpan } from "@/components/kasir/CetakKwitansi";
 
 /** "220.000" → 220000 (hanya angka). */
 function keAngka(teks) {
@@ -101,15 +109,81 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
   const [pemberi, setPemberi] = useState("");
   const [instansiId, setInstansiId] = useState("");
   const [konfirmasi, setKonfirmasi] = useState(false);
+  const [ukuranKwitansi, setUkuranKwitansi] = useState("a5");
   const uangRef = useRef(null);
+  const terlihatQrisRef = useRef(null);
+  const otomatisDipicuRef = useRef(false);
+  const buktiRef = useRef(bukti);
+  buktiRef.current = bukti;
+  const onSimpanRef = useRef(onSimpan);
+  onSimpanRef.current = onSimpan;
 
   const total = Number(data.total) || 0;
   const langsung = jenis === "bayar_langsung";
   const tunai = langsung && metode === "tunai";
+  const modeQris = langsung && metode === "qris";
   const diterima = keAngka(diterimaTeks);
   const selisih = diterima - total;
   const cepat = useMemo(() => nominalCepat(total), [total]);
   const instansiPilih = (data.instansi || []).find((i) => i.id === instansiId) || null;
+  const cetakOtomatis = useCetakOtomatisQris();
+  const { items: qrisItems, pembaca: qrisPembaca, siap: qrisSiap } = useQrisMasuk(modeQris);
+
+  useEffect(() => {
+    setUkuranKwitansi(ukuranKwitansiTersimpan());
+  }, []);
+
+  // Begitu notifikasi QRIS baru masuk dengan nominal sama persis, otomatis simpan & cetak kwitansi.
+  useEffect(() => {
+    if (!modeQris || !cetakOtomatis || total <= 0) {
+      terlihatQrisRef.current = null;
+      otomatisDipicuRef.current = false;
+      return;
+    }
+    if (!qrisSiap) return;
+    // Saat metode QRIS baru dipilih, catat transaksi yang sudah ada agar tidak ikut terpakai otomatis.
+    if (!terlihatQrisRef.current) {
+      terlihatQrisRef.current = new Set(qrisItems.map((q) => q.id));
+      return;
+    }
+    const cocok = cariQrisBaruCocok(qrisItems, terlihatQrisRef.current, total);
+    for (const q of qrisItems) {
+      if (q?.id) terlihatQrisRef.current.add(q.id);
+    }
+    if (!cocok || otomatisDipicuRef.current || busy || unggah || konfirmasi || referensi.trim()) {
+      return;
+    }
+    otomatisDipicuRef.current = true;
+    setReferensi(cocok.rrn);
+    const buktiAktif = buktiRef.current;
+    Promise.resolve(
+      onSimpanRef.current(
+        {
+          jenis_bayar: "bayar_langsung",
+          metode: "qris",
+          jumlah_diterima: total,
+          no_referensi: cocok.rrn,
+          bukti_bayar: buktiAktif?.file_uri || "",
+          bukti_bayar_nama: buktiAktif?.nama || "",
+          alasan_pembebasan_id: "",
+          keterangan_bebas: "",
+          pemberi_persetujuan: "",
+          instansi_id: "",
+        },
+        { cetakOtomatis: true, sumber: "qris_otomatis" }
+      )
+    )
+      .then((ok) => {
+        if (ok === false) {
+          otomatisDipicuRef.current = false;
+          setReferensi("");
+        }
+      })
+      .catch(() => {
+        otomatisDipicuRef.current = false;
+        setReferensi("");
+      });
+  }, [modeQris, cetakOtomatis, total, qrisSiap, qrisItems, busy, unggah, konfirmasi, referensi]);
 
   /** Alasan tombol simpan belum aktif (kosong = siap). */
   const kurang = useMemo(() => {
@@ -307,6 +381,44 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
           <p className="rounded border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[12px] text-sky-900">
             Nominal {labelMetode(metode)} otomatis sama dengan tagihan: Rp {rupiah(total)}.
           </p>
+          {metode === "qris" ? (
+            <div
+              className={cn(
+                "flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-[12px]",
+                cetakOtomatis
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                  : "border-border bg-muted/40 text-muted-foreground"
+              )}
+            >
+              <span className="flex items-center gap-2">
+                {cetakOtomatis && qrisPembaca?.aktif ? (
+                  <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-600" />
+                ) : (
+                  <Printer className="h-3.5 w-3.5 shrink-0" />
+                )}
+                <span>
+                  {cetakOtomatis
+                    ? qrisPembaca?.aktif
+                      ? `Menunggu QRIS Rp ${rupiah(total)} masuk — otomatis simpan & cetak kwitansi (${
+                          ukuranKwitansi === "thermal" ? "Struk 80mm" : "A5"
+                        }).`
+                      : `Cetak kwitansi otomatis aktif setelah pembayaran QRIS disimpan (${
+                          ukuranKwitansi === "thermal" ? "Struk 80mm" : "A5"
+                        }).`
+                    : "Cetak kwitansi otomatis saat QRIS masuk nonaktif."}
+                </span>
+              </span>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-foreground">
+                <input
+                  type="checkbox"
+                  className="h-3.5 w-3.5 accent-emerald-600"
+                  checked={cetakOtomatis}
+                  onChange={(e) => setCetakOtomatisQris(e.target.checked)}
+                />
+                Cetak otomatis
+              </label>
+            </div>
+          ) : null}
           <Field
             label={metode === "qris" ? "No. referensi (RRN) QRIS" : "No. referensi transfer"}
             required
