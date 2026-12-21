@@ -163,3 +163,81 @@ export function masukTab(items, hasilMap, tab) {
       return true;
   }
 }
+
+const KUNCI_ANTREAN_WORKLIST = "lis.worklist.antrean";
+const KUNCI_AUTO_LANJUT_HASIL = "lis.input_hasil.auto_lanjut";
+
+/** Simpan urutan order worklist aktif di tab ini agar Input Hasil bisa lanjut otomatis. */
+export function simpanAntreanWorklist(rows = []) {
+  if (typeof window === "undefined") return;
+  try {
+    const ringkas = (rows || [])
+      .filter((r) => r && r.id)
+      .slice(0, 200)
+      .map((r) => ({
+        id: String(r.id),
+        no_lab: String(r.no_lab || ""),
+        nama_pasien: String(r.nama_pasien || ""),
+        prioritas: r.prioritas === "cito" ? "cito" : "rutin",
+      }));
+    window.sessionStorage.setItem(KUNCI_ANTREAN_WORKLIST, JSON.stringify(ringkas));
+  } catch {
+    /* abaikan bila sessionStorage tidak tersedia */
+  }
+}
+
+/** Baca urutan order worklist yang terakhir dibuka dari tab ini. */
+export function bacaAntreanWorklist() {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.sessionStorage.getItem(KUNCI_ANTREAN_WORKLIST);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((r) => r && r.id) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Posisi order saat ini di antrean worklist beserta order sebelum & sesudahnya. */
+export function posisiAntreanWorklist(antrean = [], orderId = "") {
+  const daftar = Array.isArray(antrean) ? antrean.filter((r) => r && r.id) : [];
+  const total = daftar.length;
+  if (!total) return { index: -1, total: 0, sebelumnya: null, berikutnya: null, sisa: 0 };
+  const idx = daftar.findIndex((r) => r.id === orderId);
+  if (idx === -1) {
+    return {
+      index: -1,
+      total,
+      sebelumnya: null,
+      berikutnya: daftar[0] || null,
+      sisa: total,
+    };
+  }
+  return {
+    index: idx,
+    total,
+    sebelumnya: idx > 0 ? daftar[idx - 1] : null,
+    berikutnya: idx + 1 < total ? daftar[idx + 1] : null,
+    sisa: Math.max(0, total - idx - 1),
+  };
+}
+
+/** Preferensi per browser: otomatis buka order berikutnya setelah verifikasi hasil berhasil. */
+export function autoLanjutHasilAktif() {
+  if (typeof window === "undefined") return true;
+  try {
+    return window.localStorage.getItem(KUNCI_AUTO_LANJUT_HASIL) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function setAutoLanjutHasil(aktif) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(KUNCI_AUTO_LANJUT_HASIL, aktif ? "1" : "0");
+  } catch {
+    /* abaikan */
+  }
+}

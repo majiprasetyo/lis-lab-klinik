@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCheck, Loader2, Save } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCheck, Loader2, Save } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +21,7 @@ import {
   hitungFlag,
   metaHasilStatus,
 } from "@/lib/hasil";
+import { autoLanjutHasilAktif, setAutoLanjutHasil } from "@/lib/worklist";
 import { formatTanggalWaktu } from "@/lib/format";
 import { usiaTeks } from "@/lib/waktu";
 import { daftarAktif } from "@/lib/lab-api";
@@ -32,7 +33,13 @@ import {
   verifikasiHasilFn,
 } from "@/lib/server-fns";
 
-export function FormHasilOrder({ orderId, onChanged }) {
+export function FormHasilOrder({
+  orderId,
+  onChanged,
+  berikutnya = null,
+  sisaAntrean = 0,
+  onLanjutBerikutnya,
+}) {
   const muat = useServerFn(muatHasilKerjaFn);
   const simpan = useServerFn(simpanHasilFn);
   const verifikasi = useServerFn(verifikasiHasilFn);
@@ -46,9 +53,18 @@ export function FormHasilOrder({ orderId, onChanged }) {
   const [memverifikasi, setMemverifikasi] = useState(false);
   // Peringatan cek otomatis sebelum verifikasi: null = dialog tertutup.
   const [peringatan, setPeringatan] = useState(null);
+  const [autoLanjut, setAutoLanjut] = useState(true);
   const [alatList, setAlatList] = useState([]);
   const [reagenList, setReagenList] = useState([]);
   const ambilReagen = useServerFn(pilihanReagenFn);
+
+  useEffect(() => {
+    setAutoLanjut(autoLanjutHasilAktif());
+  }, []);
+
+  useEffect(() => {
+    setPeringatan(null);
+  }, [orderId]);
 
   useEffect(() => {
     daftarAktif("Instrument", { status: "aktif" }, { sort: "nama_alat", limit: 500 })
@@ -284,31 +300,60 @@ export function FormHasilOrder({ orderId, onChanged }) {
   async function jalankanVerifikasi(kirim) {
     setMemverifikasi(true);
     let tersimpan = false;
+    let berhasil = false;
     try {
       if (kirim.length) {
         await simpan({ data: { order_id: orderId, hasil: kirim } });
         tersimpan = true;
       }
       const res = await verifikasi({ data: { order_id: orderId } });
+      berhasil = true;
       const sisa =
         ringkas.belum -
         kirim.filter((k) => !data.items.find((i) => i.id === k.order_item_id)?.hasil).length;
+      const akanLanjut = Boolean(autoLanjut && berikutnya && onLanjutBerikutnya);
       toast.success(
-        `${res.jumlah} hasil diverifikasi${sisa > 0 ? ` · ${sisa} pemeriksaan masih dalam proses` : ""}`
+        akanLanjut
+          ? `${data?.order?.no_lab || ""}: ${res.jumlah} hasil diverifikasi → membuka ${berikutnya.no_lab}`
+          : `${res.jumlah} hasil diverifikasi${sisa > 0 ? ` · ${sisa} pemeriksaan masih dalam proses` : ""}`
       );
+      setPeringatan(null);
+      onChanged?.();
+      if (akanLanjut) {
+        onLanjutBerikutnya(berikutnya);
+        return;
+      }
+      await isi();
     } catch (err) {
       toast.error(
         tersimpan
           ? `Hasil tersimpan, tetapi verifikasi gagal: ${err?.message || ""}`
           : err?.message || "Gagal memverifikasi hasil"
       );
-    } finally {
-      setMemverifikasi(false);
       setPeringatan(null);
       await isi();
       onChanged?.();
+    } finally {
+      setMemverifikasi(false);
+      if (!berhasil) setPeringatan(null);
     }
   }
+
+  // Ctrl+Enter (⌘+Enter) = Simpan & verifikasi dari mana saja (tidak melewati dialog peringatan klinis).
+  const verifikasiRef = useRef(null);
+  verifikasiRef.current = () => {
+    if (peringatan || !bisaVerifikasi || memverifikasi || saving) return;
+    mulaiVerifikasi();
+  };
+  useEffect(() => {
+    function onKey(e) {
+      if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      verifikasiRef.current?.();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   if (loading) {
     return <p className="text-[13px] text-muted-foreground">Memuat hasil pemeriksaan…</p>;
@@ -322,6 +367,7 @@ export function FormHasilOrder({ orderId, onChanged }) {
   }
 
   const order = data.order;
+  const akanAutoLanjut = Boolean(autoLanjut && berikutnya && onLanjutBerikutnya);
 
   return (
     <div className="space-y-3">
@@ -395,54 +441,94 @@ export function FormHasilOrder({ orderId, onChanged }) {
         </table>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {bolehInput ? (
-          <Button
-            size="sm"
-            className="h-8 gap-1.5 text-[12px]"
-            disabled={saving || !adaYangBisaDiubah}
-            onClick={simpanSemua}
-            title={
-              adaYangBisaDiubah
-                ? undefined
-                : "Semua hasil sudah diverifikasi atau divalidasi, jadi tidak bisa diubah di sini."
-            }
-          >
-            {saving ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Save className="h-3.5 w-3.5" />
-            )}
-            Simpan hasil
-          </Button>
-        ) : null}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {bolehInput ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 text-[12px]"
+              disabled={saving || !adaYangBisaDiubah}
+              onClick={simpanSemua}
+              title={
+                adaYangBisaDiubah
+                  ? undefined
+                  : "Semua hasil sudah diverifikasi atau divalidasi, jadi tidak bisa diubah di sini."
+              }
+            >
+              {saving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              Simpan hasil
+            </Button>
+          ) : null}
 
-        {bolehInput ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 gap-1.5 text-[12px]"
-            disabled={!bisaVerifikasi || memverifikasi || saving}
-            onClick={mulaiVerifikasi}
-            title={
-              bisaVerifikasi
-                ? "Simpan lalu verifikasi hasil yang sudah diisi (cek QC, delta, nilai kritis, linearitas)"
-                : "Belum ada hasil yang diisi"
-            }
-          >
-            {memverifikasi ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <CheckCheck className="h-3.5 w-3.5" />
-            )}
-            Simpan &amp; verifikasi
-          </Button>
-        ) : null}
+          {bolehInput ? (
+            <Button
+              size="sm"
+              className="h-8 gap-1.5 text-[12px]"
+              disabled={!bisaVerifikasi || memverifikasi || saving}
+              onClick={mulaiVerifikasi}
+              title={
+                bisaVerifikasi
+                  ? akanAutoLanjut
+                    ? `Ctrl+Enter · Simpan, verifikasi, lalu langsung buka ${berikutnya.no_lab} (${berikutnya.nama_pasien})`
+                    : "Ctrl+Enter · Simpan lalu verifikasi hasil yang sudah diisi (cek QC, delta, nilai kritis, linearitas)"
+                  : "Belum ada hasil yang diisi"
+              }
+            >
+              {memverifikasi ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <CheckCheck className="h-3.5 w-3.5" />
+              )}
+              {akanAutoLanjut ? "Simpan, verifikasi & lanjut" : "Simpan & verifikasi"}
+              {akanAutoLanjut ? <ArrowRight className="h-3.5 w-3.5" /> : null}
+            </Button>
+          ) : null}
+
+          {berikutnya && onLanjutBerikutnya && (!bolehInput || !akanAutoLanjut || !adaYangBisaDiubah) ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 text-[12px]"
+              disabled={saving || memverifikasi}
+              onClick={() => onLanjutBerikutnya(berikutnya)}
+              title={`Buka langsung ${berikutnya.no_lab} (${berikutnya.nama_pasien})`}
+            >
+              Order berikutnya: {berikutnya.no_lab}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          ) : null}
+
+          {bolehInput && berikutnya && onLanjutBerikutnya ? (
+            <label className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-foreground">
+              <input
+                type="checkbox"
+                className="h-3.5 w-3.5 accent-primary"
+                checked={autoLanjut}
+                onChange={(e) => {
+                  setAutoLanjut(e.target.checked);
+                  setAutoLanjutHasil(e.target.checked);
+                }}
+              />
+              Otomatis lanjut ke order berikutnya
+              {sisaAntrean > 0 ? (
+                <span className="tnum text-[11px] text-muted-foreground">
+                  ({sisaAntrean} tersisa)
+                </span>
+              ) : null}
+            </label>
+          ) : null}
+        </div>
 
         <p className="text-[11px] text-muted-foreground">
           {bolehInput && !adaYangBisaDiubah
             ? "Semua hasil sudah diverifikasi atau divalidasi, jadi tidak bisa diubah di sini."
-            : "Hasil tersimpan berstatus diperiksa. Verifikasi boleh per bagian, validasi oleh validator ber-SIP."}
+            : "Pintasan Ctrl+Enter untuk Simpan & verifikasi. Verifikasi boleh per bagian, validasi oleh validator ber-SIP."}
         </p>
       </div>
 
