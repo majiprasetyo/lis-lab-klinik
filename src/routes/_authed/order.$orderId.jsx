@@ -767,17 +767,23 @@ function OrderDetail() {
                 </div>
                 <div>
                   <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                    Penjelasan
+                    Keputusan pasien
                   </p>
-                  <StatusBadge
-                    tone={
-                      consent.penjelasan_diberikan === "ya" ? "green" : "red"
-                    }
-                  >
-                    {consent.penjelasan_diberikan === "ya"
-                      ? "Sudah dijelaskan"
-                      : "Belum dijelaskan"}
-                  </StatusBadge>
+                  {consent.status === "menolak" ? (
+                    <>
+                      <StatusBadge tone="red">Menolak tindakan</StatusBadge>
+                      <p className="mt-0.5 text-[11px] text-red-800">
+                        Alasan: {consent.alasan_menolak || "—"}
+                      </p>
+                    </>
+                  ) : (
+                    <StatusBadge tone="green">Setuju</StatusBadge>
+                  )}
+                  {consent.sumber_consent_id ? (
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      Memakai persetujuan order lain hari yang sama
+                    </p>
+                  ) : null}
                 </div>
                 <div>
                   <p className="text-[10px] uppercase tracking-wide text-muted-foreground">

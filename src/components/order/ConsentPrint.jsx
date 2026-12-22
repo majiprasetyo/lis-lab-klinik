@@ -105,9 +105,9 @@ export function ConsentPrint({ order, consent, ttdUrl }) {
         ) : null}
       </div>
 
-      <div className="mt-6 flex justify-between gap-8">
-        <div className="w-[70mm] text-center">
-          <p className="text-[11.5px]">
+      <div className="mt-6 grid grid-cols-3 gap-4 text-center">
+        <div>
+          <p className="text-[11px]">
             {menolak ? "Yang menolak tindakan" : "Yang memberi persetujuan"}
           </p>
           <div className="mt-1 flex h-[24mm] items-center justify-center border border-dashed border-black">
@@ -120,13 +120,25 @@ export function ConsentPrint({ order, consent, ttdUrl }) {
             ) : null}
           </div>
           <p className="mt-1 font-semibold underline">{consent?.nama_penandatangan}</p>
-          <p className="text-[11px]">{consent?.hubungan_dengan_pasien}</p>
+          <p className="text-[10.5px]">{consent?.hubungan_dengan_pasien}</p>
         </div>
 
-        <div className="w-[70mm] text-center">
-          <p className="text-[11.5px]">Saksi</p>
+        <div>
+          <p className="text-[11px]">Saksi</p>
           <div className="mt-1 h-[24mm] border border-dashed border-black" />
-          <p className="mt-1 font-semibold underline">{consent?.saksi || "—"}</p>
+          <p className="mt-1 min-h-[1.5em] font-semibold underline">{consent?.saksi || ""}</p>
+          <p className="text-[10.5px]">Nama & tanda tangan</p>
+        </div>
+
+        <div>
+          <p className="text-[11px]">Petugas yang menjelaskan</p>
+          <div className="mt-1 h-[24mm] border border-dashed border-black" />
+          <p className="mt-1 min-h-[1.5em] font-semibold underline">
+            {consent?.petugas_nama || ""}
+          </p>
+          <p className="text-[10.5px]">
+            {consent?.petugas_nip ? `NIP ${consent.petugas_nip}` : "Nama & tanda tangan"}
+          </p>
         </div>
       </div>
 
