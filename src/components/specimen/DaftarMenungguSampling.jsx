@@ -30,6 +30,16 @@ function ChipTabung({ jenis }) {
 
 /** Status order yang mungkin masih punya spesimen menunggu sampling. */
 const STATUS_ANTRE = ["terdaftar", "menunggu_bayar", "sampling", "perlu_sampel_ulang"];
+/**
+ * Hasil alat bisa masuk lewat bridge sebelum sampling dicatat di LIS; order lalu berstatus
+ * "diterima"/"diperiksa" padahal tabungnya masih menunggu sampling. Tetap tampilkan di antrean.
+ */
+const STATUS_HASIL_DULUAN = ["diterima", "diperiksa"];
+
+/** Order sudah berisi hasil / diterima, tetapi masih ada tabung yang belum dicatat diambil. */
+export function hasilDuluan(order) {
+  return STATUS_HASIL_DULUAN.includes(order?.status);
+}
 const BAYAR_OK = ["lunas", "dibebaskan", "ditagihkan"];
 const SEGARKAN_MS = 30_000;
 
@@ -119,11 +129,19 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
   const muat = useCallback(async () => {
     setMemuat(true);
     try {
-      const orders = await daftarAktif(
-        "Order",
-        { status: { $in: STATUS_ANTRE } },
-        { sort: "-created_date", limit: 300 }
-      );
+      const [antre, duluan] = await Promise.all([
+        daftarAktif(
+          "Order",
+          { status: { $in: STATUS_ANTRE } },
+          { sort: "-created_date", limit: 300 }
+        ),
+        daftarAktif(
+          "Order",
+          { status: { $in: STATUS_HASIL_DULUAN } },
+          { sort: "-created_date", limit: 300 }
+        ).catch(() => []),
+      ]);
+      const orders = [...antre, ...duluan];
       const ids = orders.map((o) => o.id);
       const spesimen = ids.length
         ? await daftarAktif(
@@ -342,6 +360,11 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
                     ) : (
                       <StatusBadge tone="yellow">Belum bayar</StatusBadge>
                     )}
+                    {hasilDuluan(o) ? (
+                      <span title="Hasil alat sudah masuk, tetapi sampling tabung ini belum dicatat. Catat sampling agar waktu ambil & TAT tercatat.">
+                        <StatusBadge tone="orange">Hasil sudah masuk</StatusBadge>
+                      </span>
+                    ) : null}
                     {o.status === "perlu_sampel_ulang" ? (
                       <StatusBadge tone="orange">Sampel ulang</StatusBadge>
                     ) : null}

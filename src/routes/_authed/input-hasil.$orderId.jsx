@@ -1,10 +1,51 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { FormHasilOrder } from "@/components/hasil/FormHasilOrder";
 import { bacaAntreanWorklist, posisiAntreanWorklist } from "@/lib/worklist";
+import { daftarAktif } from "@/lib/lab-api";
+
+/**
+ * Hasil alat bisa masuk lewat bridge sebelum sampling dicatat di LIS. Ingatkan petugas agar
+ * sampling tetap dicatat (waktu ambil, pengambil, identitas) sebelum hasil diverifikasi.
+ */
+function PeringatanBelumSampling({ orderId }) {
+  const [tabung, setTabung] = useState([]);
+  useEffect(() => {
+    let batal = false;
+    setTabung([]);
+    daftarAktif("Specimen", { order_id: orderId, status: "menunggu_sampling" }, { limit: 50 })
+      .then((r) => !batal && setTabung(r))
+      .catch(() => {});
+    return () => {
+      batal = true;
+    };
+  }, [orderId]);
+  if (!tabung.length) return null;
+  const jenis = [...new Set(tabung.map((t) => t.jenis_spesimen).filter(Boolean))].join(", ");
+  return (
+    <div
+      role="alert"
+      className="mb-3 flex flex-wrap items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-950"
+    >
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">
+          Sampling belum dicatat: {tabung.length} tabung ({jenis})
+        </p>
+        <p className="text-[12px]">
+          Hasil sudah masuk, tetapi pengambilan sampel belum dicatat di LIS. Catat sampling dulu
+          (waktu ambil, pengambil, identitas pasien) sebelum hasil diverifikasi.
+        </p>
+      </div>
+      <Button asChild size="sm" variant="outline" className="h-8 border-amber-400 bg-white">
+        <Link to="/sampling">Buka Sampling</Link>
+      </Button>
+    </div>
+  );
+}
 
 export const Route = createFileRoute("/_authed/input-hasil/$orderId")({
   component: WorklistOrderPage,
@@ -80,6 +121,8 @@ function WorklistOrderPage() {
         title="Input hasil pemeriksaan"
         description="Isi seluruh pemeriksaan order ini dalam satu form, lalu verifikasi (Ctrl+Enter)"
       />
+
+      <PeringatanBelumSampling orderId={orderId} />
 
       <FormHasilOrder
         orderId={orderId}
