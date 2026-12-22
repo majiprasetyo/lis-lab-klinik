@@ -5,6 +5,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { Input } from "@/components/common/Field";
 import { Button } from "@/components/ui/button";
 import { daftarAktif } from "@/lib/lab-api";
+import { mulaiPollingTerlihat } from "@/lib/polling";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/AuthContext";
 import { infoTabung, perluPuasa, urutOrderOfDraw } from "@/lib/order-of-draw";
@@ -171,11 +172,7 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
     }
   }, []);
 
-  useEffect(() => {
-    muat();
-    const t = setInterval(muat, SEGARKAN_MS);
-    return () => clearInterval(t);
-  }, [muat, segarkanKunci]);
+  useEffect(() => mulaiPollingTerlihat(muat, SEGARKAN_MS), [muat, segarkanKunci]);
 
   const tampil = useMemo(() => {
     const q = cari.trim().toLowerCase();

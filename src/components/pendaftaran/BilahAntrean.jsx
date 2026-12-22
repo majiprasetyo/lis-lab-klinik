@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { LOKET_ANTREAN_STORAGE, ringkasAntreanLoket } from "@/lib/antrean";
+import { mulaiPollingTerlihat } from "@/lib/polling";
 import { daftarAntreanFn, panggilAntreanFn, ubahStatusAntreanFn } from "@/lib/server-fns";
 
 /**
@@ -57,9 +58,7 @@ export function BilahAntrean({ aktif = true, onAktifChange }) {
 
   useEffect(() => {
     if (!aktif) return undefined;
-    muat();
-    const t = setInterval(muat, 6000);
-    return () => clearInterval(t);
+    return mulaiPollingTerlihat(muat, 6000);
   }, [aktif, muat]);
 
   const ringkas = useMemo(() => ringkasAntreanLoket(rows, loket), [rows, loket]);
@@ -147,7 +146,10 @@ export function BilahAntrean({ aktif = true, onAktifChange }) {
               onClick={() =>
                 jalankan(
                   "ulang",
-                  () => panggilFn({ data: { loket: loket.trim(), id: dilayani.id } }),
+                  () =>
+                    panggilFn({
+                      data: { loket: loket.trim(), id: dilayani.id },
+                    }),
                   (r) => `Memanggil ulang ${r.nomor}`
                 )
               }

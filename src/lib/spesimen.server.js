@@ -1,6 +1,6 @@
 // Operasi spesimen: pembuatan otomatis, sampling (otomatis diterima untuk Worklist),
 // ambil ulang, dan penyimpanan. Semua penulisan lewat auditedWrite.
-import { auditedWrite } from "@/lib/lab.server";
+import { auditedBulkCreate, auditedWrite } from "@/lib/lab.server";
 import { rencanaSpesimen, statusOrderDariSpesimen } from "@/lib/spesimen";
 import { LOKASI_DEFAULT } from "@/lib/quicktext";
 import { persetujuanWajib } from "@/lib/persetujuan";
@@ -61,25 +61,22 @@ async function ambilSpesimen(svc, id) {
 /** Buat satu spesimen per jenis spesimen saat order disimpan. */
 export async function buatSpesimenOrder(base44, { me, order, items, sampel_luar }) {
   const rencana = rencanaSpesimen(order.no_lab, items);
-  for (const r of rencana) {
-    await auditedWrite(base44, {
-      tabel: "Specimen",
-      aksi: "create",
-      me,
-      data: {
-        order_id: order.id,
-        no_lab: order.no_lab,
-        barcode: r.barcode,
-        jenis_spesimen: r.jenis_spesimen,
-        volume: r.volume || "",
-        lokasi_ambil: order.lokasi_pengambilan || LOKASI_DEFAULT,
-        // Sampel diambil di faskes perujuk: waktu & pengambil dicatat sejak order dibuat.
-        waktu_ambil: sampel_luar?.waktu_ambil || "",
-        pengambil_nama: sampel_luar?.pengambil_nama || "",
-        status: "menunggu_sampling",
-      },
-    });
-  }
+  await auditedBulkCreate(base44, {
+    tabel: "Specimen",
+    me,
+    items: rencana.map((r) => ({
+      order_id: order.id,
+      no_lab: order.no_lab,
+      barcode: r.barcode,
+      jenis_spesimen: r.jenis_spesimen,
+      volume: r.volume || "",
+      lokasi_ambil: order.lokasi_pengambilan || LOKASI_DEFAULT,
+      // Sampel diambil di faskes perujuk: waktu & pengambil dicatat sejak order dibuat.
+      waktu_ambil: sampel_luar?.waktu_ambil || "",
+      pengambil_nama: sampel_luar?.pengambil_nama || "",
+      status: "menunggu_sampling",
+    })),
+  });
   return rencana;
 }
 
@@ -262,4 +259,3 @@ export async function simpanPenyimpanan(base44, { id, lokasi_simpan, rencana_bua
   });
   return { ok: true };
 }
-

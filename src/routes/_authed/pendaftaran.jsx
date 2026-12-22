@@ -48,7 +48,9 @@ import { canCekPcare, canRegister } from "@/lib/roles";
 
 export const Route = createFileRoute("/_authed/pendaftaran")({
   component: PendaftaranPage,
-  head: () => ({ meta: [{ title: "Pendaftaran Pasien · LIS Labkes Purwakarta" }] }),
+  head: () => ({
+    meta: [{ title: "Pendaftaran Pasien · LIS Labkes Purwakarta" }],
+  }),
 });
 
 const KLINIS_KOSONG = {
@@ -149,7 +151,6 @@ function PendaftaranPage() {
   const ubahStatusAntrean = useServerFn(ubahStatusAntreanFn);
 
   const [antreanAktif, setAntreanAktif] = useState(null);
-  const [pasienList, setPasienList] = useState([]);
   const [tests, setTests] = useState([]);
   const [paketMaster, setPaketMaster] = useState([]);
   const [fktpList, setFktpList] = useState([]);
@@ -184,8 +185,7 @@ function PendaftaranPage() {
   const muat = useCallback(async () => {
     setLoading(true);
     try {
-      const [p, t, pk, d, saran, fk] = await Promise.all([
-        daftarAktif("Patient", {}, { sort: "nama", limit: 500 }),
+      const [t, pk, d, saran, fk] = await Promise.all([
         daftarAktif("Test", {}, { sort: "urutan", limit: 500 }),
         daftarAktif("Paket", { aktif: { $ne: false } }, { sort: "nama", limit: 300 }),
         daftarDokter(),
@@ -197,7 +197,6 @@ function PendaftaranPage() {
         ).catch(() => []),
       ]);
       setFktpList(fk);
-      setPasienList(p);
       setTests(t);
       setPaketMaster(pk);
       setDokter(d);
@@ -262,7 +261,6 @@ function PendaftaranPage() {
         });
         const rec = res?.record || { ...patient, ...patch };
         setPatient(rec);
-        setPasienList((list) => list.map((p) => (p.id === rec.id ? rec : p)));
         toast.success(
           otomatis ? "Data pasien dilengkapi dari PCare" : "Data pasien diperbarui dari PCare"
         );
@@ -294,7 +292,11 @@ function PendaftaranPage() {
       setPasienBaru(null);
       return;
     }
-    setPasienBaru((lama) => ({ ...KOSONG_PASIEN_BARU, ...(lama || {}), ...patch }));
+    setPasienBaru((lama) => ({
+      ...KOSONG_PASIEN_BARU,
+      ...(lama || {}),
+      ...patch,
+    }));
   }
 
   function pilihPasien(p) {
@@ -306,7 +308,14 @@ function PendaftaranPage() {
     setPcare((lama) =>
       kartu && lama?.hasil?.no_kartu === kartu
         ? lama
-        : { memuat: false, status: "belum_dicek", waktu: "", faskes: "", hasil: null, pesan: "" }
+        : {
+            memuat: false,
+            status: "belum_dicek",
+            waktu: "",
+            faskes: "",
+            hasil: null,
+            pesan: "",
+          }
     );
   }
 
@@ -350,7 +359,11 @@ function PendaftaranPage() {
 
     const saran = saranKlinisProlanis(prog);
     setForm((f) => {
-      const isi = { ...f, penjamin: "bpjs", jenis_layanan_bpjs: "prolanis_prb" };
+      const isi = {
+        ...f,
+        penjamin: "bpjs",
+        jenis_layanan_bpjs: "prolanis_prb",
+      };
       if (!String(f.diagnosis_klinis || "").trim()) Object.assign(isi, saran);
       return isi;
     });
@@ -582,7 +595,10 @@ function PendaftaranPage() {
     if (!fktp) return null;
     const dicover = kodeDicover(fktp);
     const baris = [
-      ...Object.values(paketDipilih).map((p) => ({ kode: p.kode, tarif: p.tarif })),
+      ...Object.values(paketDipilih).map((p) => ({
+        kode: p.kode,
+        tarif: p.tarif,
+      })),
       ...Object.values(selected)
         .filter((t) => !dariPaket.has(t.kode))
         .map((t) => ({ kode: t.kode, tarif: t.tarif })),
@@ -905,8 +921,6 @@ function PendaftaranPage() {
               <CariPasienKunci
                 penjamin={form.penjamin}
                 patient={patient}
-                patients={pasienList}
-                memuatPasien={loading}
                 onClear={() => setPatient(null)}
                 onNew={() => setSheetPasien(true)}
                 bolehCek={canCekPcare(user)}
@@ -924,9 +938,17 @@ function PendaftaranPage() {
               {pasienBaru ? (
                 <FormPasienBaru
                   data={pasienBaru}
-                  set={(k, v) => setPasienBaru((p) => ({ ...(p || KOSONG_PASIEN_BARU), [k]: v }))}
+                  set={(k, v) =>
+                    setPasienBaru((p) => ({
+                      ...(p || KOSONG_PASIEN_BARU),
+                      [k]: v,
+                    }))
+                  }
                   setPatch={(patch) =>
-                    setPasienBaru((p) => ({ ...(p || KOSONG_PASIEN_BARU), ...patch }))
+                    setPasienBaru((p) => ({
+                      ...(p || KOSONG_PASIEN_BARU),
+                      ...patch,
+                    }))
                   }
                 />
               ) : null}
@@ -1176,7 +1198,7 @@ function PendaftaranPage() {
           }
           muat();
         }}
-        onPick={(d) => setPatient(pasienList.find((p) => p.id === d.id) || d)}
+        onPick={(d) => setPatient(d)}
       />
     </div>
   );

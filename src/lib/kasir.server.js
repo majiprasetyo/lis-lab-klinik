@@ -1,6 +1,7 @@
 // Modul kasir: tagihan per order, pembayaran, pembatalan, setoran harian,
 // dan tagihan instansi. Semua penulisan lewat auditedWrite (AuditLog).
 import { auditedWrite } from "@/lib/lab.server";
+import { denganKunci, nomorBerikutnya } from "@/lib/nomor.server";
 import { tanggalJakarta } from "@/lib/waktu";
 import { kodeDicover, pisahCakupan } from "@/lib/fktp-mitra";
 import { lolosSyaratKlinis } from "@/lib/order-status";
@@ -51,7 +52,9 @@ async function perluLihatKasir(base44) {
   const boleh =
     me?.role === "admin" || ["admin", "kasir", "pimpinan", "mutu"].includes(me?.lab_role);
   if (!boleh) {
-    throw Object.assign(new Error("Anda tidak berwenang melihat data kasir."), { status: 403 });
+    throw Object.assign(new Error("Anda tidak berwenang melihat data kasir."), {
+      status: 403,
+    });
   }
   return me;
 }
@@ -162,12 +165,14 @@ async function cakupanFktp(svc, order) {
   return { instansi, kode: kodeDicover(instansi) };
 }
 
-async function nomorKwitansi(svc) {
-  const bulan = tanggalJakarta(new Date()).slice(0, 7).replace("-", "");
-  const ada = daftar(
-    await svc.entities.Payment.filter({ no_kwitansi: { $regex: `^KW/${bulan}/` } }, { limit: 500 })
+async function nomorKwitansi(svc, ref = new Date()) {
+  const bulan = tanggalJakarta(ref).slice(0, 7).replace("-", "");
+  const prefix = `KW/${bulan}/`;
+  const res = await svc.entities.Payment.filter(
+    { no_kwitansi: { $regex: `^${prefix}` } },
+    { sort: "-no_kwitansi", limit: 1 }
   );
-  return `KW/${bulan}/${String(ada.length + 1).padStart(4, "0")}`;
+  return nomorBerikutnya(daftar(res)[0]?.no_kwitansi, prefix, 4);
 }
 
 /** Muat data tagihan satu order untuk halaman kasir. */
@@ -284,7 +289,11 @@ export async function simpanPembayaran(base44, data) {
 
   const tutup = daftar(
     await svc.entities.SetoranHarian.filter(
-      { tanggal: tanggalJakarta(new Date()), kasir_email: me.email, is_deleted: { $ne: true } },
+      {
+        tanggal: tanggalJakarta(new Date()),
+        kasir_email: me.email,
+        is_deleted: { $ne: true },
+      },
       { limit: 1 }
     )
   );
@@ -408,58 +417,69 @@ export async function simpanPembayaran(base44, data) {
   const hasil = [];
 
   if (bagian.fktp.length) {
-    const no_kwitansi = await nomorKwitansi(svc);
-    const { id } = await auditedWrite(base44, {
-      tabel: "Payment",
-      aksi: "create",
-      me,
-      data: {
-        ...dasar,
-        ...isiBaris(bagian.fktp),
-        jenis_bayar: "tagihan_instansi",
-        metode: "",
-        jumlah_diterima: 0,
-        kembalian: 0,
-        no_referensi: String(order.no_rujukan || "").trim(),
-        no_kwitansi,
-        token_verifikasi: tokenAcak(),
-        status: "ditagihkan",
-        instansi_id: cakupan.instansi.id,
-        instansi_nama: cakupan.instansi.nama,
-      },
+    const { id, no_kwitansi } = await denganKunci("Payment:no_kwitansi", async () => {
+      const nomor = await nomorKwitansi(svc);
+      const created = await auditedWrite(base44, {
+        tabel: "Payment",
+        aksi: "create",
+        me,
+        data: {
+          ...dasar,
+          ...isiBaris(bagian.fktp),
+          jenis_bayar: "tagihan_instansi",
+          metode: "",
+          jumlah_diterima: 0,
+          kembalian: 0,
+          no_referensi: String(order.no_rujukan || "").trim(),
+          no_kwitansi: nomor,
+          token_verifikasi: tokenAcak(),
+          status: "ditagihkan",
+          instansi_id: cakupan.instansi.id,
+          instansi_nama: cakupan.instansi.nama,
+        },
+      });
+      return { id: created.id, no_kwitansi: nomor };
     });
-    hasil.push({ id, no_kwitansi, status: "ditagihkan", total: bagian.totalFktp });
+    hasil.push({
+      id,
+      no_kwitansi,
+      status: "ditagihkan",
+      total: bagian.totalFktp,
+    });
   }
 
   if (barisPasien.length) {
-    const no_kwitansi = await nomorKwitansi(svc);
-    const { id } = await auditedWrite(base44, {
-      tabel: "Payment",
-      aksi: "create",
-      me,
-      data: {
-        ...dasar,
-        ...isiBaris(barisPasien),
-        jenis_bayar: data.jenis_bayar,
-        metode,
-        jumlah_diterima: diterima,
-        kembalian,
-        no_referensi: referensi,
-        bukti_bayar: data.bukti_bayar || "",
-        bukti_bayar_nama: data.bukti_bayar_nama || "",
-        no_kwitansi,
-        token_verifikasi: tokenAcak(),
-        status,
-        alasan_pembebasan_id: data.jenis_bayar === "dibebaskan" ? data.alasan_pembebasan_id : "",
-        alasan_pembebasan_nama: alasanNama,
-        keterangan_bebas:
-          data.jenis_bayar === "dibebaskan" ? String(data.keterangan_bebas || "").trim() : "",
-        pemberi_persetujuan:
-          data.jenis_bayar === "dibebaskan" ? String(data.pemberi_persetujuan || "").trim() : "",
-        instansi_id: data.jenis_bayar === "tagihan_instansi" ? data.instansi_id : "",
-        instansi_nama: instansiNama,
-        instansi_no_pks: instansiPks,
-      },
+    const { id, no_kwitansi } = await denganKunci("Payment:no_kwitansi", async () => {
+      const nomor = await nomorKwitansi(svc);
+      const created = await auditedWrite(base44, {
+        tabel: "Payment",
+        aksi: "create",
+        me,
+        data: {
+          ...dasar,
+          ...isiBaris(barisPasien),
+          jenis_bayar: data.jenis_bayar,
+          metode,
+          jumlah_diterima: diterima,
+          kembalian,
+          no_referensi: referensi,
+          bukti_bayar: data.bukti_bayar || "",
+          bukti_bayar_nama: data.bukti_bayar_nama || "",
+          no_kwitansi: nomor,
+          token_verifikasi: tokenAcak(),
+          status,
+          alasan_pembebasan_id: data.jenis_bayar === "dibebaskan" ? data.alasan_pembebasan_id : "",
+          alasan_pembebasan_nama: alasanNama,
+          keterangan_bebas:
+            data.jenis_bayar === "dibebaskan" ? String(data.keterangan_bebas || "").trim() : "",
+          pemberi_persetujuan:
+            data.jenis_bayar === "dibebaskan" ? String(data.pemberi_persetujuan || "").trim() : "",
+          instansi_id: data.jenis_bayar === "tagihan_instansi" ? data.instansi_id : "",
+          instansi_nama: instansiNama,
+          instansi_no_pks: instansiPks,
+        },
+      });
+      return { id: created.id, no_kwitansi: nomor };
     });
     hasil.push({ id, no_kwitansi, status, total });
     if (qris?.masuk) {
@@ -504,7 +524,9 @@ export async function catatCetakKwitansi(base44, { payment_id, ukuran }) {
   const svc = base44.asServiceRole;
   const p = await svc.entities.Payment.get(payment_id).catch(() => null);
   if (!p || p.is_deleted)
-    throw Object.assign(new Error("Pembayaran tidak ditemukan"), { status: 404 });
+    throw Object.assign(new Error("Pembayaran tidak ditemukan"), {
+      status: 404,
+    });
 
   const pegawai = (await petaStaff(svc, [me.email]))[me.email];
   const { kasir_nama: namaPencetak } = identitasKasir(pegawai, me);
@@ -666,7 +688,9 @@ export async function setujuiPembatalan(base44, { payment_id, setuju }) {
           status_bayar: lain.length ? order.status_bayar : "belum_bayar",
           ...(lain.length
             ? {}
-            : { status: order.status === "sampling" ? "menunggu_bayar" : order.status }),
+            : {
+                status: order.status === "sampling" ? "menunggu_bayar" : order.status,
+              }),
         },
       });
     }
@@ -784,7 +808,10 @@ export async function tutupKas(base44, data) {
   );
   if (ada.length) throw new Error("Kas tanggal ini untuk kasir tersebut sudah ditutup.");
 
-  const { ringkas } = await rekapKas(base44, { tanggal: data.tanggal, kasir_email });
+  const { ringkas } = await rekapKas(base44, {
+    tanggal: data.tanggal,
+    kasir_email,
+  });
 
   const { id } = await auditedWrite(base44, {
     tabel: "SetoranHarian",
@@ -878,7 +905,7 @@ export async function buatTagihanInstansi(base44, { instansi_id, periode }) {
         is_deleted: { $ne: true },
         waktu_bayar: { $gte: mulai, $lte: akhir },
       },
-      { sort: "waktu_bayar", limit: 500 }
+      { sort: "waktu_bayar", limit: 2000 }
     )
   );
   const belum = rows.filter((r) => !r.tagihan_instansi_id);
@@ -886,35 +913,37 @@ export async function buatTagihanInstansi(base44, { instansi_id, periode }) {
     throw new Error("Tidak ada tagihan instansi yang belum ditagihkan pada periode ini.");
 
   const nomorBulan = periode.replace("-", "");
-  const ada = daftar(
-    await svc.entities.TagihanInstansi.filter(
-      { nomor: { $regex: `^TI/${nomorBulan}/` } },
-      { limit: 500 }
-    )
-  );
-  const nomor = `TI/${nomorBulan}/${String(ada.length + 1).padStart(4, "0")}`;
+  const prefix = `TI/${nomorBulan}/`;
   const total = belum.reduce((n, r) => n + angka(r.total), 0);
 
-  const { id } = await auditedWrite(base44, {
-    tabel: "TagihanInstansi",
-    aksi: "create",
-    me,
-    data: {
-      nomor,
-      instansi_id,
-      instansi_nama: instansi.nama,
-      periode,
-      tanggal: tanggalJakarta(new Date()),
-      daftar: belum.map((r) => ({
-        order_id: r.order_id,
-        no_lab: r.no_lab,
-        nama_pasien: r.nama_pasien,
-        no_kwitansi: r.no_kwitansi,
-        total: angka(r.total),
-      })),
-      total,
-      status: "draf",
-    },
+  const { id, nomor } = await denganKunci("TagihanInstansi:nomor", async () => {
+    const res = await svc.entities.TagihanInstansi.filter(
+      { nomor: { $regex: `^${prefix}` } },
+      { sort: "-nomor", limit: 1 }
+    );
+    const nomorBaru = nomorBerikutnya(daftar(res)[0]?.nomor, prefix, 4);
+    const created = await auditedWrite(base44, {
+      tabel: "TagihanInstansi",
+      aksi: "create",
+      me,
+      data: {
+        nomor: nomorBaru,
+        instansi_id,
+        instansi_nama: instansi.nama,
+        periode,
+        tanggal: tanggalJakarta(new Date()),
+        daftar: belum.map((r) => ({
+          order_id: r.order_id,
+          no_lab: r.no_lab,
+          nama_pasien: r.nama_pasien,
+          no_kwitansi: r.no_kwitansi,
+          total: angka(r.total),
+        })),
+        total,
+        status: "draf",
+      },
+    });
+    return { id: created.id, nomor: nomorBaru };
   });
 
   for (const r of belum) {

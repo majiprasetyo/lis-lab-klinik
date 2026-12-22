@@ -22,6 +22,7 @@ import { QrVerifikasi } from "@/components/common/QrVerifikasi";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
 import { isAdmin } from "@/lib/roles";
+import { mulaiPollingTerlihat } from "@/lib/polling";
 import {
   keluarWaFn,
   mintaPairCodeWaFn,
@@ -39,7 +40,9 @@ import { formatTanggalWaktu } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/whatsapp")({
   component: WhatsappPage,
-  head: () => ({ meta: [{ title: "Integrasi WhatsApp · LIS Labkes Purwakarta" }] }),
+  head: () => ({
+    meta: [{ title: "Integrasi WhatsApp · LIS Labkes Purwakarta" }],
+  }),
 });
 
 function ToggleBaris({ checked, onChange, judul, keterangan, disabled = false }) {
@@ -145,8 +148,9 @@ function WhatsappPage() {
   useEffect(() => {
     if (!boleh || !data?.env_siap) return undefined;
     if (statusGw !== "qr_ready" && statusGw !== "starting") return undefined;
-    const t = setInterval(() => muat({ senyap: true }), 4000);
-    return () => clearInterval(t);
+    return mulaiPollingTerlihat(() => muat({ senyap: true }), 4000, {
+      langsung: false,
+    });
   }, [boleh, data?.env_siap, statusGw, muat]);
 
   async function simpan(e) {
@@ -235,7 +239,10 @@ function WhatsappPage() {
   }
 
   const gw = data?.gateway || {};
-  const metaStatus = STATUS_GATEWAY_WA[statusGw] || { label: statusGw, tone: "gray" };
+  const metaStatus = STATUS_GATEWAY_WA[statusGw] || {
+    label: statusGw,
+    tone: "gray",
+  };
   const logs = data?.logs || [];
 
   return (
@@ -295,7 +302,8 @@ function WhatsappPage() {
                 <p className="mt-1 leading-relaxed">
                   Tambahkan <code className="font-mono">WA_GATEWAY_SECRET</code> di file{" "}
                   <code className="font-mono">.env</code> server (buat dengan{" "}
-                  <code className="font-mono">openssl rand -hex 32</code>), lalu jalankan ulang{" "}
+                  <code className="font-mono">openssl rand -hex 32</code>
+                  ), lalu jalankan ulang{" "}
                   <code className="font-mono">docker compose up -d --build</code>.
                 </p>
               </div>
@@ -462,7 +470,10 @@ function WhatsappPage() {
                       rows={5}
                       value={form.wa_template_validasi}
                       onChange={(e) =>
-                        setForm((f) => ({ ...f, wa_template_validasi: e.target.value }))
+                        setForm((f) => ({
+                          ...f,
+                          wa_template_validasi: e.target.value,
+                        }))
                       }
                     />
                   </Field>
@@ -474,7 +485,10 @@ function WhatsappPage() {
                       rows={5}
                       value={form.wa_template_serah}
                       onChange={(e) =>
-                        setForm((f) => ({ ...f, wa_template_serah: e.target.value }))
+                        setForm((f) => ({
+                          ...f,
+                          wa_template_serah: e.target.value,
+                        }))
                       }
                     />
                   </Field>

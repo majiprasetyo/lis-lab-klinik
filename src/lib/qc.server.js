@@ -104,7 +104,11 @@ export async function kunciLotQc(base44, { id }) {
     aksi: "update",
     id,
     me,
-    data: { mean_lab: bulat(st.mean), sd_lab: bulat(st.sd), status_lot: "aktif" },
+    data: {
+      mean_lab: bulat(st.mean),
+      sd_lab: bulat(st.sd),
+      status_lot: "aktif",
+    },
   });
 }
 
@@ -178,14 +182,17 @@ export async function simpanQcHarian(base44, { tanggal, runs }) {
     }
   }
 
-  // 2-2s terhadap run terakhir lot yang sama (lintas hari).
-  for (const b of baris) {
-    const prev = daftar(
-      await svc.entities.QcRun.filter(
+  // 2-2s terhadap run terakhir lot yang sama (lintas hari) — dibaca paralel.
+  const prevPerBaris = await Promise.all(
+    baris.map((b) =>
+      svc.entities.QcRun.filter(
         { qc_material_id: b.material.id, is_deleted: { $ne: true } },
         { sort: "-waktu", limit: 1 }
       )
-    )[0];
+    )
+  );
+  baris.forEach((b, idx) => {
+    const prev = daftar(prevPerBaris[idx])[0];
     const zPrev = Number(prev?.zscore);
     if (
       prev &&
@@ -197,7 +204,7 @@ export async function simpanQcHarian(base44, { tanggal, runs }) {
     ) {
       b.aturan.push("2-2s");
     }
-  }
+  });
 
   const dibuat = [];
   for (const b of baris) {
@@ -240,26 +247,31 @@ export async function simpanQcHarian(base44, { tanggal, runs }) {
     });
   }
 
-  // Lot baseline: hitung mean/SD laboratorium setelah 20 run pertama.
-  for (const b of baris) {
-    const m = b.material;
-    if (m.status_lot !== "baseline") continue;
-    const semua = daftar(
-      await svc.entities.QcRun.filter(
-        { qc_material_id: m.id, is_deleted: { $ne: true } },
-        { limit: 500 }
+  // Lot baseline: hitung mean/SD laboratorium setelah 20 run pertama (baca paralel).
+  const baselineBaris = baris.filter((b) => b.material.status_lot === "baseline");
+  if (baselineBaris.length) {
+    const semuaPerLot = await Promise.all(
+      baselineBaris.map((b) =>
+        svc.entities.QcRun.filter(
+          { qc_material_id: b.material.id, is_deleted: { $ne: true } },
+          { limit: 500 }
+        )
       )
     );
-    if (semua.length < 20) continue;
-    const st = statistik(semua.map((r) => Number(r.nilai)));
-    if (bulat(st.mean) === bulat(m.mean_lab) && bulat(st.sd) === bulat(m.sd_lab)) continue;
-    await auditedWrite(base44, {
-      tabel: "QcMaterial",
-      aksi: "update",
-      id: m.id,
-      me,
-      data: { mean_lab: bulat(st.mean), sd_lab: bulat(st.sd) },
-    });
+    for (let i = 0; i < baselineBaris.length; i += 1) {
+      const m = baselineBaris[i].material;
+      const semua = daftar(semuaPerLot[i]);
+      if (semua.length < 20) continue;
+      const st = statistik(semua.map((r) => Number(r.nilai)));
+      if (bulat(st.mean) === bulat(m.mean_lab) && bulat(st.sd) === bulat(m.sd_lab)) continue;
+      await auditedWrite(base44, {
+        tabel: "QcMaterial",
+        aksi: "update",
+        id: m.id,
+        me,
+        data: { mean_lab: bulat(st.mean), sd_lab: bulat(st.sd) },
+      });
+    }
   }
 
   return { tanggal: tgl, runs: dibuat };
@@ -342,7 +354,11 @@ export async function selesaikanTindakan(base44, data) {
     if (run) {
       const ulang = daftar(
         await svc.entities.QcRun.filter(
-          { qc_material_id: run.qc_material_id, status: "diterima", is_deleted: { $ne: true } },
+          {
+            qc_material_id: run.qc_material_id,
+            status: "diterima",
+            is_deleted: { $ne: true },
+          },
           { sort: "-waktu", limit: 5 }
         )
       );
@@ -357,7 +373,11 @@ export async function selesaikanTindakan(base44, data) {
       if (kual) {
         const ulang = daftar(
           await svc.entities.QcQualitativeRun.filter(
-            { test_kode: kual.test_kode, sesuai: true, is_deleted: { $ne: true } },
+            {
+              test_kode: kual.test_kode,
+              sesuai: true,
+              is_deleted: { $ne: true },
+            },
             { sort: "-waktu", limit: 5 }
           )
         );
@@ -450,7 +470,11 @@ export async function statusQcHariIni(svc, kodes) {
   if (!uniq.length) return {};
   const runs = daftar(
     await svc.entities.QcRun.filter(
-      { test_kode: { $in: uniq }, tanggal: hariIniJakarta(), is_deleted: { $ne: true } },
+      {
+        test_kode: { $in: uniq },
+        tanggal: hariIniJakarta(),
+        is_deleted: { $ne: true },
+      },
       { sort: "-waktu", limit: 500 }
     )
   );

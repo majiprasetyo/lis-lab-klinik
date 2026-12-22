@@ -31,61 +31,99 @@ export async function saranJalanDesa(base44, { desa_kode } = {}) {
     .slice(0, 60);
 }
 
+function escapeRegex(teks) {
+  return String(teks || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function syaratCariPasien(kata) {
+  const pola = escapeRegex(kata);
+  const angka = kata.replace(/\D/g, "");
+  const or = [
+    { nama: { $regex: pola, $options: "i" } },
+    { no_rm: { $regex: pola, $options: "i" } },
+    { nik: { $regex: pola, $options: "i" } },
+    { no_hp: { $regex: pola, $options: "i" } },
+    { no_kartu_bpjs: { $regex: pola, $options: "i" } },
+  ];
+  if (angka.length >= 4 && angka !== kata) {
+    or.push(
+      { nik: { $regex: angka, $options: "i" } },
+      { no_hp: { $regex: angka, $options: "i" } },
+      { no_kartu_bpjs: { $regex: angka, $options: "i" } }
+    );
+  }
+  return { $or: or, is_deleted: { $ne: true } };
+}
+
+/**
+ * Daftar/cari pasien langsung di database (menjangkau seluruh pasien walau > 500).
+ * Mengembalikan `{ items, total }` dengan `total` adalah jumlah seluruh pasien aktif.
+ */
+export async function cariPasien(base44, { q = "", limit = 200 } = {}) {
+  const svc = base44.asServiceRole;
+  const kata = String(q || "").trim();
+  const lim = Math.min(Math.max(Number(limit) || 200, 1), 500);
+  const query = kata ? syaratCariPasien(kata) : { is_deleted: { $ne: true } };
+
+  const [res, total] = await Promise.all([
+    svc.entities.Patient.filter(query, { sort: "nama", limit: lim }),
+    svc.entities.Patient.count({ is_deleted: { $ne: true } }),
+  ]);
+
+  return { items: daftar(res).map(lengkapPasien), total: Number(total) || 0 };
+}
+
 /** Cari pasien lama untuk menyalin alamat & no. HP (pasien satu keluarga). */
 export async function cariPasienKontak(base44, { q } = {}) {
-  const kata = String(q || "").trim().toLowerCase();
+  const kata = String(q || "").trim();
   if (kata.length < 2) return [];
-  const res = await base44.asServiceRole.entities.Patient.filter(
-    { is_deleted: { $ne: true } },
-    { sort: "nama", limit: 500 }
-  );
-  return daftar(res)
-    .filter((p) =>
-      [p.nama, p.no_rm, p.nik, p.no_hp].some((v) => String(v || "").toLowerCase().includes(kata))
-    )
-    .slice(0, 10)
-    .map((p) => ({
-      id: p.id,
-      no_rm: p.no_rm,
-      nik: p.nik,
-      nama: p.nama,
-      tgl_lahir: p.tgl_lahir,
-      jenis_kelamin: p.jenis_kelamin,
-      alamat: p.alamat || "",
-      ...kolomDomisili(p),
-      alamat_jalan: p.alamat_jalan || "",
-      rt: p.rt || "",
-      rw: p.rw || "",
-      provinsi_kode: p.provinsi_kode || "",
-      provinsi: p.provinsi || "",
-      kabupaten_kode: p.kabupaten_kode || "",
-      kabupaten: p.kabupaten || "",
-      kecamatan_kode: p.kecamatan_kode || "",
-      kecamatan: p.kecamatan || "",
-      desa_kode: p.desa_kode || "",
-      desa: p.desa || "",
-      no_hp: p.no_hp || "",
-    }));
+  const res = await base44.asServiceRole.entities.Patient.filter(syaratCariPasien(kata), {
+    sort: "nama",
+    limit: 10,
+  });
+  return daftar(res).map((p) => ({
+    id: p.id,
+    no_rm: p.no_rm,
+    nik: p.nik,
+    nama: p.nama,
+    tgl_lahir: p.tgl_lahir,
+    jenis_kelamin: p.jenis_kelamin,
+    alamat: p.alamat || "",
+    ...kolomDomisili(p),
+    alamat_jalan: p.alamat_jalan || "",
+    rt: p.rt || "",
+    rw: p.rw || "",
+    provinsi_kode: p.provinsi_kode || "",
+    provinsi: p.provinsi || "",
+    kabupaten_kode: p.kabupaten_kode || "",
+    kabupaten: p.kabupaten || "",
+    kecamatan_kode: p.kecamatan_kode || "",
+    kecamatan: p.kecamatan || "",
+    desa_kode: p.desa_kode || "",
+    desa: p.desa || "",
+    no_hp: p.no_hp || "",
+  }));
 }
 
 export async function cariPasienMirip(base44, { nama, nik, no_rm, tgl_lahir } = {}) {
   const svc = base44.asServiceRole;
-  const res = await svc.entities.Patient.filter(
-    { is_deleted: { $ne: true } },
-    { sort: "nama", limit: 500 }
-  );
-  const kata = String(nama || "").trim().toLowerCase();
+  const kata = String(nama || "").trim();
   const nk = String(nik || "").trim();
-  const rm = String(no_rm || "").trim().toLowerCase();
+  const rm = String(no_rm || "").trim();
   const tgl = String(tgl_lahir || "").trim();
 
+  const or = [];
+  if (nk) or.push({ nik: nk });
+  if (rm) or.push({ no_rm: { $regex: `^${escapeRegex(rm)}$`, $options: "i" } });
+  if (kata.length >= 2) or.push({ nama: { $regex: escapeRegex(kata), $options: "i" } });
+  if (!or.length) return [];
+
+  const res = await svc.entities.Patient.filter(
+    { $or: or, is_deleted: { $ne: true } },
+    { sort: "nama", limit: 25 }
+  );
+
   return daftar(res)
-    .filter((p) => {
-      if (nk && String(p.nik || "").trim() === nk) return true;
-      if (rm && String(p.no_rm || "").toLowerCase() === rm) return true;
-      if (kata && String(p.nama || "").toLowerCase().includes(kata)) return true;
-      return false;
-    })
     .sort((a, b) => Number(b.tgl_lahir === tgl) - Number(a.tgl_lahir === tgl))
     .slice(0, 5)
     .map((p) => ({
@@ -268,7 +306,9 @@ export async function pastikanPasien(base44, { me, data } = {}) {
     nama,
     tgl_lahir: tgl,
     nik: nik.length === 16 ? nik : "",
-    no_kartu_bpjs: String(data?.no_kartu_bpjs || "").replace(/\D/g, "").slice(0, 13),
+    no_kartu_bpjs: String(data?.no_kartu_bpjs || "")
+      .replace(/\D/g, "")
+      .slice(0, 13),
     alamat: gabungAlamat(data) || String(data?.alamat || "").trim(),
     ...(data?.domisili_sama === false
       ? {

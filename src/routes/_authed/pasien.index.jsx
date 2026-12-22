@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { alamatTinggal } from "@/lib/domisili";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
@@ -9,7 +10,7 @@ import { SeragamkanDialog } from "@/components/pasien/SeragamkanDialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
 import { canRegister, isAdmin } from "@/lib/roles";
-import { daftarAktif } from "@/lib/lab-api";
+import { cariPasienFn } from "@/lib/server-fns";
 import { formatTanggal } from "@/lib/format";
 import { usiaTeks } from "@/lib/waktu";
 import { labelJk, namaBersapaan } from "@/lib/pasien";
@@ -23,23 +24,50 @@ function PasienPage() {
   const { user } = useAuth();
   const boleh = canRegister(user);
   const navigate = useNavigate();
+  const cariServer = useServerFn(cariPasienFn);
   const [rows, setRows] = useState([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [sheet, setSheet] = useState(false);
 
-  const muat = useCallback(async () => {
-    setLoading(true);
-    try {
-      setRows(await daftarAktif("Patient", {}, { sort: "nama", limit: 500 }));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const muat = useCallback(
+    async (kata = q) => {
+      setLoading(true);
+      try {
+        const res = await cariServer({
+          data: { q: String(kata || "").trim(), limit: 200 },
+        });
+        setRows(res?.items || []);
+        setTotal(res?.total ?? (res?.items?.length || 0));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [cariServer, q]
+  );
 
   useEffect(() => {
-    muat();
-  }, [muat]);
+    let batal = false;
+    const t = setTimeout(
+      async () => {
+        setLoading(true);
+        try {
+          const res = await cariServer({ data: { q: q.trim(), limit: 200 } });
+          if (batal) return;
+          setRows(res?.items || []);
+          setTotal(res?.total ?? (res?.items?.length || 0));
+        } finally {
+          if (!batal) setLoading(false);
+        }
+      },
+      q.trim() ? 220 : 0
+    );
+    return () => {
+      batal = true;
+      clearTimeout(t);
+    };
+  }, [cariServer, q]);
 
   const columns = [
     {
@@ -79,11 +107,17 @@ function PasienPage() {
       width: 70,
       render: (r) => labelJk(r.jenis_kelamin),
     },
-    { key: "no_hp", header: "No. HP", render: (r) => <span className="tnum">{r.no_hp || "—"}</span> },
+    {
+      key: "no_hp",
+      header: "No. HP",
+      render: (r) => <span className="tnum">{r.no_hp || "—"}</span>,
+    },
     {
       key: "alamat",
       header: "Alamat",
-      render: (r) => <span className="block max-w-[260px] truncate">{alamatTinggal(r) || "—"}</span>,
+      render: (r) => (
+        <span className="block max-w-[260px] truncate">{alamatTinggal(r) || "—"}</span>
+      ),
     },
   ];
 
@@ -113,17 +147,27 @@ function PasienPage() {
 
       <DataTable
         title="Daftar pasien"
-        meta={`${rows.length} pasien terdaftar`}
+        meta={
+          q.trim()
+            ? `${rows.length} cocok dari ${total} pasien terdaftar`
+            : total > rows.length
+              ? `Menampilkan ${rows.length} dari ${total} pasien · gunakan kotak cari untuk seluruh data`
+              : `${total} pasien terdaftar`
+        }
         search={q}
         onSearchChange={setQ}
-        searchPlaceholder="Cari nama, NIK, no. RM…"
+        searchPlaceholder="Cari nama, NIK, no. RM, no. HP…"
         columns={columns}
         rows={rows}
         loading={loading}
         onRowClick={(r) => navigate({ to: "/pasien/$patientId", params: { patientId: r.id } })}
         exportName="data-pasien"
-        emptyTitle="Belum ada pasien"
-        emptyText="Daftarkan pasien melalui pendaftaran atau tombol tambah pasien."
+        emptyTitle={q.trim() ? "Pasien tidak ditemukan" : "Belum ada pasien"}
+        emptyText={
+          q.trim()
+            ? `Tidak ada pasien yang cocok dengan "${q.trim()}".`
+            : "Daftarkan pasien melalui pendaftaran atau tombol tambah pasien."
+        }
       />
 
       <PatientSheet

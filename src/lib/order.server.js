@@ -1,7 +1,7 @@
 // Pembuatan order lengkap (order + item pemeriksaan) dalam satu operasi.
-import { auditedWrite } from "@/lib/lab.server";
+import { auditedBulkCreate, auditedWrite } from "@/lib/lab.server";
 import { buatSpesimenOrder } from "@/lib/spesimen.server";
-import { nomorLab } from "@/lib/nomor.server";
+import { denganKunci, nomorLab } from "@/lib/nomor.server";
 import { tanggalJakarta, usiaTeks } from "@/lib/waktu";
 import { statusSetelahTerdaftar } from "@/lib/order-status";
 import { catatKontakFaskes } from "@/lib/faskes.server";
@@ -105,7 +105,6 @@ export async function buatOrderLengkap(
     }
   }
 
-  const no_lab = await nomorLab(svc, now);
   const bagian = konsul ? "" : [...new Set(items.map((i) => i.bagian).filter(Boolean))].join(", ");
 
   // Identitas peminta: jalur pengantar memakai nama dokter pengirim.
@@ -114,23 +113,27 @@ export async function buatOrderLengkap(
     String(order.dokter_pengirim || "").trim() ||
     String(order.nama_faskes_perujuk || "").trim();
 
-  const { id } = await auditedWrite(base44, {
-    tabel: "Order",
-    aksi: "create",
-    me,
-    data: {
-      ...order,
-      pengirim_nama,
-      no_lab,
-      tgl_order: tanggalJakarta(now),
-      tgl_permintaan: now.toISOString(),
-      usia_teks: usiaTeks(order.tgl_lahir, now),
-      status: konsul ? "menunggu_konsul" : statusSetelahTerdaftar({ ...order, pengirim_nama }),
-      bagian,
-      jumlah_tes: konsul ? 0 : items.length,
-      // Status bridging PCare awal: order BPJS menunggu dikirim, order umum tidak perlu.
-      pcare_status: bpjs ? "belum_dikirim" : "tidak_perlu",
-    },
+  const { id, no_lab } = await denganKunci("Order:no_lab", async () => {
+    const nomor = await nomorLab(svc, now);
+    const created = await auditedWrite(base44, {
+      tabel: "Order",
+      aksi: "create",
+      me,
+      data: {
+        ...order,
+        pengirim_nama,
+        no_lab: nomor,
+        tgl_order: tanggalJakarta(now),
+        tgl_permintaan: now.toISOString(),
+        usia_teks: usiaTeks(order.tgl_lahir, now),
+        status: konsul ? "menunggu_konsul" : statusSetelahTerdaftar({ ...order, pengirim_nama }),
+        bagian,
+        jumlah_tes: konsul ? 0 : items.length,
+        // Status bridging PCare awal: order BPJS menunggu dikirim, order umum tidak perlu.
+        pcare_status: bpjs ? "belum_dikirim" : "tidak_perlu",
+      },
+    });
+    return { id: created.id, no_lab: nomor };
   });
 
   if (konsul) return { id, no_lab };
@@ -142,26 +145,23 @@ export async function buatOrderLengkap(
     telp: order.pengirim_telp,
   });
 
-  for (const item of items) {
-    await auditedWrite(base44, {
-      tabel: "OrderItem",
-      aksi: "create",
-      me,
-      data: {
-        order_id: id,
-        no_lab,
-        test_kode: item.test_kode,
-        test_nama: item.test_nama,
-        paket_kode: item.paket_kode || "",
-        paket_id: item.paket_id || "",
-        paket_nama: item.paket_nama || "",
-        bagian: item.bagian || "",
-        jenis_spesimen: item.jenis_spesimen || "",
-        volume_spesimen: item.volume_spesimen || "",
-        status: "menunggu",
-      },
-    });
-  }
+  await auditedBulkCreate(base44, {
+    tabel: "OrderItem",
+    me,
+    items: items.map((item) => ({
+      order_id: id,
+      no_lab,
+      test_kode: item.test_kode,
+      test_nama: item.test_nama,
+      paket_kode: item.paket_kode || "",
+      paket_id: item.paket_id || "",
+      paket_nama: item.paket_nama || "",
+      bagian: item.bagian || "",
+      jenis_spesimen: item.jenis_spesimen || "",
+      volume_spesimen: item.volume_spesimen || "",
+      status: "menunggu",
+    })),
+  });
 
   // Spesimen dibuat otomatis, satu per jenis spesimen (sama dengan pengelompokan label).
   await buatSpesimenOrder(base44, {
