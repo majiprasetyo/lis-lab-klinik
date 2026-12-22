@@ -112,11 +112,16 @@ export function buatSertifikatBaru() {
     [[2, 5, 4, 3], "LIS Labkes Purwakarta", false], // CN
   ]);
 
-  // Ekstensi X.509 v3 minimal agar diterima penuh oleh QZ Tray & Java KeyStore.
-  const extBasic = derSeq([derOid([2, 5, 29, 19]), derTag(0x04, derSeq([]))]);
+  // Ekstensi X.509 v3 (CA:TRUE + digitalSignature, keyCertSign) agar diterima penuh
+  // sebagai root override.crt oleh QZ Tray & Java KeyStore.
+  const extBasic = derSeq([
+    derOid([2, 5, 29, 19]),
+    derTag(0x01, Buffer.from([0xff])), // critical: TRUE
+    derTag(0x04, derSeq([derTag(0x01, Buffer.from([0xff]))])), // CA: TRUE
+  ]);
   const extUsage = derSeq([
     derOid([2, 5, 29, 15]),
-    derTag(0x04, derTag(0x03, Buffer.from([0x07, 0x80]))), // digitalSignature
+    derTag(0x04, derTag(0x03, Buffer.from([0x02, 0x84]))), // digitalSignature + keyCertSign
   ]);
   const extensions = derTag(0xa3, [derSeq([extBasic, extUsage])]);
 

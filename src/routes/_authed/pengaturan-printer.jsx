@@ -774,9 +774,11 @@ function PengaturanPrinterPage() {
             <code>override.crt</code> dan memulai ulang QZ Tray otomatis.
           </li>
           <li>
-            Kembali ke halaman ini, klik <b>Hubungkan &amp; muat printer</b>,
-            pilih printer untuk tiap jenis dokumen (atau klik{" "}
-            <b>Deteksi otomatis</b>), lalu centang{" "}
+            Kembali ke halaman ini lalu klik <b>Hubungkan &amp; muat printer</b>.
+            Pada popup pertama (perisai <b>hijau</b>), centang{" "}
+            <b>Remember this decision</b> lalu klik <b>Allow</b> (cukup 1× per
+            PC — setelah itu 0 popup selamanya). Pilih printer untuk tiap jenis
+            dokumen (atau klik <b>Deteksi otomatis</b>) dan centang{" "}
             <b>Aktifkan cetak langsung QZ Tray</b>.
           </li>
         </ol>
