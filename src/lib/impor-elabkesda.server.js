@@ -2,9 +2,9 @@
 // Dikirim oleh userscript tools/elabkesda-ke-lis.user.js yang berjalan di browser petugas.
 // Pembayaran sudah dilakukan di e-Labkesda, jadi order masuk sebagai "lunas" dan langsung ke sampling.
 // Satu ID laboratorium e-Labkesda hanya menjadi satu order LIS (dicek lewat Order.elabkesda_id).
-import { auditedWrite } from "@/lib/lab.server";
+import { auditedBulkCreate, auditedWrite } from "@/lib/lab.server";
 import { buatSpesimenOrder } from "@/lib/spesimen.server";
-import { nomorLab } from "@/lib/nomor.server";
+import { denganKunci, nomorLab } from "@/lib/nomor.server";
 import { pastikanPasien } from "@/lib/pasien.server";
 import { rapikanNama } from "@/lib/pasien";
 import { tanggalJakarta, usiaTeks } from "@/lib/waktu";
@@ -53,7 +53,9 @@ export async function imporOrderElabkesda(base44, data = {}) {
 
   const elabkesda_id = String(data.elabkesda_id || "").trim();
   if (!/^\d+$/.test(elabkesda_id)) {
-    throw Object.assign(new Error("elabkesda_id wajib (angka)."), { status: 400 });
+    throw Object.assign(new Error("elabkesda_id wajib (angka)."), {
+      status: 400,
+    });
   }
 
   // Sudah pernah diimpor → kembalikan order yang ada (aman dikirim ulang).
@@ -66,12 +68,16 @@ export async function imporOrderElabkesda(base44, data = {}) {
   const nama = String(p.nama || "").trim();
   const tgl_lahir = tglIso(p.tgl_lahir);
   if (!nama || !tgl_lahir) {
-    throw Object.assign(new Error("Nama dan tanggal lahir pasien wajib."), { status: 400 });
+    throw Object.assign(new Error("Nama dan tanggal lahir pasien wajib."), {
+      status: 400,
+    });
   }
 
   const pemeriksaan = Array.isArray(data.pemeriksaan) ? data.pemeriksaan : [];
   if (!pemeriksaan.length) {
-    throw Object.assign(new Error("Belum ada pemeriksaan di e-Labkesda."), { status: 422 });
+    throw Object.assign(new Error("Belum ada pemeriksaan di e-Labkesda."), {
+      status: 422,
+    });
   }
 
   // Pasien: NIK sama → pakai yang ada; tanpa NIK → cocokkan nama + tanggal lahir; selain itu buat baru.
@@ -124,62 +130,75 @@ export async function imporOrderElabkesda(base44, data = {}) {
   }
 
   const now = new Date();
-  const no_lab = await nomorLab(svc, now);
   const perujuk = String(data.dokter_perujuk || "").trim();
   const ruang = String(data.ruangan_asal || "").trim();
   const info = [
     `Impor otomatis e-Labkesda ID ${elabkesda_id}`,
     data.no_antrean ? `antrean ${data.no_antrean}` : "",
     p.no_erm ? `No. eRM ${p.no_erm}` : "",
-    Array.isArray(data.paket) && data.paket.length ? `paket e-Labkesda: ${data.paket.join(", ")}` : "",
+    Array.isArray(data.paket) && data.paket.length
+      ? `paket e-Labkesda: ${data.paket.join(", ")}`
+      : "",
     takTerpetakan.length ? `TIDAK TERPETAKAN: ${takTerpetakan.join(", ")}` : "",
   ]
     .filter(Boolean)
     .join(" · ");
 
-  const { id } = await auditedWrite(base44, {
-    tabel: "Order",
-    aksi: "create",
-    me,
-    data: {
-      elabkesda_id,
-      patient_id: pasien.id,
-      no_rm: pasien.no_rm || "",
-      nama_pasien: pasien.nama || nama,
-      tgl_lahir: pasien.tgl_lahir || tgl_lahir,
-      jenis_kelamin: pasien.jenis_kelamin || jk(p.jenis_kelamin),
-      no_lab,
-      sumber_permintaan: "pengantar_luar",
-      penjamin: "umum",
-      prioritas: /^urgen/i.test(String(data.status_antrian || "")) ? "cito" : "rutin",
-      asal_ruang: ruang ? `e-Labkesda · ${ruang}` : "e-Labkesda",
-      asal_perujuk: String(data.puskesmas_asal || "").trim(),
-      dokter_pengirim: perujuk,
-      pengirim_nama: perujuk || (ruang ? `e-Labkesda (${ruang})` : "e-Labkesda"),
-      diagnosis_klinis: String(data.diagnosis || "").trim() || "-",
-      info_tambahan: info,
-      tgl_order: tanggalJakarta(now),
-      tgl_permintaan: waktuIso(data.tanggal) || now.toISOString(),
-      usia_teks: usiaTeks(pasien.tgl_lahir || tgl_lahir, now),
-      // Sudah dibayar di e-Labkesda: lewati kasir.
-      status: "sampling",
-      status_bayar: "lunas",
-      bagian: [...new Set(items.map((i) => i.bagian).filter(Boolean))].join(", "),
-      jumlah_tes: items.length,
-      pcare_status: "tidak_perlu",
-    },
-  });
-
-  for (const item of items) {
-    await auditedWrite(base44, {
-      tabel: "OrderItem",
+  const { id, no_lab } = await denganKunci("Order:no_lab", async () => {
+    const nomor = await nomorLab(svc, now);
+    const created = await auditedWrite(base44, {
+      tabel: "Order",
       aksi: "create",
       me,
-      data: { order_id: id, no_lab, ...item, status: "menunggu" },
+      data: {
+        elabkesda_id,
+        patient_id: pasien.id,
+        no_rm: pasien.no_rm || "",
+        nama_pasien: pasien.nama || nama,
+        tgl_lahir: pasien.tgl_lahir || tgl_lahir,
+        jenis_kelamin: pasien.jenis_kelamin || jk(p.jenis_kelamin),
+        no_lab: nomor,
+        sumber_permintaan: "pengantar_luar",
+        penjamin: "umum",
+        prioritas: /^urgen/i.test(String(data.status_antrian || "")) ? "cito" : "rutin",
+        asal_ruang: ruang ? `e-Labkesda · ${ruang}` : "e-Labkesda",
+        asal_perujuk: String(data.puskesmas_asal || "").trim(),
+        dokter_pengirim: perujuk,
+        pengirim_nama: perujuk || (ruang ? `e-Labkesda (${ruang})` : "e-Labkesda"),
+        diagnosis_klinis: String(data.diagnosis || "").trim() || "-",
+        info_tambahan: info,
+        tgl_order: tanggalJakarta(now),
+        tgl_permintaan: waktuIso(data.tanggal) || now.toISOString(),
+        usia_teks: usiaTeks(pasien.tgl_lahir || tgl_lahir, now),
+        // Sudah dibayar di e-Labkesda: lewati kasir.
+        status: "sampling",
+        status_bayar: "lunas",
+        bagian: [...new Set(items.map((i) => i.bagian).filter(Boolean))].join(", "),
+        jumlah_tes: items.length,
+        pcare_status: "tidak_perlu",
+      },
     });
-  }
+    return { id: created.id, no_lab: nomor };
+  });
+
+  await auditedBulkCreate(base44, {
+    tabel: "OrderItem",
+    me,
+    items: items.map((item) => ({
+      order_id: id,
+      no_lab,
+      ...item,
+      status: "menunggu",
+    })),
+  });
 
   await buatSpesimenOrder(base44, { me, order: { id, no_lab }, items });
 
-  return { status: "dibuat", id, no_lab, jumlah_tes: items.length, tak_terpetakan: takTerpetakan };
+  return {
+    status: "dibuat",
+    id,
+    no_lab,
+    jumlah_tes: items.length,
+    tak_terpetakan: takTerpetakan,
+  };
 }

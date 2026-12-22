@@ -1,4 +1,4 @@
-import { nomorLab, nomorRm } from "@/lib/nomor.server";
+import { denganKunci, nomorLab, nomorRm } from "@/lib/nomor.server";
 import { bolehSelesaikan } from "@/lib/selesai.server";
 import { rapikanAlamat } from "@/lib/jalan";
 import { rapikanNama } from "@/lib/pasien";
@@ -172,7 +172,9 @@ export async function auditedWrite(
             me?.role === "admin" || ["admin", "mutu", "dokter"].includes(me?.lab_role)
           : bolehTulis(me, tabel);
   if (!boleh) {
-    throw Object.assign(new Error("Anda tidak berwenang mengubah data ini"), { status: 403 });
+    throw Object.assign(new Error("Anda tidak berwenang mengubah data ini"), {
+      status: 403,
+    });
   }
   wajibPetugas(me);
 
@@ -228,18 +230,26 @@ export async function auditedWrite(
     bersih.dasar_perubahan = String(dasar_perubahan).trim();
   }
 
-  if (aksi === "create" && tabel === "Patient" && !bersih.no_rm) {
-    bersih.no_rm = await nomorRm(svc);
-  }
-  if (aksi === "create" && tabel === "Order" && !bersih.no_lab) {
-    bersih.no_lab = await nomorLab(svc);
-  }
-
   let lama = null;
   let record = null;
 
   if (aksi === "create") {
-    record = await svc.entities[tabel].create({ ...bersih, is_deleted: false });
+    if (tabel === "Patient" && !bersih.no_rm) {
+      record = await denganKunci("Patient:no_rm", async () => {
+        bersih.no_rm = await nomorRm(svc);
+        return svc.entities[tabel].create({ ...bersih, is_deleted: false });
+      });
+    } else if (tabel === "Order" && !bersih.no_lab) {
+      record = await denganKunci("Order:no_lab", async () => {
+        bersih.no_lab = await nomorLab(svc);
+        return svc.entities[tabel].create({ ...bersih, is_deleted: false });
+      });
+    } else {
+      record = await svc.entities[tabel].create({
+        ...bersih,
+        is_deleted: false,
+      });
+    }
   } else if (aksi === "update") {
     if (!id) throw new Error("ID record wajib diisi");
     lama = await svc.entities[tabel].get(id);
@@ -307,4 +317,41 @@ export async function auditedWrite(
   });
 
   return { id: record?.id || id, record };
+}
+
+/**
+ * Buat banyak baris sekaligus dalam satu transaksi DB + satu catatan AuditLog ringkas.
+ * Menghindari N+1 transaksi saat membuat OrderItem / Specimen dalam satu order.
+ */
+export async function auditedBulkCreate(base44, { tabel, items = [], me: pengguna }) {
+  if (!IZIN_TULIS[tabel]) throw new Error("Tabel tidak dikenal");
+  if (!Array.isArray(items) || !items.length) return [];
+
+  const me = pengguna || (await base44.auth.me());
+  if (!bolehTulis(me, tabel)) {
+    throw Object.assign(new Error("Anda tidak berwenang mengubah data ini"), {
+      status: 403,
+    });
+  }
+  wajibPetugas(me);
+
+  const svc = base44.asServiceRole;
+  const siap = items.map((item) => ({ ...bersihkan(item), is_deleted: false }));
+  const dibuat = await svc.entities[tabel].bulkCreate(siap);
+
+  await catatAudit(svc, {
+    tabel,
+    record_id: dibuat[0]?.id || null,
+    aksi: "create",
+    data_lama: null,
+    data_baru: {
+      jumlah: dibuat.length,
+      ids: dibuat.map((r) => r.id),
+      items: siap,
+    },
+    user_email: me.email,
+    petugas: me.petugas,
+  });
+
+  return dibuat;
 }

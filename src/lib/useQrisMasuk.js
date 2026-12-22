@@ -15,13 +15,19 @@ function kabari() {
   for (const fn of pendengar) fn();
 }
 
+let sedangMemuat = false;
+
 export async function segarkanQris() {
+  if (sedangMemuat) return;
+  sedangMemuat = true;
   try {
     data = await daftarQrisMasukFn({ data: {} });
     siap = true;
     kabari();
   } catch {
     /* jaringan putus sesaat: coba lagi pada putaran berikutnya */
+  } finally {
+    sedangMemuat = false;
   }
 }
 

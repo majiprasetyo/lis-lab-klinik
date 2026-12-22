@@ -17,6 +17,7 @@ import {
   statusPin,
 } from "@/lib/petugas.server";
 import {
+  cariPasien,
   cariPasienKontak,
   cariPasienKunci,
   cariPasienMirip,
@@ -468,6 +469,17 @@ export const cariPasienKontakFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) =>
     cariPasienKontak(context.getBase44(), data),
   );
+
+/** Daftar/cari pasien langsung di database (menjangkau seluruh data meski > 500 pasien). */
+export const cariPasienFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      q: z.string().max(80).optional(),
+      limit: z.number().int().min(1).max(500).optional(),
+    })
+  )
+  .handler(async ({ data, context }) => cariPasien(context.getBase44(), data));
 
 const ItemOrder = z.object({
   test_kode: z.string().min(1),

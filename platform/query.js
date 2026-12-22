@@ -23,14 +23,34 @@ export function badQuery(message) {
 
 const norm = (v) => (v instanceof Date ? v.toISOString() : v);
 
+// Key top-level sederhana (hanya ASCII huruf/angka/garis bawah) aman disisipkan
+// sebagai literal indeks agar perencana kueri PostgreSQL bisa memakai indeks B-tree/GIN.
+const SIMPLE_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+const isPrimitive = (v) =>
+  typeof v === "string" || typeof v === "number" || typeof v === "boolean";
+
 function pathExpr(b, field) {
+  if (SIMPLE_KEY.test(field)) return `(data->'${field}')`;
   return `(data #> ${b.p(splitPath(field))}::text[])`;
+}
+
+function textExpr(b, field) {
+  if (SIMPLE_KEY.test(field)) return `(data->>'${field}')`;
+  return `(${pathExpr(b, field)} #>> '{}')`;
 }
 
 function eqExpr(b, field, value) {
   value = norm(value);
+  if (value === null || value === undefined) {
+    const P = pathExpr(b, field);
+    return `(${P} IS NULL OR ${P} = 'null'::jsonb)`;
+  }
+  if (SIMPLE_KEY.test(field) && isPrimitive(value)) {
+    const exact = b.p(JSON.stringify({ [field]: value }));
+    const inArr = b.p(JSON.stringify({ [field]: [value] }));
+    return `(data @> ${exact}::jsonb OR data @> ${inArr}::jsonb)`;
+  }
   const P = pathExpr(b, field);
-  if (value === null || value === undefined) return `(${P} IS NULL OR ${P} = 'null'::jsonb)`;
   const v = b.p(JSON.stringify(value));
   const arr = b.p(JSON.stringify([value]));
   return `COALESCE(${P} = ${v}::jsonb OR (jsonb_typeof(${P}) = 'array' AND ${P} @> ${arr}::jsonb), false)`;
@@ -40,14 +60,19 @@ const CMP = { $gt: ">", $gte: ">=", $lt: "<", $lte: "<=" };
 
 function cmpExpr(b, field, op, value) {
   value = norm(value);
-  const P = pathExpr(b, field);
   if (typeof value === "number") {
+    const P = pathExpr(b, field);
     return `(CASE WHEN jsonb_typeof(${P}) = 'number' THEN (${P})::numeric ${op} ${b.p(value)}::numeric ELSE false END)`;
   }
   if (typeof value === "string") {
+    if (SIMPLE_KEY.test(field)) {
+      return `(COALESCE(jsonb_typeof(data->'${field}') = 'string', false) AND (data->>'${field}') COLLATE "C" ${op} ${b.p(value)} COLLATE "C")`;
+    }
+    const P = pathExpr(b, field);
     return `(CASE WHEN jsonb_typeof(${P}) = 'string' THEN (${P} #>> '{}') COLLATE "C" ${op} ${b.p(value)} COLLATE "C" ELSE false END)`;
   }
   if (typeof value === "boolean") {
+    const P = pathExpr(b, field);
     return `(CASE WHEN jsonb_typeof(${P}) = 'boolean' THEN (${P})::boolean ${op} ${b.p(value)}::boolean ELSE false END)`;
   }
   if (value === null || value === undefined) return "false";
@@ -55,10 +80,13 @@ function cmpExpr(b, field, op, value) {
 }
 
 function regexExpr(b, field, pattern, options = "") {
-  const P = pathExpr(b, field);
   const src = pattern instanceof RegExp ? pattern.source : String(pattern);
   const flags = pattern instanceof RegExp ? pattern.flags : String(options || "");
   const op = flags.includes("i") ? "~*" : "~";
+  if (SIMPLE_KEY.test(field)) {
+    return `(COALESCE(jsonb_typeof(data->'${field}') = 'string', false) AND ${textExpr(b, field)} ${op} ${b.p(src)})`;
+  }
+  const P = pathExpr(b, field);
   return `(CASE WHEN jsonb_typeof(${P}) = 'string' THEN (${P} #>> '{}') ${op} ${b.p(src)} ELSE false END)`;
 }
 

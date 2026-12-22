@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Printer } from "lucide-react";
 import { daftarAktif } from "@/lib/lab-api";
+import { mulaiPollingTerlihat } from "@/lib/polling";
 
 /**
  * Order hasil konsultasi dokter yang labelnya belum dicetak. Membuka order langsung
@@ -20,11 +21,10 @@ export function SiapCetakLabel() {
       ).catch(() => []);
       if (!batal) setRows(r.filter((o) => o.status !== "batal"));
     }
-    muat();
-    const t = setInterval(muat, 20000);
+    const berhenti = mulaiPollingTerlihat(muat, 20000);
     return () => {
       batal = true;
-      clearInterval(t);
+      berhenti();
     };
   }, []);
 

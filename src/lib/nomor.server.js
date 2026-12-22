@@ -8,6 +8,36 @@ function daftar(res) {
   return Array.isArray(res) ? res : res?.items || [];
 }
 
+const antreanKunci = new Map();
+
+/**
+ * Jalankan operasi penomoran unik satu per satu per kunci agar dua permintaan
+ * bersamaan tidak membaca nomor terakhir yang sama.
+ */
+export async function denganKunci(kunci, fn) {
+  const sebelumnya = antreanKunci.get(kunci) || Promise.resolve();
+  let lepas;
+  const giliran = new Promise((resolve) => {
+    lepas = resolve;
+  });
+  const ekor = sebelumnya.then(() => giliran);
+  antreanKunci.set(kunci, ekor);
+  await sebelumnya;
+  try {
+    return await fn();
+  } finally {
+    lepas();
+    if (antreanKunci.get(kunci) === ekor) antreanKunci.delete(kunci);
+  }
+}
+
+/** Hitung nomor urut berikutnya dari nomor terakhir dengan awalan tertentu. */
+export function nomorBerikutnya(terakhir, prefix, digit = 4) {
+  const teks = String(terakhir || "");
+  const urut = teks.startsWith(prefix) ? Number(teks.slice(prefix.length)) || 0 : 0;
+  return `${prefix}${String(urut + 1).padStart(digit, "0")}`;
+}
+
 export async function nomorRm(svc) {
   const res = await svc.entities.Patient.list({ sort: "-no_rm", limit: 1 });
   const terakhir = daftar(res)[0]?.no_rm || "";

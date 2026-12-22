@@ -101,8 +101,44 @@ async function ensureTable(name, client = db()) {
   if (ready.has(name)) return;
   await client.query(`CREATE TABLE IF NOT EXISTS ${table(name)} (id text PRIMARY KEY, data jsonb NOT NULL)`);
   await client.query(`CREATE INDEX IF NOT EXISTS "e_${name}_created" ON ${table(name)} ((data->>'created_date'))`);
+  await client.query(`CREATE INDEX IF NOT EXISTS "e_${name}_created_jb" ON ${table(name)} ((data->'created_date'))`);
+  await client.query(`CREATE INDEX IF NOT EXISTS "e_${name}_data_gin" ON ${table(name)} USING GIN (data jsonb_path_ops)`);
   ready.add(name);
 }
+
+// Indeks B-tree tambahan untuk filter rentang tanggal, pencarian awalan (regex ^), dan pengurutan.
+const HOT_INDEXES = [
+  ["Order", "tgl_order_txt", `(((data->>'tgl_order') COLLATE "C"))`],
+  ["Order", "tgl_permintaan_jb", `((data->'tgl_permintaan'))`],
+  ["Order", "no_lab_txt", `(((data->>'no_lab') COLLATE "C"))`],
+  ["Order", "no_lab_jb", `((data->'no_lab'))`],
+  ["Patient", "no_rm_jb", `((data->'no_rm'))`],
+  ["Patient", "no_rm_txt", `(((data->>'no_rm') COLLATE "C"))`],
+  ["Patient", "nama_jb", `((data->'nama'))`],
+  ["Payment", "no_kwitansi_txt", `(((data->>'no_kwitansi') COLLATE "C"))`],
+  ["Payment", "no_kwitansi_jb", `((data->'no_kwitansi'))`],
+  ["Payment", "waktu_bayar_txt", `(((data->>'waktu_bayar') COLLATE "C"))`],
+  ["Payment", "waktu_bayar_jb", `((data->'waktu_bayar'))`],
+  ["TagihanInstansi", "nomor_txt", `(((data->>'nomor') COLLATE "C"))`],
+  ["TagihanInstansi", "nomor_jb", `((data->'nomor'))`],
+  ["AuditLog", "waktu_jb", `((data->'waktu'))`],
+  ["AuditLog", "waktu_txt", `(((data->>'waktu') COLLATE "C"))`],
+  ["InstrumentLog", "tanggal_txt", `(((data->>'tanggal') COLLATE "C"))`],
+  ["InstrumentLog", "tanggal_jb", `((data->'tanggal'))`],
+  ["QcRun", "waktu_jb", `((data->'waktu'))`],
+  ["QcRun", "tanggal_txt", `(((data->>'tanggal') COLLATE "C"))`],
+  ["Result", "waktu_hasil_jb", `((data->'waktu_hasil'))`],
+  ["Result", "waktu_hasil_txt", `(((data->>'waktu_hasil') COLLATE "C"))`],
+];
+
+// Indeks unik parsial (hanya baris aktif yang nomornya terisi) sebagai jaring pengaman
+// tingkat database terhadap nomor ganda. Gagal jika data lama sudah duplikat → log saja.
+const UNIQUE_ACTIVE_INDEXES = [
+  ["Order", "no_lab"],
+  ["Patient", "no_rm"],
+  ["Payment", "no_kwitansi"],
+  ["TagihanInstansi", "nomor"],
+];
 
 export async function initDatabase() {
   const c = db();
@@ -111,8 +147,24 @@ export async function initDatabase() {
     must_change boolean NOT NULL DEFAULT false, updated_at timestamptz NOT NULL DEFAULT now())`);
   await c.query(`CREATE TABLE IF NOT EXISTS file_object (
     key text PRIMARY KEY, name text, mime text, size bigint, created_by text, created_at timestamptz NOT NULL DEFAULT now())`);
-  for (const name of getSchemas().keys()) await ensureTable(name);
+  const schemaMap = getSchemas();
+  for (const name of schemaMap.keys()) await ensureTable(name);
   await c.query(`CREATE UNIQUE INDEX IF NOT EXISTS "e_User_email" ON "e_User" (lower(data->>'email'))`);
+  for (const [entity, suffix, expr] of HOT_INDEXES) {
+    if (!schemaMap.has(entity)) continue;
+    await c.query(`CREATE INDEX IF NOT EXISTS "e_${entity}_${suffix}" ON ${table(entity)} ${expr}`);
+  }
+  for (const [entity, field] of UNIQUE_ACTIVE_INDEXES) {
+    if (!schemaMap.has(entity)) continue;
+    try {
+      await c.query(
+        `CREATE UNIQUE INDEX IF NOT EXISTS "e_${entity}_${field}_uniq" ON ${table(entity)} ((data->>'${field}')) ` +
+          `WHERE (data->>'${field}') IS NOT NULL AND (data->>'${field}') <> '' AND (data->>'is_deleted') IS DISTINCT FROM 'true'`
+      );
+    } catch (e) {
+      console.warn(`[db] indeks unik ${entity}.${field} dilewati (${e.message})`);
+    }
+  }
 }
 
 // ── ID & waktu ──────────────────────────────────────────────────────────────

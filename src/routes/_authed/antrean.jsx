@@ -11,11 +11,14 @@ import { useAuth } from "@/lib/AuthContext";
 import { canRegister } from "@/lib/roles";
 import { formatJam } from "@/lib/format";
 import { LOKET_ANTREAN_STORAGE, ringkasAntreanLoket } from "@/lib/antrean";
+import { mulaiPollingTerlihat } from "@/lib/polling";
 import { daftarAntreanFn, panggilAntreanFn, ubahStatusAntreanFn } from "@/lib/server-fns";
 
 export const Route = createFileRoute("/_authed/antrean")({
   component: AntreanPage,
-  head: () => ({ meta: [{ title: "Panggil Antrean · LIS Labkes Purwakarta" }] }),
+  head: () => ({
+    meta: [{ title: "Panggil Antrean · LIS Labkes Purwakarta" }],
+  }),
 });
 
 const META = {
@@ -54,9 +57,7 @@ function AntreanPage() {
 
   useEffect(() => {
     if (!boleh) return undefined;
-    muat();
-    const t = setInterval(muat, 5000);
-    return () => clearInterval(t);
+    return mulaiPollingTerlihat(muat, 5000);
   }, [boleh, muat]);
 
   useEffect(() => {
@@ -83,9 +84,17 @@ function AntreanPage() {
   }
 
   const panggilBerikut = () =>
-    jalankan("berikut", () => panggilFn({ data: { loket: loket.trim() } }), (r) => `Memanggil ${r.nomor}`);
+    jalankan(
+      "berikut",
+      () => panggilFn({ data: { loket: loket.trim() } }),
+      (r) => `Memanggil ${r.nomor}`
+    );
   const panggil = (a) =>
-    jalankan(`p-${a.id}`, () => panggilFn({ data: { loket: loket.trim(), id: a.id } }), (r) => `Memanggil ${r.nomor}`);
+    jalankan(
+      `p-${a.id}`,
+      () => panggilFn({ data: { loket: loket.trim(), id: a.id } }),
+      (r) => `Memanggil ${r.nomor}`
+    );
   const ubah = (a, status) =>
     jalankan(`${status}-${a.id}`, () => ubahFn({ data: { id: a.id, status } }), null);
 
@@ -111,8 +120,16 @@ function AntreanPage() {
 
       <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
         <div className="space-y-4 rounded-lg border border-border bg-card p-4">
-          <Field label="Loket Anda" hint="Tampil di layar: “Silakan ke …”. Tersimpan di komputer ini.">
-            <Input value={loket} maxLength={30} onChange={(e) => setLoket(e.target.value)} placeholder="Loket 1" />
+          <Field
+            label="Loket Anda"
+            hint="Tampil di layar: “Silakan ke …”. Tersimpan di komputer ini."
+          >
+            <Input
+              value={loket}
+              maxLength={30}
+              onChange={(e) => setLoket(e.target.value)}
+              placeholder="Loket 1"
+            />
           </Field>
 
           <div className="rounded-lg border border-border bg-muted/40 p-4 text-center">
@@ -127,26 +144,47 @@ function AntreanPage() {
             ) : null}
             {dilayani ? (
               <div className="mt-3 flex flex-wrap justify-center gap-2">
-                <Button size="sm" variant="outline" disabled={!!busy} onClick={() => panggil(dilayani)}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!!busy}
+                  onClick={() => panggil(dilayani)}
+                >
                   <BellRing className="mr-1 h-4 w-4" /> Panggil ulang
                 </Button>
-                <Button size="sm" variant="outline" disabled={!!busy} onClick={() => ubah(dilayani, "selesai")}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!!busy}
+                  onClick={() => ubah(dilayani, "selesai")}
+                >
                   <CheckCircle2 className="mr-1 h-4 w-4" /> Selesai
                 </Button>
-                <Button size="sm" variant="outline" disabled={!!busy} onClick={() => ubah(dilayani, "lewat")}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!!busy}
+                  onClick={() => ubah(dilayani, "lewat")}
+                >
                   <SkipForward className="mr-1 h-4 w-4" /> Tidak hadir
                 </Button>
               </div>
             ) : null}
           </div>
 
-          <Button className="h-14 w-full text-lg" disabled={!!busy || !menunggu.length} onClick={panggilBerikut}>
+          <Button
+            className="h-14 w-full text-lg"
+            disabled={!!busy || !menunggu.length}
+            onClick={panggilBerikut}
+          >
             {busy === "berikut" ? (
               <Loader2 className="mr-2 h-5 w-5 animate-spin" />
             ) : (
               <Megaphone className="mr-2 h-5 w-5" />
             )}
-            {menunggu.length ? `Panggil berikutnya (${menunggu[0].nomor})` : "Tidak ada yang menunggu"}
+            {menunggu.length
+              ? `Panggil berikutnya (${menunggu[0].nomor})`
+              : "Tidak ada yang menunggu"}
           </Button>
           <p className="text-center text-[12px] text-muted-foreground">
             {menunggu.length} orang menunggu. Nomor yang sedang dilayani otomatis ditandai selesai.
@@ -190,16 +228,28 @@ function AntreanPage() {
                       </td>
                       <td className="px-3 py-2">{a.loket || "—"}</td>
                       <td className="px-3 py-2">
-                        {a.waktu_panggil ? `${formatJam(a.waktu_panggil)} · ${a.jumlah_panggil}×` : "—"}
+                        {a.waktu_panggil
+                          ? `${formatJam(a.waktu_panggil)} · ${a.jumlah_panggil}×`
+                          : "—"}
                       </td>
                       <td className="px-3 py-2 text-right">
                         {a.status === "menunggu" || a.status === "lewat" ? (
-                          <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => panggil(a)}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={!!busy}
+                            onClick={() => panggil(a)}
+                          >
                             <BellRing className="mr-1 h-3.5 w-3.5" /> Panggil
                           </Button>
                         ) : null}
                         {a.status === "lewat" ? (
-                          <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => ubah(a, "menunggu")}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={!!busy}
+                            onClick={() => ubah(a, "menunggu")}
+                          >
                             <RotateCcw className="mr-1 h-3.5 w-3.5" /> Kembalikan
                           </Button>
                         ) : null}

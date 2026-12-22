@@ -18,12 +18,18 @@ let pemakai = 0;
 const pendengar = new Set();
 const kabari = () => pendengar.forEach((fn) => fn());
 
+let sedangMemuat = false;
+
 export async function segarkanAlarm() {
+  if (sedangMemuat) return;
+  sedangMemuat = true;
   try {
     data = await alarmKritisFn();
     kabari();
   } catch {
     /* coba lagi pada putaran berikutnya */
+  } finally {
+    sedangMemuat = false;
   }
 }
 

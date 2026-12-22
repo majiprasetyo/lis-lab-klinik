@@ -9,6 +9,7 @@ import { KartuPasienLama } from "@/components/pendaftaran/KartuPasienLama";
 import { KartuStatusPeserta } from "@/components/pcare/KartuStatusPeserta";
 import { TabelBandingPcare } from "@/components/pcare/TabelBandingPcare";
 import {
+  cariPasienFn,
   cariPasienKunciFn,
   cekPesertaNikFn,
   cekPesertaPcareFn,
@@ -27,7 +28,7 @@ function angkaSaja(teks) {
 /**
  * Satu kotak pencarian pasien:
  * - 16 digit (NIK) / 13 digit (No. Kartu BPJS) → cari pasti di LIS, lalu PCare bila perlu;
- * - nama / no. RM / sebagian NIK → saran langsung dari pasien LIS saat mengetik.
+ * - nama / no. RM / sebagian NIK → saran langsung dari database pasien LIS saat mengetik.
  */
 export function CariPasienKunci({
   penjamin,
@@ -46,6 +47,7 @@ export function CariPasienKunci({
   onUlangi,
   onKunjungan,
 }) {
+  const cariPasien = useServerFn(cariPasienFn);
   const cariKunci = useServerFn(cariPasienKunciFn);
   const cekNik = useServerFn(cekPesertaNikFn);
   const cekKartu = useServerFn(cekPesertaPcareFn);
@@ -54,6 +56,8 @@ export function CariPasienKunci({
   const [kunci, setKunci] = useState("");
   const [fokusDaftar, setFokusDaftar] = useState(0);
   const [memuat, setMemuat] = useState(false);
+  const [sedangCari, setSedangCari] = useState(false);
+  const [saranServer, setSaranServer] = useState({ q: "", items: [] });
   const [pesan, setPesan] = useState("");
   const [daftar, setDaftar] = useState([]);
   const [kunjungan, setKunjungan] = useState([]);
@@ -92,23 +96,64 @@ export function CariPasienKunci({
 
   const angkaKetik = angkaSaja(kunci);
   const nomorKunci = angkaKetik.length === 16 || angkaKetik.length === 13;
+  const kataCari = kunci.trim();
 
-  /** Saran langsung dari pasien LIS (nama, no. RM, NIK, kartu BPJS). */
+  // Cari langsung ke database untuk nama / no. RM / sebagian NIK (tidak terpotong batas 500 pasien).
+  useEffect(() => {
+    if (patient || kataCari.length < 2 || nomorKunci) {
+      setSedangCari(false);
+      return undefined;
+    }
+    let hidup = true;
+    setSedangCari(true);
+    const t = setTimeout(() => {
+      cariPasien({ data: { q: kataCari, limit: 8 } })
+        .then((res) => {
+          if (!hidup) return;
+          setSaranServer({ q: kataCari, items: res?.items || [] });
+        })
+        .catch(() => {
+          if (!hidup) return;
+          setSaranServer({ q: kataCari, items: [] });
+        })
+        .finally(() => {
+          if (hidup) setSedangCari(false);
+        });
+    }, 200);
+    return () => {
+      hidup = false;
+      clearTimeout(t);
+    };
+  }, [patient, kataCari, nomorKunci, cariPasien]);
+
+  /** Saran langsung dari pasien LIS (hasil server digabung daftar lokal jika tersedia). */
   const saran = useMemo(() => {
-    const kata = kunci.trim().toLowerCase();
+    const kata = kataCari.toLowerCase();
     if (kata.length < 2 || nomorKunci) return [];
     const angkaKata = angkaSaja(kata);
     const sudah = new Set();
-    return patients
-      .filter((p) => (p.id && !sudah.has(p.id) ? sudah.add(p.id) : false))
-      .filter((p) =>
-        [p.nama, p.no_rm, p.nik, p.no_kartu_bpjs].some((v) => {
-          const isi = String(v || "").toLowerCase();
-          return isi.includes(kata) || (angkaKata.length >= 4 && isi.includes(angkaKata));
-        })
-      )
-      .slice(0, 8);
-  }, [patients, kunci, nomorKunci]);
+    const hasil = [];
+    const dariServer = saranServer.q === kataCari ? saranServer.items : [];
+    for (const p of dariServer) {
+      if (p?.id && !sudah.has(p.id)) {
+        sudah.add(p.id);
+        hasil.push(p);
+      }
+    }
+    for (const p of patients) {
+      if (hasil.length >= 8) break;
+      if (!p?.id || sudah.has(p.id)) continue;
+      const cocok = [p.nama, p.no_rm, p.nik, p.no_kartu_bpjs].some((v) => {
+        const isi = String(v || "").toLowerCase();
+        return isi.includes(kata) || (angkaKata.length >= 4 && isi.includes(angkaKata));
+      });
+      if (cocok) {
+        sudah.add(p.id);
+        hasil.push(p);
+      }
+    }
+    return hasil.slice(0, 8);
+  }, [patients, saranServer, kataCari, nomorKunci]);
 
   useEffect(() => setFokusDaftar(0), [kunci]);
 
@@ -135,10 +180,28 @@ export function CariPasienKunci({
     const angka = angkaKetik;
     setPesan("");
 
-    // Bukan NIK/kartu lengkap: pakai saran pasien LIS.
+    // Bukan NIK/kartu lengkap: pakai saran pasien LIS (jika masih mencari, jemput dari server dulu).
     if (!nomorKunci) {
-      if (saran.length) await pilih(saran[Math.min(fokusDaftar, saran.length - 1)]);
-      else if (kunci.trim()) setPesan(PESAN_TIDAK_ADA);
+      if (saran.length) {
+        await pilih(saran[Math.min(fokusDaftar, saran.length - 1)]);
+        return;
+      }
+      if (kataCari.length >= 2) {
+        setMemuat(true);
+        try {
+          const res = await cariPasien({ data: { q: kataCari, limit: 8 } });
+          const ketemu = res?.items || [];
+          setSaranServer({ q: kataCari, items: ketemu });
+          if (ketemu.length === 1) await pilih(ketemu[0]);
+          else if (!ketemu.length) setPesan(PESAN_TIDAK_ADA);
+        } catch {
+          setPesan(PESAN_TIDAK_ADA);
+        } finally {
+          setMemuat(false);
+        }
+      } else if (kataCari) {
+        setPesan(PESAN_TIDAK_ADA);
+      }
       return;
     }
 
@@ -334,8 +397,12 @@ export function CariPasienKunci({
         </div>
       ) : null}
 
-      {!patient && memuatPasien && kunci.trim().length >= 2 && !nomorKunci ? (
-        <p className="px-1 text-[12px] text-muted-foreground">Memuat data pasien…</p>
+      {!patient &&
+      (sedangCari || memuatPasien) &&
+      !saran.length &&
+      kataCari.length >= 2 &&
+      !nomorKunci ? (
+        <p className="px-1 text-[12px] text-muted-foreground">Mencari data pasien…</p>
       ) : null}
 
       {!patient && saran.length ? (
