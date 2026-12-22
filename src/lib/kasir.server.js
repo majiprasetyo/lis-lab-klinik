@@ -551,7 +551,7 @@ export async function catatCetakKwitansi(base44, { payment_id, ukuran }) {
           oleh_email: me.email,
           oleh_nama: namaPencetak,
           waktu,
-          ukuran: ukuran === "thermal" ? "thermal" : "a5",
+          ukuran: ["thermal", "cf_95x11"].includes(ukuran) ? ukuran : "a5",
         },
       ].slice(-100),
     },

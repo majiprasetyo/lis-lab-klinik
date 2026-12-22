@@ -1920,7 +1920,7 @@ export const catatCetakKwitansiFn = createServerFn({ method: "POST" })
   .validator(
     z.object({
       payment_id: z.string().min(1),
-      ukuran: z.enum(["a5", "thermal"]).optional(),
+      ukuran: z.enum(["a5", "thermal", "cf_95x11"]).optional(),
     }),
   )
   .handler(async ({ data, context }) =>

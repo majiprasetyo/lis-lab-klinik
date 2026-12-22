@@ -32,7 +32,11 @@ import {
   simpanPengaturanPrinter,
   statusDanPrinterQz,
 } from "@/lib/qz-tray";
-import { buatKuitansiEscp, logoUrlKeEscp } from "@/lib/qz-escp";
+import {
+  buatKuitansiEscp,
+  logoUrlKeEscp,
+  OPSI_KERTAS_ESCP,
+} from "@/lib/qz-escp";
 import { buatLabelZpl } from "@/lib/qz-zpl";
 import { cn } from "@/lib/utils";
 
@@ -257,7 +261,11 @@ function PengaturanPrinterPage() {
     setTesBusy("kuitansi");
     try {
       const logoBytes =
-        cfg.kuitansiLogo && logoUrl ? await logoUrlKeEscp(logoUrl) : null;
+        cfg.kuitansiLogo && logoUrl
+          ? await logoUrlKeEscp(logoUrl, {
+              tinggiMaks: cfg.kuitansiKertas === "cf_95x55" ? 48 : 72,
+            })
+          : null;
       const bytes = buatKuitansiEscp({
         setting: settingLab,
         order: { no_rm: "RM-000001", penjamin: "umum" },
@@ -284,6 +292,7 @@ function PengaturanPrinterPage() {
         },
         salinanKe: 1,
         logoBytes,
+        kertas: cfg.kuitansiKertas,
         formFeed: cfg.kuitansiFormFeed,
       });
       await cetakRawBytesQz(nama, bytes);
@@ -516,29 +525,59 @@ function PengaturanPrinterPage() {
               </div>
 
               {cfg.modeKuitansi === "escp" ? (
-                <div className="flex flex-wrap items-center gap-4 text-[12px] text-slate-700">
-                  <label className="inline-flex cursor-pointer items-center gap-1.5">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-sky-600"
-                      checked={cfg.kuitansiLogo}
-                      onChange={(e) =>
-                        perbarui({ kuitansiLogo: e.target.checked })
-                      }
-                    />
-                    Cetak logo di atas kop (tanpa QR)
-                  </label>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-sky-600"
-                      checked={cfg.kuitansiFormFeed}
-                      onChange={(e) =>
-                        perbarui({ kuitansiFormFeed: e.target.checked })
-                      }
-                    />
-                    Form Feed otomatis (continuous form)
-                  </label>
+                <div className="w-full space-y-2.5 pt-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[12px] font-semibold text-slate-700">
+                      Ukuran Continuous Form:
+                    </span>
+                    <div className="inline-flex flex-wrap overflow-hidden rounded-lg border border-slate-200 bg-white">
+                      {OPSI_KERTAS_ESCP.map((k) => (
+                        <button
+                          key={k.value}
+                          type="button"
+                          onClick={() => perbarui({ kuitansiKertas: k.value })}
+                          title={k.keterangan}
+                          className={cn(
+                            "px-3 py-1.5 text-[12px] font-semibold transition-colors",
+                            cfg.kuitansiKertas === k.value
+                              ? "bg-sky-700 text-white"
+                              : "text-slate-600 hover:bg-slate-50",
+                          )}
+                        >
+                          {k.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <p className="text-[11.5px] text-slate-500">
+                    {cfg.kuitansiKertas === "cf_95x55"
+                      ? 'Mengirim panjang halaman 5,5" (33 baris @ 6 LPI, margin kiri-kanan 2 kolom) agar berhenti tepat di perforasi tengah (kertas bagi 2 / PRS).'
+                      : 'Pas untuk Paperline CF K2 W 9,5" × 11" (2 Ply NCR Putih/Merah): 10 CPI Draft, 76 kolom + margin aman 2 kolom, panjang halaman dikunci 11" (66 baris) agar Form Feed berhenti persis di garis sobekan.'}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-4 text-[12px] text-slate-700">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-sky-600"
+                        checked={cfg.kuitansiLogo}
+                        onChange={(e) =>
+                          perbarui({ kuitansiLogo: e.target.checked })
+                        }
+                      />
+                      Cetak logo di atas kop (tanpa QR)
+                    </label>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-sky-600"
+                        checked={cfg.kuitansiFormFeed}
+                        onChange={(e) =>
+                          perbarui({ kuitansiFormFeed: e.target.checked })
+                        }
+                      />
+                      Form Feed otomatis ke garis sobekan (continuous form)
+                    </label>
+                  </div>
                 </div>
               ) : null}
 
