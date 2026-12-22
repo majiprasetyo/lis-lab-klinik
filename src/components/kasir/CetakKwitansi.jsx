@@ -26,7 +26,8 @@ const KUNCI_UKURAN = "lis.kwitansi.ukuran";
 export function ukuranKwitansiTersimpan() {
   try {
     const v = window.localStorage.getItem(KUNCI_UKURAN);
-    return v === "thermal" ? "thermal" : "a5";
+    if (v === "thermal" || v === "cf_95x11") return v;
+    return "a5";
   } catch {
     return "a5";
   }
@@ -180,6 +181,7 @@ export function CetakKwitansi({
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex overflow-hidden rounded border border-input">
               {[
+                { value: "cf_95x11", label: 'CF 9,5"×11"' },
                 { value: "a5", label: "A5" },
                 { value: "thermal", label: "Struk 80mm" },
               ].map((u) => (
@@ -258,13 +260,18 @@ export function CetakKwitansi({
           const cfg = bacaPengaturanPrinter();
           if (cfg.modeKuitansi !== "escp") return false;
           const logoBytes =
-            cfg.kuitansiLogo && logoUrl ? await logoUrlKeEscp(logoUrl) : null;
+            cfg.kuitansiLogo && logoUrl
+              ? await logoUrlKeEscp(logoUrl, {
+                  tinggiMaks: cfg.kuitansiKertas === "cf_95x55" ? 48 : 72,
+                })
+              : null;
           const bytes = buatKuitansiEscp({
             setting,
             payment,
             order,
             salinanKe: cetak?.ke,
             logoBytes,
+            kertas: cfg.kuitansiKertas,
             formFeed: cfg.kuitansiFormFeed,
           });
           await cetakRawBytesQz(printer, bytes);
@@ -275,7 +282,13 @@ export function CetakKwitansi({
           setCetak(null);
           if (wasOtomatis) onAutoSelesaiRef.current?.();
         }}
-        page={ukuranCetak === "a5" ? "A5" : "80mm 200mm"}
+        page={
+          ukuranCetak === "cf_95x11"
+            ? "9.5in 11in"
+            : ukuranCetak === "a5"
+              ? "A5"
+              : "80mm 200mm"
+        }
       >
         {cetak ? (
           <Kwitansi

@@ -16,12 +16,14 @@ function urlVerifikasi(token) {
 }
 
 /**
- * Kwitansi pembayaran — ukuran A5 atau struk thermal 80mm.
+ * Kwitansi pembayaran — ukuran A5, continuous form 9,5"×11", atau struk thermal 80mm.
  * `salinanKe`: nomor cetakan (1 = asli, ≥2 diberi cap SALINAN ke-n).
  * `token`: token verifikasi publik untuk QR (bila belum ada, QR belum ditampilkan).
  */
 export function Kwitansi({ setting, payment, order, logoUrl, ukuran = "a5", salinanKe, token }) {
-  const a5 = ukuran === "a5";
+  const lebar = ukuran !== "thermal";
+  const a5 = lebar;
+  const cf = ukuran === "cf_95x11";
   const batal = payment.status === "dibatalkan";
   const rincian = Array.isArray(payment.rincian) ? payment.rincian : [];
   const tunai = payment.jenis_bayar === "bayar_langsung" && payment.metode === "tunai";
@@ -52,7 +54,11 @@ export function Kwitansi({ setting, payment, order, logoUrl, ukuran = "a5", sali
     <div
       className={cn(
         "relative mx-auto bg-white text-black",
-        a5 ? "w-[148mm] px-[8mm] py-[6mm] text-[11px]" : "w-[72mm] px-[3mm] py-[3mm] text-[10px]"
+        cf
+          ? "w-[200mm] px-[10mm] py-[8mm] text-[12px]"
+          : a5
+            ? "w-[148mm] px-[8mm] py-[6mm] text-[11px]"
+            : "w-[72mm] px-[3mm] py-[3mm] text-[10px]"
       )}
     >
       {batal ? (

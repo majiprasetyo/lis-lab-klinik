@@ -15,6 +15,7 @@ export const PENGATURAN_PRINTER_BAWAAN = {
   },
   // Kuitansi: "escp" = dot matrix cepat ESC/P2 + logo (LQ-590II), "pdf" = tampilan A5/Struk biasa.
   modeKuitansi: "escp",
+  kuitansiKertas: "cf_95x11",
   kuitansiLogo: true,
   kuitansiFormFeed: true,
   // Label: "zpl" = RAW ZPL II 203 dpi (Zebra ZD230), "pdf" = grafis standar.
@@ -36,6 +37,7 @@ export function bacaPengaturanPrinter() {
         antrean: String(raw?.printer?.antrean || ""),
       },
       modeKuitansi: raw.modeKuitansi === "pdf" ? "pdf" : "escp",
+      kuitansiKertas: raw.kuitansiKertas === "cf_95x55" ? "cf_95x55" : "cf_95x11",
       kuitansiLogo: raw.kuitansiLogo !== false,
       kuitansiFormFeed: raw.kuitansiFormFeed !== false,
       modeLabel: raw.modeLabel === "pdf" ? "pdf" : "zpl",

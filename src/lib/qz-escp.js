@@ -16,18 +16,44 @@ const LF = 0x0a;
 const CR = 0x0d;
 const FF = 0x0c;
 
-const LEBAR_KOLOM = 78; // 80 kolom Pica 10 CPI dengan margin kanan aman 2 kolom
+// Kertas continuous form 9,5" memiliki strip lubang tractor feed 0,5" kiri & kanan,
+// sehingga lebar area cetak bersih 8,5" = 80 kolom (10 CPI Pica).
+// Margin kiri 2 kolom + lebar teks 76 kolom menyisakan 2 kolom aman di kiri & kanan.
+const MARGIN_KIRI = 2;
+const LEBAR_KOLOM = 76;
+
+export const KERTAS_CONTINUOUS = {
+  cf_95x11: {
+    value: "cf_95x11",
+    label: '9,5" × 11" Utuh (CF K2 W)',
+    keterangan: "1 kuitansi per lembar utuh (66 baris @ 6 LPI)",
+    barisHalaman: 66,
+    ringkas: false,
+  },
+  cf_95x55: {
+    value: "cf_95x55",
+    label: '9,5" × 5,5" Bagi 2 (PRS)',
+    keterangan: "Setengah lembar / 2 kuitansi per 11\" (33 baris @ 6 LPI)",
+    barisHalaman: 33,
+    ringkas: true,
+  },
+};
+
+export const OPSI_KERTAS_ESCP = Object.values(KERTAS_CONTINUOUS);
 
 const CMD = {
   INIT: [ESC, 0x40], // ESC @ : reset printer
-  PICA: [ESC, 0x50], // ESC P : 10 CPI
-  DRAFT_OFF: [ESC, 0x78, 0x00], // ESC x 0 : mode Draft (paling cepat & kuat tembus karbon)
+  PICA: [ESC, 0x50], // ESC P : 10 CPI (80 kolom pada 8,5" cetak bersih)
+  DRAFT_OFF: [ESC, 0x78, 0x00], // ESC x 0 : mode Draft (paling cepat & kuat tembus karbon 2-ply)
   BOLD_ON: [ESC, 0x45], // ESC E
   BOLD_OFF: [ESC, 0x46], // ESC F
   DOUBLE_W_ON: [ESC, 0x57, 0x01], // ESC W 1
   DOUBLE_W_OFF: [ESC, 0x57, 0x00], // ESC W 0
-  LINE_SPACING_DEFAULT: [ESC, 0x32], // ESC 2 : 1/6 inci
+  LINE_SPACING_DEFAULT: [ESC, 0x32], // ESC 2 : 1/6 inci (6 LPI)
   LINE_SPACING_24DOT: [ESC, 0x33, 24], // ESC 3 24 : tepat 24 pin (24/180 inci) untuk strip logo
+  SKIP_PERF_OFF: [ESC, 0x4f], // ESC O : matikan skip-over-perforation bawaan
+  LEFT_MARGIN: [ESC, 0x6c, MARGIN_KIRI], // ESC l n : margin kiri aman dari lubang tractor feed
+  pageLengthLines: (n) => [ESC, 0x43, Math.max(1, Math.min(127, Math.floor(n)))], // ESC C n
   CRLF: [CR, LF],
 };
 
@@ -214,8 +240,10 @@ export function buatKuitansiEscp({
   order,
   salinanKe,
   logoBytes = null,
+  kertas = "cf_95x11",
   formFeed = true,
 } = {}) {
+  const spek = KERTAS_CONTINUOUS[kertas] || KERTAS_CONTINUOUS.cf_95x11;
   const out = [];
   const tambah = (...arr) => {
     for (const a of arr) {
@@ -263,8 +291,20 @@ export function buatKuitansiEscp({
           ? "DITAGIHKAN KE INSTANSI"
           : String(payment?.status || "").toUpperCase();
 
-  // Inisialisasi printer 10 CPI Draft (tegas menembus karbon rangkap)
-  tambah(CMD.INIT, CMD.PICA, CMD.DRAFT_OFF, CMD.LINE_SPACING_DEFAULT);
+  // Inisialisasi printer 10 CPI Draft + kunci panjang halaman continuous form (ESC C n)
+  // dan margin kiri aman dari strip tractor feed (ESC l 2).
+  tambah(
+    CMD.INIT,
+    CMD.PICA,
+    CMD.DRAFT_OFF,
+    CMD.LINE_SPACING_DEFAULT,
+    CMD.pageLengthLines(spek.barisHalaman),
+    CMD.SKIP_PERF_OFF,
+    CMD.LEFT_MARGIN,
+  );
+
+  // Jarak atas kecil pada kertas utuh 11" agar tidak terlalu mepet garis sobekan
+  if (!spek.ringkas) baris("");
 
   // Logo 24-pin di atas kop (hanya bila tersedia & aktif)
   if (logoBytes?.length) {
@@ -357,15 +397,15 @@ export function buatKuitansiEscp({
   }
 
   // Area tanda tangan kasir di sisi kanan
-  baris("");
+  if (!spek.ringkas) baris("");
   baris(kiriKanan("", `${kota}, ${formatTanggal(payment?.waktu_bayar)}`));
   baris(kiriKanan("", "Petugas Kasir,"));
   baris("");
-  baris("");
+  if (!spek.ringkas) baris("");
   baris(kiriKanan("", `( ${kasir || ".................."} )`), { bold: true });
   if (nip) baris(kiriKanan("", `NIP. ${nip}`));
 
-  // Gulung kertas: Form Feed untuk continuous form, atau 6 baris kosong untuk sobek manual.
+  // Gulung kertas: Form Feed tepat ke perforasi (11" / 5,5"), atau 6 baris kosong untuk sobek manual.
   if (formFeed) {
     tambah([FF]);
   } else {
