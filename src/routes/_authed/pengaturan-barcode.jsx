@@ -7,6 +7,8 @@ import { Field, Select } from "@/components/common/Field";
 import { PrintArea } from "@/components/common/PrintArea";
 import { Button } from "@/components/ui/button";
 import { LabelPrint } from "@/components/order/LabelPrint";
+import { bacaPengaturanPrinter, cetakRawTeksQz } from "@/lib/qz-tray";
+import { buatLabelZpl } from "@/lib/qz-zpl";
 import { useAuth } from "@/lib/AuthContext";
 import { canHandleSpecimen } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -23,7 +25,9 @@ import {
 
 export const Route = createFileRoute("/_authed/pengaturan-barcode")({
   component: PengaturanBarcodePage,
-  head: () => ({ meta: [{ title: "Pengaturan Barcode Label · LIS Labkes Purwakarta" }] }),
+  head: () => ({
+    meta: [{ title: "Pengaturan Barcode Label · LIS Labkes Purwakarta" }],
+  }),
 });
 
 // Data contoh fiktif. No. lab bertanggal 2099 supaya label uji tidak pernah cocok dengan
@@ -81,7 +85,7 @@ function Chip({ aktif, disabled, onClick, children, title }) {
         aktif
           ? "border-primary bg-primary text-primary-foreground"
           : "border-border bg-card text-foreground hover:bg-muted",
-        disabled && "cursor-not-allowed opacity-50 hover:bg-card"
+        disabled && "cursor-not-allowed opacity-50 hover:bg-card",
       )}
     >
       {children}
@@ -93,7 +97,11 @@ function Grup({ label, children }) {
   return (
     <div>
       <p className="mb-1 text-[12px] font-semibold text-foreground">{label}</p>
-      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
+      <div
+        role="radiogroup"
+        aria-label={label}
+        className="flex flex-wrap gap-1.5"
+      >
         {children}
       </div>
     </div>
@@ -111,10 +119,15 @@ function PengaturanBarcodePage() {
   const ukur = useMemo(() => {
     const hasil = {};
     ISI_BARCODE.forEach(({ value }) => {
-      const isi = isiBarcode(SPESIMEN_UJI[2], { isi: value, semua: SPESIMEN_UJI });
+      const isi = isiBarcode(SPESIMEN_UJI[2], {
+        isi: value,
+        semua: SPESIMEN_UJI,
+      });
       hasil[value] = {
         isi,
-        per: Object.fromEntries(MODUL_DOT.map((m) => [m, ukuranBarcode(isi, m)])),
+        per: Object.fromEntries(
+          MODUL_DOT.map((m) => [m, ukuranBarcode(isi, m)]),
+        ),
       };
     });
     return hasil;
@@ -128,7 +141,8 @@ function PengaturanBarcodePage() {
       const baru = { ...lama, ...patch };
       // Modul yang tidak muat untuk isi baru diturunkan ke yang muat.
       if (!ukur[baru.isi].per[baru.modul].muat) {
-        baru.modul = [...MODUL_DOT].reverse().find((m) => ukur[baru.isi].per[m].muat) || 1;
+        baru.modul =
+          [...MODUL_DOT].reverse().find((m) => ukur[baru.isi].per[m].muat) || 1;
       }
       return baru;
     });
@@ -197,15 +211,20 @@ function PengaturanBarcodePage() {
 
             <Grup label="Tinggi barcode">
               {TINGGI_MM.map((t) => (
-                <Chip key={t} aktif={p.tinggi === t} onClick={() => ubah({ tinggi: t })}>
+                <Chip
+                  key={t}
+                  aktif={p.tinggi === t}
+                  onClick={() => ubah({ tinggi: t })}
+                >
                   {t} mm
                 </Chip>
               ))}
             </Grup>
             {p.tinggi >= 15 ? (
               <p className="text-[11px] text-muted-foreground">
-                Pada 15 mm baris tanggal lahir/JK/jenis spesimen tidak dicetak agar label tetap 25
-                mm. Kode tabung tetap terbaca di bawah barcode.
+                Pada 15 mm baris tanggal lahir/JK/jenis spesimen tidak dicetak
+                agar label tetap 25 mm. Kode tabung tetap terbaca di bawah
+                barcode.
               </p>
             ) : null}
 
@@ -214,14 +233,21 @@ function PengaturanBarcodePage() {
               <dd className="tnum font-semibold">{aktif.isi}</dd>
               <dt className="text-muted-foreground">Lebar barcode</dt>
               <dd className="tnum">
-                {ukAktif.lebarMm.toFixed(2)} mm ({ukAktif.lebarDot} dot, {ukAktif.modulTotal} modul)
+                {ukAktif.lebarMm.toFixed(2)} mm ({ukAktif.lebarDot} dot,{" "}
+                {ukAktif.modulTotal} modul)
               </dd>
               <dt className="text-muted-foreground">Zona sepi kiri/kanan</dt>
-              <dd className="tnum">{ukAktif.zonaSepiMm.toFixed(1)} mm (minimal 3 mm)</dd>
+              <dd className="tnum">
+                {ukAktif.zonaSepiMm.toFixed(1)} mm (minimal 3 mm)
+              </dd>
             </dl>
 
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" className="h-8 gap-1.5 text-[12px]" onClick={simpan}>
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 text-[12px]"
+                onClick={simpan}
+              >
                 <Save className="h-3.5 w-3.5" aria-hidden="true" />
                 Simpan pengaturan
               </Button>
@@ -254,9 +280,10 @@ function PengaturanBarcodePage() {
               </Button>
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Cetak Sampel Uji: 3 label (EDTA, sitrat, EDTA kedua) dengan pengaturan di atas. Cetak
-              semua varian: 4 label pembanding (angka 3 dot, angka 2 dot, ringkas 2 dot, ID lengkap
-              1 dot), jenisnya tertulis di baris bawah label.
+              Cetak Sampel Uji: 3 label (EDTA, sitrat, EDTA kedua) dengan
+              pengaturan di atas. Cetak semua varian: 4 label pembanding (angka
+              3 dot, angka 2 dot, ringkas 2 dot, ID lengkap 1 dot), jenisnya
+              tertulis di baris bawah label.
             </p>
           </section>
 
@@ -273,26 +300,63 @@ function PengaturanBarcodePage() {
               </div>
             ) : (
               <p className="text-[12px] text-muted-foreground">
-                Tekan Preview Barcode untuk melihat label contoh pada ukuran 50 × 25 mm.
+                Tekan Preview Barcode untuk melihat label contoh pada ukuran 50
+                × 25 mm.
               </p>
             )}
             <div className="space-y-1 rounded border border-amber-300 bg-amber-50 p-2 text-[12px] text-amber-950">
-              <p className="font-semibold">Saat dialog cetak terbuka (Chrome/Edge):</p>
+              <p className="font-semibold">
+                Saat dialog cetak terbuka (Chrome/Edge):
+              </p>
               <ul className="list-disc space-y-0.5 pl-4">
                 <li>Printer: Zebra ZD230, ukuran kertas 50 × 25 mm.</li>
-                <li>Margin: Tidak ada (None). Skala: Default / 100%. Header &amp; footer: mati.</li>
                 <li>
-                  Di driver Zebra: resolusi 203 dpi, mode Direct Thermal, dithering grafik
-                  &quot;None&quot; agar garis tidak dihaluskan.
+                  Margin: Tidak ada (None). Skala: Default / 100%. Header &amp;
+                  footer: mati.
                 </li>
-                <li>Uji dengan Newland NLS-HR11 lalu di Mindray BC-5150 sebelum dipakai rutin.</li>
+                <li>
+                  Di driver Zebra: resolusi 203 dpi, mode Direct Thermal,
+                  dithering grafik &quot;None&quot; agar garis tidak dihaluskan.
+                </li>
+                <li>
+                  Uji dengan Newland NLS-HR11 lalu di Mindray BC-5150 sebelum
+                  dipakai rutin.
+                </li>
               </ul>
             </div>
           </section>
         </div>
       )}
 
-      <PrintArea aktif={!!cetak} page="50mm 25mm" onSelesai={() => setCetak(null)}>
+      <PrintArea
+        aktif={!!cetak}
+        page="50mm 25mm"
+        jenis="label"
+        cetakQz={async (printer) => {
+          const cfg = bacaPengaturanPrinter();
+          if (cfg.modeLabel !== "zpl") return false;
+          const zpl =
+            cetak?.jenis === "varian"
+              ? VARIAN.map((v) =>
+                  buatLabelZpl({
+                    order: ORDER_UJI,
+                    specimens: [SPESIMEN_UJI[0]],
+                    semua: SPESIMEN_UJI,
+                    pengaturan: { ...v, tinggi: p.tinggi },
+                    catatan: `UJI: ${labelIsi(v.isi)} · ${v.modul} dot · ${p.tinggi} mm`,
+                  }),
+                ).join("\n")
+              : buatLabelZpl({
+                  order: ORDER_UJI,
+                  specimens: SPESIMEN_UJI,
+                  semua: SPESIMEN_UJI,
+                  pengaturan: p,
+                });
+          await cetakRawTeksQz(printer, zpl);
+          return true;
+        }}
+        onSelesai={() => setCetak(null)}
+      >
         {cetak?.jenis === "varian" ? (
           VARIAN.map((v) => (
             <LabelPrint

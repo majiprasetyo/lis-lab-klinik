@@ -17,6 +17,8 @@ import { base44 } from "@/api/base44Client";
 import { catatCetakKwitansiFn } from "@/lib/server-fns";
 import { labelSalinan } from "@/lib/kasir";
 import { formatTanggalWaktu } from "@/lib/format";
+import { bacaPengaturanPrinter, cetakRawBytesQz } from "@/lib/qz-tray";
+import { buatKuitansiEscp, logoUrlKeEscp } from "@/lib/qz-escp";
 
 /** Ukuran kertas terakhir disimpan per komputer (loket thermal tidak perlu memilih ulang). */
 const KUNCI_UKURAN = "lis.kwitansi.ukuran";
@@ -122,7 +124,7 @@ export function CetakKwitansi({
         setBusy(false);
       }
     },
-    [catatFn, logoUrl, payment?.id]
+    [catatFn, logoUrl, payment?.id],
   );
 
   useEffect(() => {
@@ -140,7 +142,9 @@ export function CetakKwitansi({
 
   const berikutnya = (Number(payment.cetak_ke) || 0) + 1;
   const salinan = labelSalinan(berikutnya);
-  const riwayat = Array.isArray(payment.riwayat_cetak) ? payment.riwayat_cetak : [];
+  const riwayat = Array.isArray(payment.riwayat_cetak)
+    ? payment.riwayat_cetak
+    : [];
   const terakhir = riwayat[riwayat.length - 1];
   const kopKurang = [
     !setting?.logo && "logo",
@@ -184,7 +188,9 @@ export function CetakKwitansi({
                   type="button"
                   onClick={() => pilihUkuran(u.value)}
                   className={`px-3 py-1.5 text-[12px] font-semibold ${
-                    ukuran === u.value ? "bg-primary text-primary-foreground" : "bg-white"
+                    ukuran === u.value
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-white"
                   }`}
                 >
                   {u.label}
@@ -209,7 +215,8 @@ export function CetakKwitansi({
                     terakhir.oleh_nama || terakhir.oleh_email
                   })`
                 : ""}
-              . Cetakan berikutnya diberi cap <b>{salinan}</b> dan dicatat atas nama Anda.
+              . Cetakan berikutnya diberi cap <b>{salinan}</b> dan dicatat atas
+              nama Anda.
             </p>
           ) : null}
 
@@ -218,7 +225,10 @@ export function CetakKwitansi({
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
                 Kop kwitansi belum lengkap ({kopKurang.join(", ")}). Lengkapi di{" "}
-                <Link to="/pengaturan" className="font-semibold text-primary underline">
+                <Link
+                  to="/pengaturan"
+                  className="font-semibold text-primary underline"
+                >
                   Pengaturan
                 </Link>
                 .
@@ -243,6 +253,23 @@ export function CetakKwitansi({
 
       <PrintArea
         aktif={Boolean(cetak)}
+        jenis="kuitansi"
+        cetakQz={async (printer) => {
+          const cfg = bacaPengaturanPrinter();
+          if (cfg.modeKuitansi !== "escp") return false;
+          const logoBytes =
+            cfg.kuitansiLogo && logoUrl ? await logoUrlKeEscp(logoUrl) : null;
+          const bytes = buatKuitansiEscp({
+            setting,
+            payment,
+            order,
+            salinanKe: cetak?.ke,
+            logoBytes,
+            formFeed: cfg.kuitansiFormFeed,
+          });
+          await cetakRawBytesQz(printer, bytes);
+          return true;
+        }}
         onSelesai={() => {
           const wasOtomatis = Boolean(cetak?.otomatis);
           setCetak(null);
@@ -265,4 +292,3 @@ export function CetakKwitansi({
     </>
   );
 }
-

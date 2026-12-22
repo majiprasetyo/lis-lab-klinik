@@ -26,6 +26,11 @@ import {
 } from "@/lib/pasien.server";
 import { seragamkanPasien } from "@/lib/pasien-seragam.server";
 import { cariCepatGlobal } from "@/lib/cari-cepat.server";
+import {
+  buatUlangSertifikatQz,
+  infoSertifikatQz,
+  tandatanganiQz,
+} from "@/lib/qz-tray.server";
 import { saranAsalRuang } from "@/lib/quicktext.server";
 import { saranDokterPengirim } from "@/lib/pengirim.server";
 import { daftarKontakFaskes } from "@/lib/faskes.server";
@@ -2322,3 +2327,19 @@ export const cariCepatFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) =>
     cariCepatGlobal(context.getBase44(), data),
   );
+
+/** Sertifikat publik QZ Tray untuk cetak langsung tanpa popup di PC loket. */
+export const qzCertFn = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async () => infoSertifikatQz());
+
+/** Tandatangani tantangan QZ Tray dengan RSA-SHA512 di server (kunci privat tetap di server). */
+export const qzSignFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ toSign: z.string().min(1).max(4096) }))
+  .handler(async ({ data }) => tandatanganiQz(data));
+
+/** Admin: buat ulang sertifikat QZ Tray baru (10 tahun). */
+export const qzBuatUlangSertifikatFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => buatUlangSertifikatQz(context.getBase44()));
