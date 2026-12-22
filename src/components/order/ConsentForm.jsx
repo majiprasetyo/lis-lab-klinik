@@ -4,6 +4,16 @@ import { toast } from "sonner";
 import { Ban, Copy, Loader2, Maximize2, Minimize2, RotateCw } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Field, Input } from "@/components/common/Field";
 import { SignaturePad } from "@/components/signature/SignaturePad";
 import { simpanPersetujuanFn } from "@/lib/server-fns";
@@ -18,6 +28,7 @@ import {
   JENIS_TINDAKAN,
   POIN_PENJELASAN,
   infoTindakan,
+  persetujuanMencakup,
   teksPernyataan,
   tindakanOrder,
   umurTahun,
@@ -84,6 +95,7 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
   const [padKunci, setPadKunci] = useState(0);
   const [saving, setSaving] = useState(false);
   const [lainHariIni, setLainHariIni] = useState([]);
+  const [tanyaTutup, setTanyaTutup] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -93,6 +105,7 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
     setPutar(false);
     setGambarAwal("");
     setPadKunci((n) => n + 1);
+    setTanyaTutup(false);
   }, [open, consent, order, specimens]);
 
   // Persetujuan lain pasien ini pada kunjungan (hari) yang sama → tawarkan pakai ulang.
@@ -154,12 +167,30 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
   }
 
   function gantiHubungan(v) {
-    setForm((f) => ({
-      ...f,
-      hubungan_dengan_pasien: v,
-      nama_penandatangan:
-        v === "Pasien sendiri" ? order?.nama_pasien || f.nama_penandatangan : f.nama_penandatangan,
-    }));
+    const keWali = v !== "Pasien sendiri";
+    setForm((f) => {
+      let nama = f.nama_penandatangan;
+      if (!keWali) nama = order?.nama_pasien || nama;
+      // Beralih ke wali: nama pasien jangan terbawa sebagai nama penandatangan.
+      else if (
+        nama.trim().toUpperCase() ===
+        String(order?.nama_pasien || "")
+          .trim()
+          .toUpperCase()
+      )
+        nama = "";
+      return { ...f, hubungan_dengan_pasien: v, nama_penandatangan: nama };
+    });
+    if (keWali) setTimeout(() => document.getElementById("konsen-nama")?.focus(), 60);
+  }
+
+  // Ada isian yang hilang bila ditutup: tanda tangan sudah digores atau poin sudah dicentang.
+  const adaIsian = !ttd.kosong || form.poin.length > 0;
+  function mintaTutup(v) {
+    if (v) return onOpenChange(true);
+    if (saving) return;
+    if (adaIsian) setTanyaTutup(true);
+    else onOpenChange(false);
   }
 
   /** Pindah mode layar penuh tanpa kehilangan goresan. */
@@ -243,278 +274,315 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
   );
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        className={cn(
-          "flex w-full flex-col p-0",
-          penuh ? "max-w-none sm:max-w-none" : "sm:max-w-[520px]"
-        )}
-      >
-        <SheetHeader className="border-b border-border px-4 py-3">
-          <SheetTitle className="text-[15px]">
-            {menolak ? "Penolakan tindakan" : "Persetujuan tindakan"}
-          </SheetTitle>
-        </SheetHeader>
+    <>
+      <Sheet open={open} onOpenChange={mintaTutup}>
+        <SheetContent
+          className={cn(
+            "flex w-full flex-col p-0",
+            penuh ? "max-w-none sm:max-w-none" : "sm:max-w-[520px]"
+          )}
+        >
+          <SheetHeader className="border-b border-border px-4 py-3">
+            <SheetTitle className="text-[15px]">
+              {menolak ? "Penolakan tindakan" : "Persetujuan tindakan"}
+            </SheetTitle>
+          </SheetHeader>
 
-        {penuh ? (
-          <div className="flex-1 overflow-y-auto p-4">
-            <div className={cn("mx-auto max-w-3xl space-y-4", putar && "rotate-180")}>
-              <p className="text-[15px]">
-                Pasien: <b>{order?.nama_pasien}</b> · <span className="tnum">{order?.no_lab}</span>
-              </p>
-              <Pernyataan paragraf={paragraf} besar />
-              {pad}
-              <p className="text-[14px]">
-                Penandatangan: <b>{form.nama_penandatangan || "—"}</b> (
-                {form.hubungan_dengan_pasien})
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="flex-1 space-y-3 overflow-y-auto p-4">
-            <p className="rounded border border-border bg-muted px-2 py-1.5 text-[12px] text-muted-foreground">
-              Order <b className="tnum">{order?.no_lab}</b> · {order?.nama_pasien}
-              {umur != null ? ` · ${umur} th` : ""}
-            </p>
-
-            {lainHariIni.length ? (
-              <div className="space-y-1.5 rounded border border-sky-200 bg-sky-50 p-2.5 text-[12px] text-sky-900">
-                <p className="font-semibold">Pasien sudah menandatangani persetujuan hari ini</p>
-                {lainHariIni.slice(0, 3).map((c) => (
-                  <div key={c.id} className="flex flex-wrap items-center justify-between gap-2">
-                    <span>
-                      {c.jenis_tindakan} · {formatJamMenit(c.waktu)} · {c.nama_penandatangan} (order{" "}
-                      <span className="tnum">{c.no_lab}</span>)
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 gap-1 bg-white"
-                      disabled={saving}
-                      onClick={() =>
-                        kirim(
-                          { sumber_consent_id: c.id },
-                          `Persetujuan ${formatJamMenit(c.waktu)} dipakai untuk order ini`
-                        )
-                      }
-                    >
-                      <Copy className="h-3 w-3" /> Gunakan persetujuan tadi (
-                      {formatJamMenit(c.waktu)})
-                    </Button>
-                  </div>
-                ))}
+          {penuh ? (
+            <div className="flex-1 overflow-y-auto p-4">
+              <div className={cn("mx-auto max-w-3xl space-y-4", putar && "rotate-180")}>
+                <p className="text-[15px]">
+                  Pasien: <b>{order?.nama_pasien}</b> ·{" "}
+                  <span className="tnum">{order?.no_lab}</span>
+                </p>
+                <Pernyataan paragraf={paragraf} besar />
+                {pad}
+                <p className="text-[14px]">
+                  Penandatangan: <b>{form.nama_penandatangan || "—"}</b> (
+                  {form.hubungan_dengan_pasien})
+                </p>
               </div>
-            ) : null}
-
-            {consent ? (
-              <p className="rounded border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[12px] text-amber-900">
-                Tersimpan: {consent.status === "menolak" ? "penolakan" : "persetujuan"}{" "}
-                {formatTanggalWaktu(consent.waktu)} oleh {consent.nama_penandatangan}. Mengubah
-                berarti menjelaskan ulang dan meminta tanda tangan ulang.
-              </p>
-            ) : null}
-
-            <Field label="Jenis tindakan" required>
-              <select
-                className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
-                value={form.jenis_tindakan_kode}
-                onChange={(e) => set("jenis_tindakan_kode", e.target.value)}
-              >
-                {JENIS_TINDAKAN.map((j) => (
-                  <option key={j.kode} value={j.kode}>
-                    {j.label}
-                    {perluOrder.has(j.kode) ? " — sesuai spesimen order" : ""}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {!infoTindakan(form.jenis_tindakan_kode).wajib_tertulis ? (
-              <p className="-mt-1 text-[11px] text-muted-foreground">
-                Spesimen yang ditampung sendiri tidak wajib persetujuan tertulis; formulir ini tetap
-                boleh diisi bila kebijakan lab memintanya.
-              </p>
-            ) : null}
-
-            <div>
-              <span className="mb-1 block text-[12px] font-semibold text-foreground">
-                Poin yang sudah dijelaskan ke pasien<span className="ml-0.5 text-red-600">*</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => set("poin", poinLengkap ? [] : POIN_PENJELASAN.map((p) => p.kode))}
-                className={cn(
-                  "mb-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded border px-3 py-2 text-[13px] font-semibold",
-                  poinLengkap
-                    ? "border-emerald-400 bg-emerald-50 text-emerald-800"
-                    : "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
-                )}
-              >
-                {poinLengkap
-                  ? "✓ Semua poin sudah dijelaskan"
-                  : "Semua poin sudah dijelaskan (tujuan, prosedur, risiko, hak menolak)"}
-              </button>
-              <div className="grid gap-1.5 sm:grid-cols-2">
-                {POIN_PENJELASAN.map((p) => (
-                  <label
-                    key={p.kode}
-                    className={cn(
-                      "flex cursor-pointer items-center gap-2 rounded border px-2.5 py-1.5 text-[12px]",
-                      form.poin.includes(p.kode)
-                        ? "border-teal-500 bg-teal-50 font-semibold"
-                        : "border-border"
-                    )}
-                  >
-                    <input
-                      type="checkbox"
-                      className="accent-teal-600"
-                      checked={form.poin.includes(p.kode)}
-                      onChange={() => togglePoin(p.kode)}
-                    />
-                    {p.label}
-                  </label>
-                ))}
-              </div>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Dijelaskan oleh <b>{user?.full_name || user?.email}</b> — nama petugas & waktu
-                tercatat otomatis.
-              </p>
             </div>
+          ) : (
+            <div className="flex-1 space-y-3 overflow-y-auto p-4">
+              <p className="rounded border border-border bg-muted px-2 py-1.5 text-[12px] text-muted-foreground">
+                Order <b className="tnum">{order?.no_lab}</b> · {order?.nama_pasien}
+                {umur != null ? ` · ${umur} th` : ""}
+              </p>
 
-            <div className="inline-flex overflow-hidden rounded border border-input">
-              {[
-                { v: "setuju", l: "Pasien setuju" },
-                { v: "menolak", l: "Pasien menolak" },
-              ].map((o) => (
-                <button
-                  key={o.v}
-                  type="button"
-                  onClick={() => set("status", o.v)}
-                  className={cn(
-                    "inline-flex items-center gap-1 px-3 py-1.5 text-[12px] font-semibold",
-                    form.status === o.v
-                      ? o.v === "menolak"
-                        ? "bg-red-600 text-white"
-                        : "bg-primary text-primary-foreground"
-                      : "bg-white"
-                  )}
-                >
-                  {o.v === "menolak" ? <Ban className="h-3.5 w-3.5" /> : null}
-                  {o.l}
-                </button>
-              ))}
-            </div>
+              {lainHariIni.length ? (
+                <div className="space-y-1.5 rounded border border-sky-200 bg-sky-50 p-2.5 text-[12px] text-sky-900">
+                  <p className="font-semibold">Pasien sudah menandatangani persetujuan hari ini</p>
+                  {lainHariIni.slice(0, 3).map((c) => {
+                    const cocok = persetujuanMencakup(c.jenis_tindakan_kode, specimens || []);
+                    return (
+                      <div key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                          {c.jenis_tindakan} · {formatJamMenit(c.waktu)} · {c.nama_penandatangan}{" "}
+                          (order <span className="tnum">{c.no_lab}</span>)
+                        </span>
+                        {cocok ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 gap-1 bg-white"
+                            disabled={saving}
+                            onClick={() =>
+                              kirim(
+                                { sumber_consent_id: c.id },
+                                `Persetujuan ${formatJamMenit(c.waktu)} dipakai untuk order ini`
+                              )
+                            }
+                          >
+                            <Copy className="h-3 w-3" /> Gunakan persetujuan tadi (
+                            {formatJamMenit(c.waktu)})
+                          </Button>
+                        ) : (
+                          <span className="text-[11px] text-sky-800">
+                            Tindakan berbeda dari order ini — isi persetujuan baru di bawah.
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
 
-            {menolak ? (
-              <Field label="Alasan penolakan" required>
-                <Input
-                  value={form.alasan_menolak}
-                  maxLength={300}
-                  placeholder="Contoh: takut jarum, ingin periksa di tempat lain"
-                  onChange={(e) => set("alasan_menolak", e.target.value)}
-                />
-              </Field>
-            ) : null}
+              {consent ? (
+                <p className="rounded border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[12px] text-amber-900">
+                  Tersimpan: {consent.status === "menolak" ? "penolakan" : "persetujuan"}{" "}
+                  {formatTanggalWaktu(consent.waktu)} oleh {consent.nama_penandatangan}. Mengubah
+                  berarti menjelaskan ulang dan meminta tanda tangan ulang.
+                </p>
+              ) : null}
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Hubungan dengan pasien" required>
+              <Field label="Jenis tindakan" required>
                 <select
                   className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
-                  value={form.hubungan_dengan_pasien}
-                  onChange={(e) => gantiHubungan(e.target.value)}
+                  value={form.jenis_tindakan_kode}
+                  onChange={(e) => set("jenis_tindakan_kode", e.target.value)}
                 >
-                  {HUBUNGAN.map((h) => (
-                    <option key={h} value={h}>
-                      {h}
+                  {JENIS_TINDAKAN.map((j) => (
+                    <option key={j.kode} value={j.kode}>
+                      {j.label}
+                      {perluOrder.has(j.kode) ? " — sesuai spesimen order" : ""}
                     </option>
                   ))}
                 </select>
               </Field>
-              <Field label="Nama penandatangan" required>
-                <Input
-                  value={form.nama_penandatangan}
-                  onChange={(e) => set("nama_penandatangan", e.target.value)}
-                />
-              </Field>
-              {wali ? (
-                <Field label="NIK / no. KTP penandatangan" required>
+              {!infoTindakan(form.jenis_tindakan_kode).wajib_tertulis ? (
+                <p className="-mt-1 text-[11px] text-muted-foreground">
+                  Spesimen yang ditampung sendiri tidak wajib persetujuan tertulis; formulir ini
+                  tetap boleh diisi bila kebijakan lab memintanya.
+                </p>
+              ) : null}
+
+              <div>
+                <span className="mb-1 block text-[12px] font-semibold text-foreground">
+                  Poin yang sudah dijelaskan ke pasien<span className="ml-0.5 text-red-600">*</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => set("poin", poinLengkap ? [] : POIN_PENJELASAN.map((p) => p.kode))}
+                  className={cn(
+                    "mb-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded border px-3 py-2 text-[13px] font-semibold",
+                    poinLengkap
+                      ? "border-emerald-400 bg-emerald-50 text-emerald-800"
+                      : "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
+                  )}
+                >
+                  {poinLengkap
+                    ? "✓ Semua poin sudah dijelaskan"
+                    : "Semua poin sudah dijelaskan (tujuan, prosedur, risiko, hak menolak)"}
+                </button>
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {POIN_PENJELASAN.map((p) => (
+                    <label
+                      key={p.kode}
+                      className={cn(
+                        "flex cursor-pointer items-center gap-2 rounded border px-2.5 py-1.5 text-[12px]",
+                        form.poin.includes(p.kode)
+                          ? "border-teal-500 bg-teal-50 font-semibold"
+                          : "border-border"
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        className="accent-teal-600"
+                        checked={form.poin.includes(p.kode)}
+                        onChange={() => togglePoin(p.kode)}
+                      />
+                      {p.label}
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Dijelaskan oleh <b>{user?.full_name || user?.email}</b> — nama petugas & waktu
+                  tercatat otomatis.
+                </p>
+              </div>
+
+              <div className="inline-flex overflow-hidden rounded border border-input">
+                {[
+                  { v: "setuju", l: "Pasien setuju" },
+                  { v: "menolak", l: "Pasien menolak" },
+                ].map((o) => (
+                  <button
+                    key={o.v}
+                    type="button"
+                    onClick={() => set("status", o.v)}
+                    className={cn(
+                      "inline-flex items-center gap-1 px-3 py-1.5 text-[12px] font-semibold",
+                      form.status === o.v
+                        ? o.v === "menolak"
+                          ? "bg-red-600 text-white"
+                          : "bg-primary text-primary-foreground"
+                        : "bg-white"
+                    )}
+                  >
+                    {o.v === "menolak" ? <Ban className="h-3.5 w-3.5" /> : null}
+                    {o.l}
+                  </button>
+                ))}
+              </div>
+
+              {menolak ? (
+                <Field label="Alasan penolakan" required>
                   <Input
-                    value={form.identitas_wali}
-                    maxLength={60}
-                    inputMode="numeric"
-                    onChange={(e) => set("identitas_wali", e.target.value)}
+                    value={form.alasan_menolak}
+                    maxLength={300}
+                    placeholder="Contoh: takut jarum, ingin periksa di tempat lain"
+                    onChange={(e) => set("alasan_menolak", e.target.value)}
                   />
                 </Field>
               ) : null}
-              <Field label="Saksi" required={wali}>
-                <Input value={form.saksi} onChange={(e) => set("saksi", e.target.value)} />
-              </Field>
-            </div>
-            {umur != null && umur < 18 ? (
-              <p className="-mt-1 text-[11px] text-amber-800">
-                Pasien berumur di bawah 18 tahun — persetujuan diberikan orang tua/wali.
-              </p>
-            ) : null}
 
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold text-foreground">
-                  Pernyataan yang dibaca pasien
-                </span>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Hubungan dengan pasien" required>
+                  <select
+                    className="h-9 w-full rounded border border-input bg-white px-2 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    value={form.hubungan_dengan_pasien}
+                    onChange={(e) => gantiHubungan(e.target.value)}
+                  >
+                    {HUBUNGAN.map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Nama penandatangan" required>
+                  <Input
+                    id="konsen-nama"
+                    value={form.nama_penandatangan}
+                    onChange={(e) => set("nama_penandatangan", e.target.value)}
+                  />
+                </Field>
+                {wali ? (
+                  <Field label="NIK / no. KTP penandatangan" required>
+                    <Input
+                      value={form.identitas_wali}
+                      maxLength={60}
+                      inputMode="numeric"
+                      onChange={(e) => set("identitas_wali", e.target.value)}
+                    />
+                  </Field>
+                ) : null}
+                <Field label="Saksi" required={wali}>
+                  <Input value={form.saksi} onChange={(e) => set("saksi", e.target.value)} />
+                </Field>
+              </div>
+              {umur != null && umur < 18 ? (
+                <p className="-mt-1 text-[11px] text-amber-800">
+                  Pasien berumur di bawah 18 tahun — persetujuan diberikan orang tua/wali.
+                </p>
+              ) : null}
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-semibold text-foreground">
+                    Pernyataan yang dibaca pasien
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 gap-1"
+                    onClick={() => ubahPenuh(true)}
+                  >
+                    <Maximize2 className="h-3 w-3" /> Layar penuh untuk pasien
+                  </Button>
+                </div>
+                <Pernyataan paragraf={paragraf} />
+              </div>
+
+              {pad}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-3">
+            {penuh ? (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1"
+                  onClick={() => setPutar((v) => !v)}
+                >
+                  <RotateCw className="h-3.5 w-3.5" />
+                  {putar ? "Kembalikan ke petugas" : "Putar menghadap pasien"}
+                </Button>
+                <Button size="sm" className="gap-1" onClick={() => ubahPenuh(false)}>
+                  <Minimize2 className="h-3.5 w-3.5" /> Selesai
+                </Button>
+              </>
+            ) : (
+              <>
+                {kurang.length ? (
+                  <span className="mr-auto text-[11px] text-muted-foreground">
+                    Belum lengkap: {kurang.join(", ")}
+                  </span>
+                ) : null}
+                <Button variant="outline" size="sm" onClick={() => mintaTutup(false)}>
+                  Batal
+                </Button>
                 <Button
                   size="sm"
-                  variant="outline"
-                  className="h-7 gap-1"
-                  onClick={() => ubahPenuh(true)}
+                  variant={menolak ? "destructive" : "default"}
+                  disabled={saving || kurang.length > 0}
+                  onClick={simpanForm}
                 >
-                  <Maximize2 className="h-3 w-3" /> Layar penuh untuk pasien
+                  {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  {menolak ? "Simpan penolakan" : "Simpan persetujuan"}
                 </Button>
-              </div>
-              <Pernyataan paragraf={paragraf} />
-            </div>
-
-            {pad}
+              </>
+            )}
           </div>
-        )}
-
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-3">
-          {penuh ? (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-1"
-                onClick={() => setPutar((v) => !v)}
-              >
-                <RotateCw className="h-3.5 w-3.5" />
-                {putar ? "Kembalikan ke petugas" : "Putar menghadap pasien"}
-              </Button>
-              <Button size="sm" className="gap-1" onClick={() => ubahPenuh(false)}>
-                <Minimize2 className="h-3.5 w-3.5" /> Selesai
-              </Button>
-            </>
-          ) : (
-            <>
-              {kurang.length ? (
-                <span className="mr-auto text-[11px] text-muted-foreground">
-                  Belum lengkap: {kurang.join(", ")}
-                </span>
-              ) : null}
-              <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-                Batal
-              </Button>
-              <Button
-                size="sm"
-                variant={menolak ? "destructive" : "default"}
-                disabled={saving || kurang.length > 0}
-                onClick={simpanForm}
-              >
-                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                {menolak ? "Simpan penolakan" : "Simpan persetujuan"}
-              </Button>
-            </>
-          )}
-        </div>
-      </SheetContent>
-    </Sheet>
+        </SheetContent>
+      </Sheet>
+      <AlertDialog open={tanyaTutup} onOpenChange={setTanyaTutup}>
+        <AlertDialogContent className="max-w-[400px]">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-[15px]">Buang isian persetujuan?</AlertDialogTitle>
+            <AlertDialogDescription className="text-[13px]">
+              {!ttd.kosong
+                ? "Tanda tangan dan centang penjelasan belum disimpan. Kalau ditutup sekarang, pasien harus menandatangani ulang."
+                : "Centang penjelasan belum disimpan. Kalau ditutup sekarang, isian itu hilang."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="text-[13px]">Lanjut mengisi</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-red-600 text-[13px] hover:bg-red-700"
+              onClick={() => {
+                setTanyaTutup(false);
+                onOpenChange(false);
+              }}
+            >
+              Buang isian
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

@@ -3,7 +3,12 @@
 // snapshot agar isi yang ditandatangani tetap dapat dibuktikan walau teks aplikasi berubah.
 import { auditedWrite } from "@/lib/lab.server";
 import { tanggalJakarta } from "@/lib/waktu";
-import { POIN_PENJELASAN, infoTindakan, teksPernyataan } from "@/lib/persetujuan";
+import {
+  POIN_PENJELASAN,
+  infoTindakan,
+  persetujuanMencakup,
+  teksPernyataan,
+} from "@/lib/persetujuan";
 
 function daftar(res) {
   return Array.isArray(res) ? res : res?.items || [];
@@ -59,6 +64,15 @@ export async function simpanPersetujuan(base44, data) {
     }
     if (tanggalJakarta(new Date(sumber.waktu)) !== tanggalJakarta(new Date())) {
       throw new Error("Persetujuan hanya dapat dipakai ulang pada kunjungan hari yang sama.");
+    }
+    const spesimen = daftar(
+      await svc.entities.Specimen.filter({ order_id: order.id }, { limit: 200 })
+    );
+    if (!persetujuanMencakup(sumber.jenis_tindakan_kode, spesimen)) {
+      throw new Error(
+        `Persetujuan sumber untuk "${sumber.jenis_tindakan || "tindakan lain"}" tidak mencakup ` +
+          "tindakan order ini. Isi persetujuan baru."
+      );
     }
     isi = {
       status: "setuju",

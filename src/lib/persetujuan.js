@@ -91,6 +91,19 @@ export function tindakanOrder(specimens) {
   return JENIS_TINDAKAN.filter((j) => set.has(j.kode)).map((j) => j.kode);
 }
 
+/**
+ * Apakah persetujuan untuk tindakan `kodeSumber` mencakup semua tindakan invasif order ini
+ * (dipakai saat memakai ulang persetujuan order lain pada kunjungan yang sama).
+ * Order tanpa spesimen tidak dapat memakai ulang: tindakannya belum diketahui.
+ */
+export function persetujuanMencakup(kodeSumber, specimens) {
+  const kode = tindakanOrder(specimens);
+  if (!kode.length || !kodeSumber) return false;
+  const invasif = kode.filter((k) => infoTindakan(k).wajib_tertulis);
+  if (!invasif.length) return true;
+  return invasif.every((k) => k === kodeSumber);
+}
+
 /** Persetujuan tertulis wajib bila ada satu saja tindakan invasif (bukan penampungan mandiri). */
 export function persetujuanWajib(specimens) {
   const kode = tindakanOrder(specimens);
