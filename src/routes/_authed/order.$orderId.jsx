@@ -38,6 +38,7 @@ import { daftarDokter } from "@/lib/dokter";
 import { HasilPanel } from "@/components/hasil/HasilPanel";
 import { ConsentForm } from "@/components/order/ConsentForm";
 import { ConsentPrint } from "@/components/order/ConsentPrint";
+import { bolehCetakPermintaan, useCetakPermintaan } from "@/components/order/useCetakPermintaan";
 import { LabelPrint } from "@/components/order/LabelPrint";
 import { CetakHasilDialog } from "@/components/order/CetakHasilDialog";
 import { SuratDialog } from "@/components/order/SuratDialog";
@@ -159,6 +160,7 @@ function OrderDetail() {
   const [dokter, setDokter] = useState([]);
   const [tabAktif, setTabAktif] = useState("pemeriksaan");
   const sudahBuka = useRef(false);
+  const permintaan = useCetakPermintaan(orderId);
 
   useEffect(() => {
     daftarDokter()
@@ -356,6 +358,7 @@ function OrderDetail() {
   const bolehSementara = !bolehCetak && !!order.hasil_sebagian;
   const jenisSurat = jenisSuratTersedia(items, testSurat);
   const daftarLabel = spesimenBerlabel(specimens);
+  const bisaPermintaan = bolehCetakPermintaan(order, items);
   const sudahTerkirim =
     submission && !["sebagian", "gagal"].includes(submission.status);
   const labelKirim = sudahTerkirim
@@ -458,6 +461,20 @@ function OrderDetail() {
         <div className="flex flex-wrap items-center gap-2">
           {renderAksiUtama()}
 
+          {bisaPermintaan &&
+          ["terdaftar", "menunggu_bayar", "sampling"].includes(order.status) ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 rounded-lg border-sky-300 bg-sky-50/70 text-[12px] font-semibold text-sky-800 hover:bg-sky-100"
+              disabled={permintaan.sibuk || !!cetakLabel}
+              onClick={permintaan.cetak}
+            >
+              <Printer className="h-3.5 w-3.5" />
+              Cetak permintaan
+            </Button>
+          ) : null}
+
           {bolehSerah && order.status === "selesai" ? (
             <Button
               variant="outline"
@@ -486,6 +503,14 @@ function OrderDetail() {
               <DropdownMenuLabel className="px-2 py-1 text-[11px] text-muted-foreground">
                 Dokumen Order
               </DropdownMenuLabel>
+              <DropdownMenuItem
+                disabled={!bisaPermintaan || permintaan.sibuk || !!cetakLabel}
+                className="cursor-pointer rounded-lg text-[12.5px]"
+                onSelect={() => permintaan.cetak()}
+              >
+                <FileText className="mr-2 h-3.5 w-3.5 text-slate-500" />
+                Cetak permintaan pemeriksaan
+              </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={!bolehCetak && !bolehSementara}
                 className="cursor-pointer rounded-lg text-[12.5px]"
@@ -914,6 +939,8 @@ function OrderDetail() {
           semua={specimens}
         />
       </PrintArea>
+
+      {permintaan.area}
 
       <PrintArea
         aktif={cetakKonsen}
