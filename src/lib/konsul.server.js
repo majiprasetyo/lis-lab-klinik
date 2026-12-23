@@ -122,7 +122,8 @@ export async function simpanKonsul(base44, data) {
       }),
       bagian,
       jumlah_tes: semua.length,
-      // Pendaftaran mencetak label otomatis saat membuka order ini.
+      // Pendaftaran mencetak label & formulir permintaan otomatis saat membuka order ini.
+      permintaan_perlu_cetak: true,
       ...(perluSpesimen.length ? { label_perlu_cetak: true } : {}),
     },
   });
@@ -183,7 +184,7 @@ export async function kembalikanKeKonsul(base44, { order_id }) {
   });
   return { ok: true };
 }
-/** Label hasil konsultasi sudah dicetak pendaftaran — tanda dihapus (bukan data klinis). */
+/** Label & permintaan hasil konsultasi sudah dicetak pendaftaran — tanda dihapus (bukan data klinis). */
 export async function tandaiLabelDicetak(base44, { order_id }) {
   const me = await base44.auth.me();
   if (!canRegister(me)) {
@@ -191,7 +192,10 @@ export async function tandaiLabelDicetak(base44, { order_id }) {
   }
   const svc = base44.asServiceRole;
   const order = await svc.entities.Order.get(order_id).catch(() => null);
-  if (!order?.label_perlu_cetak) return { ok: true };
-  await svc.entities.Order.update(order_id, { label_perlu_cetak: false });
+  if (!order?.label_perlu_cetak && !order?.permintaan_perlu_cetak) return { ok: true };
+  await svc.entities.Order.update(order_id, {
+    label_perlu_cetak: false,
+    permintaan_perlu_cetak: false,
+  });
   return { ok: true };
 }
