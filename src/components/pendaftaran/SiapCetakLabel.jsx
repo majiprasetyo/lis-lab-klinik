@@ -5,8 +5,8 @@ import { daftarAktif } from "@/lib/lab-api";
 import { mulaiPollingTerlihat } from "@/lib/polling";
 
 /**
- * Order hasil konsultasi dokter yang labelnya belum dicetak. Membuka order langsung
- * mencetak label (halaman order), lalu order hilang dari daftar ini.
+ * Order hasil konsultasi dokter yang label/permintaannya belum dicetak. Membuka order
+ * langsung mencetak label lalu formulir permintaan (halaman order), lalu order hilang dari daftar ini.
  */
 export function SiapCetakLabel() {
   const [rows, setRows] = useState([]);
@@ -16,7 +16,7 @@ export function SiapCetakLabel() {
     async function muat() {
       const r = await daftarAktif(
         "Order",
-        { label_perlu_cetak: true },
+        { $or: [{ label_perlu_cetak: true }, { permintaan_perlu_cetak: true }] },
         { sort: "-updated_date", limit: 20 }
       ).catch(() => []);
       if (!batal) setRows(r.filter((o) => o.status !== "batal"));
@@ -33,7 +33,7 @@ export function SiapCetakLabel() {
     <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-violet-300 bg-violet-50 px-3 py-2">
       <Printer className="h-4 w-4 text-violet-700" />
       <span className="text-[13px] font-semibold text-violet-900">
-        Konsultasi dokter selesai — klik untuk cetak label:
+        Konsultasi dokter selesai — klik untuk cetak label & permintaan:
       </span>
       {rows.map((o) => (
         <Link

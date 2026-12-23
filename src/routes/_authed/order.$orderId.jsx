@@ -260,11 +260,16 @@ function OrderDetail() {
     };
   }, [consent?.tanda_tangan]);
 
-  // Baru disimpan dari pendaftaran: label langsung dicetak sekali tanpa klik tambahan.
+  // Baru disimpan dari pendaftaran: label lalu formulir permintaan langsung dicetak sekali
+  // tanpa klik tambahan.
   const sudahCetakOtomatis = useRef(false);
+  const [antrePermintaan, setAntrePermintaan] = useState(false);
   useEffect(() => {
-    // Hasil konsultasi dokter: pendaftaran yang membuka order langsung mencetak label.
-    const dariKonsul = !!order?.label_perlu_cetak && boleh;
+    // Hasil konsultasi dokter: pendaftaran yang membuka order langsung mencetaknya.
+    const dariKonsul =
+      boleh &&
+      order?.status !== "menunggu_konsul" &&
+      !!(order?.label_perlu_cetak || order?.permintaan_perlu_cetak);
     if (
       (!label && !dariKonsul) ||
       sudahCetakOtomatis.current ||
@@ -272,16 +277,28 @@ function OrderDetail() {
       !order
     )
       return;
-    const daftar = spesimenBerlabel(specimens);
-    if (!daftar.length) return;
+    // Konsultasi yang hanya menambah tes pada tabung lama tidak mencetak ulang labelnya.
+    const daftar =
+      label || order.label_perlu_cetak ? spesimenBerlabel(specimens) : [];
+    const adaPermintaan = bolehCetakPermintaan(order, items);
+    if (!daftar.length && !adaPermintaan) return;
     sudahCetakOtomatis.current = true;
-    setCetakLabel(daftar);
+    if (daftar.length) setCetakLabel(daftar);
+    setAntrePermintaan(adaPermintaan);
     // Hapus tanda dari URL agar muat ulang halaman tidak mencetak lagi.
     if (label)
       navigate({ search: (p) => ({ ...p, label: undefined }), replace: true });
     if (dariKonsul)
       tandaiLabel({ data: { order_id: order.id } }).catch(() => {});
-  }, [label, loading, order, specimens, navigate, boleh, tandaiLabel]);
+  }, [label, loading, order, items, specimens, navigate, boleh, tandaiLabel]);
+
+  // Satu dokumen dalam satu waktu: permintaan menunggu cetak label selesai.
+  const cetakPermintaan = permintaan.cetak;
+  useEffect(() => {
+    if (!antrePermintaan || cetakLabel) return;
+    setAntrePermintaan(false);
+    cetakPermintaan();
+  }, [antrePermintaan, cetakLabel, cetakPermintaan]);
 
   useEffect(() => {
     if (konsen && order && !sudahBuka.current) {

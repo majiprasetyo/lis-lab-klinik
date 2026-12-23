@@ -317,6 +317,10 @@
       "type": "boolean",
       "title": "Label spesimen belum dicetak (hasil konsultasi dokter)"
     },
+    "permintaan_perlu_cetak": {
+      "type": "boolean",
+      "title": "Formulir permintaan belum dicetak (hasil konsultasi dokter)"
+    },
     "waktu_konsul": {
       "type": "string",
       "format": "date-time",
