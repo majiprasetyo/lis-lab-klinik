@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Printer } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Panel } from "@/components/common/Panel";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { OrderInfoCards } from "@/components/order/OrderInfoCards";
 import { SuratPengantarCard } from "@/components/order/SuratPengantarCard";
+import { bolehCetakPermintaan, useCetakPermintaan } from "@/components/order/useCetakPermintaan";
+import { Button } from "@/components/ui/button";
 import { FormKonsul } from "@/components/konsul/FormKonsul";
 import { BatalKonsulDialog } from "@/components/konsul/BatalKonsulDialog";
 import { base44 } from "@/api/base44Client";
@@ -31,6 +33,8 @@ function KonsulDetail() {
   const [tests, setTests] = useState([]);
   const [paket, setPaket] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [terkirim, setTerkirim] = useState(false);
+  const permintaan = useCetakPermintaan(orderId);
 
   const muat = useCallback(async () => {
     setLoading(true);
@@ -115,7 +119,11 @@ function KonsulDetail() {
               itemsLama={items}
               tests={tests}
               paket={paket}
-              onSelesai={() => navigate({ to: "/konsul" })}
+              onSelesai={() => {
+                setTerkirim(true);
+                window.scrollTo(0, 0);
+                muat();
+              }}
             />
           </Panel>
           <div className="rounded border border-border bg-card p-3">
@@ -134,16 +142,34 @@ function KonsulDetail() {
           </div>
         </div>
       ) : (
-        <p className="mt-3 rounded border border-dashed border-border px-3 py-4 text-[13px] text-muted-foreground">
-          Order ini sudah tidak menunggu konsultasi.{" "}
-          <Link
-            to="/order/$orderId"
-            params={{ orderId: order.id }}
-            className="font-semibold text-primary hover:underline"
-          >
-            Buka detail order
-          </Link>
-        </p>
+        <div className="mt-3 rounded border border-dashed border-border px-3 py-4 text-[13px] text-muted-foreground">
+          <p>
+            {terkirim
+              ? `Konsultasi tersimpan dan dikirim ke pendaftaran · ${items.length} pemeriksaan.`
+              : "Order ini sudah tidak menunggu konsultasi."}{" "}
+            {terkirim ? null : (
+              <Link
+                to="/order/$orderId"
+                params={{ orderId: order.id }}
+                className="font-semibold text-primary hover:underline"
+              >
+                Buka detail order
+              </Link>
+            )}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {bolehCetakPermintaan(order, items) ? (
+              <Button size="sm" disabled={permintaan.sibuk} onClick={permintaan.cetak}>
+                <Printer className="h-3.5 w-3.5" />
+                Cetak permintaan pemeriksaan
+              </Button>
+            ) : null}
+            <Button size="sm" variant="outline" onClick={() => navigate({ to: "/konsul" })}>
+              Kembali ke antrean konsultasi
+            </Button>
+          </div>
+          {permintaan.area}
+        </div>
       )}
     </div>
   );
