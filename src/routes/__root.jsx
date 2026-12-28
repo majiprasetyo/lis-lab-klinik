@@ -1,4 +1,5 @@
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
+import { SKRIP_PEMULIHAN } from "@/components/common/LayarMemuat";
 import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
 import { NotFound } from "@/components/NotFound";
 import { Toaster } from "@/components/ui/sonner";
@@ -18,6 +19,7 @@ export const Route = createRootRoute({
           "Laboratory Information System UPTD Laboratorium Kesehatan Kabupaten Purwakarta — master pemeriksaan, nilai rujukan dan nilai kritis sesuai standar akreditasi laboratorium kesehatan.",
       },
     ],
+    scripts: [{ children: SKRIP_PEMULIHAN }],
     // No icon link: the platform adds the app's logo when serving.
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },

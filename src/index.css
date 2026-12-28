@@ -62,3 +62,13 @@
     font-variant-numeric: tabular-nums;
   }
 }
+/* Bantuan di layar memuat (LayarMemuat.jsx): muncul setelah 10 detik tanpa JavaScript. */
+.bantuan-memuat {
+  visibility: hidden;
+  animation: tampilkan-bantuan 0s linear 10s forwards;
+}
+@keyframes tampilkan-bantuan {
+  to {
+    visibility: visible;
+  }
+}

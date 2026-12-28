@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { LayarMemuat } from "@/components/common/LayarMemuat";
 import { KeyRound, Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
@@ -10,6 +11,7 @@ import { safeReturnTo } from "@/lib/authReturnTo";
 
 export const Route = createFileRoute("/ganti-password")({
   ssr: false,
+  pendingComponent: LayarMemuat,
   component: GantiPasswordPage,
   head: () => ({ meta: [{ title: "Ganti password · LIS Labkes Purwakarta" }] }),
 });

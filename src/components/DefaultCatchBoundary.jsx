@@ -1,18 +1,20 @@
-import { ErrorComponent, Link, rootRouteId, useMatch, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 
 export function DefaultCatchBoundary({ error }) {
   const router = useRouter();
-  const isRoot = useMatch({ strict: false, select: (state) => state.id === rootRouteId });
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col items-center gap-4 py-24">
-      <ErrorComponent error={error} />
+    <div role="alert" className="mx-auto flex max-w-xl flex-col items-center gap-3 px-6 py-24 text-center">
+      <h1 className="text-[18px] font-bold">Halaman gagal dibuka</h1>
+      <p className="break-words text-[13px] text-muted-foreground">
+        {error?.message || "Terjadi kesalahan yang tidak dikenal."}
+      </p>
       <div className="flex gap-2">
-        <Button variant="outline" onClick={() => router.invalidate()}>
-          Try again
+        <Button onClick={() => router.invalidate()}>Coba lagi</Button>
+        <Button variant="outline" asChild>
+          <a href="/">Ke Beranda</a>
         </Button>
-        <Button asChild>{isRoot ? <Link to="/">Home</Link> : <Link to="/" onClick={(e) => { e.preventDefault(); window.history.back(); }}>Go back</Link>}</Button>
       </div>
     </div>
   );
