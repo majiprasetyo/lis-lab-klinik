@@ -43,18 +43,24 @@ function apiError(status, payload, fallback) {
   return Object.assign(new Error(message), { status, data: payload, response: { status, data: payload } });
 }
 
-async function call(path, { method = "POST", body, form } = {}) {
+async function call(path, { method = "POST", body, form, batasMs } = {}) {
   const token = getAccessToken();
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
   let res;
+  let text;
   try {
-    res = await fetch(path, { method, headers, body: form ?? (body === undefined ? undefined : JSON.stringify(body)) });
+    res = await fetch(path, {
+      method,
+      headers,
+      body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
+      signal: batasMs ? AbortSignal.timeout(batasMs) : undefined,
+    });
+    text = await res.text();
   } catch (e) {
     throw Object.assign(new Error("Tidak dapat terhubung ke server. Periksa koneksi jaringan."), { status: 0, cause: e });
   }
-  const text = await res.text();
   let payload = null;
   try {
     payload = text ? JSON.parse(text) : null;
@@ -86,7 +92,16 @@ export function createClient() {
 
   const auth = {
     hasToken: () => !!getAccessToken(),
-    me: () => call("/api/_platform/auth/me", { method: "GET" }),
+    // Seluruh aplikasi menunggu jawaban ini: beri batas waktu dan coba sekali lagi (koneksi lama yang mati).
+    async me() {
+      const minta = () => call("/api/_platform/auth/me", { method: "GET", batasMs: 8000 });
+      try {
+        return await minta();
+      } catch (e) {
+        if (e.status !== 0) throw e;
+        return minta();
+      }
+    },
     setToken(token, save = true) {
       if (token && save) saveToken(token);
     },

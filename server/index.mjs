@@ -70,6 +70,10 @@ async function handle(request, env) {
     (request.method === "GET" || request.method === "HEAD" ? staticFile(url.pathname) : null) ??
     (await app.fetch(request));
   try {
+    // Halaman selalu ditanyakan ulang ke server, agar tidak menunjuk berkas versi lama yang sudah dihapus.
+    if (res.headers.get("content-type")?.startsWith("text/html") && !res.headers.has("cache-control")) {
+      res.headers.set("cache-control", "no-cache");
+    }
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!res.headers.has(k)) res.headers.set(k, v);
   } catch {
     /* header respons tidak bisa diubah (mis. Response.redirect) */

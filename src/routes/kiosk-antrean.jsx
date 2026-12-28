@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { LayarMemuat } from "@/components/common/LayarMemuat";
 import { Loader2, Printer, Ticket } from "lucide-react";
 import { PrintArea } from "@/components/common/PrintArea";
 import { ambilNomorAntreanFn } from "@/lib/server-fns";
@@ -10,6 +11,7 @@ import { formatTanggal, formatJam } from "@/lib/format";
 // dengan alamat /kiosk-antrean?kunci=<ANTREAN_KUNCI_PERANGKAT>. Lebar kertas thermal: ?kertas=58 atau 80.
 export const Route = createFileRoute("/kiosk-antrean")({
   ssr: false,
+  pendingComponent: LayarMemuat,
   component: KioskAntrean,
   head: () => ({ meta: [{ title: "Ambil Nomor Antrean · Labkes Purwakarta" }] }),
 });

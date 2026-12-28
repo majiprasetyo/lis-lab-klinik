@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { LayarMemuat } from "@/components/common/LayarMemuat";
 import { Volume2, VolumeX } from "lucide-react";
 import { layarAntreanFn } from "@/lib/server-fns";
 import { buatPengumum, kunciPerangkat } from "@/lib/antrean";
@@ -9,6 +10,7 @@ import { TZ } from "@/lib/waktu";
 // sekali dengan alamat /layar-antrean?kunci=<ANTREAN_KUNCI_PERANGKAT>.
 export const Route = createFileRoute("/layar-antrean")({
   ssr: false,
+  pendingComponent: LayarMemuat,
   component: LayarAntrean,
   head: () => ({ meta: [{ title: "Layar Antrean · Labkes Purwakarta" }] }),
 });
