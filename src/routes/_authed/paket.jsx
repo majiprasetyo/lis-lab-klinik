@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { BookOpen, Plus } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/data/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { KatalogPaketDialog } from "@/components/master/KatalogPaketDialog";
 import { PaketSheet } from "@/components/master/PaketSheet";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
@@ -26,6 +27,7 @@ function PaketPage() {
   const [q, setQ] = useState("");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [katalogOpen, setKatalogOpen] = useState(false);
 
   const muat = useCallback(async () => {
     setLoading(true);
@@ -148,17 +150,28 @@ function PaketPage() {
         description="Kelompok pemeriksaan (mis. paket hematologi lengkap) beserta tarif dan komponennya"
         actions={
           boleh ? (
-            <Button
-              size="sm"
-              className="h-8 gap-1.5 text-[12px]"
-              onClick={() => {
-                setEditing(null);
-                setSheetOpen(true);
-              }}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Tambah paket
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 text-[12px]"
+                onClick={() => setKatalogOpen(true)}
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                Pasang katalog MCU
+              </Button>
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 text-[12px]"
+                onClick={() => {
+                  setEditing(null);
+                  setSheetOpen(true);
+                }}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Tambah paket
+              </Button>
+            </div>
           ) : null
         }
       />
@@ -184,6 +197,7 @@ function PaketPage() {
         emptyText="Tambahkan paket dari master e-Labkesda beserta pemeriksaan di dalamnya."
       />
 
+      <KatalogPaketDialog open={katalogOpen} onOpenChange={setKatalogOpen} onSaved={muat} />
       <PaketSheet
         open={sheetOpen}
         onOpenChange={setSheetOpen}

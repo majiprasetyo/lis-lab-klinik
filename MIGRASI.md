@@ -234,3 +234,10 @@ e-Labkesda berurutan tanggal, lengkap dengan anamnesis, diagnosis, dan hasil.
   disamakan ke sel/µL hanya di grafik; tabel menampilkan nilai seperti tertulis di sumbernya.
 - **Cetak / PDF** mencetak kunjungan pada tahun yang dipilih.
 - Akses: admin, pendaftaran, analis, validator, mutu, pimpinan, dokter. Kasir tidak bisa membuka.
+
+## Paket katalog MCU & skrining
+
+Paket Pemeriksaan → **Pasang katalog MCU** (admin/mutu) menampilkan pratinjau 11 paket dari Katalog Labkes, lalu
+membuat yang belum ada. Harga usulan = jumlah tarif tes/paket yang berlaku sekarang di LIS (bukan harga katalog cetak)
+dan bisa diubah sebelum dipasang. Paket dan tarif yang sudah ada tidak diubah; paket yang tesnya belum lengkap di master
+dilewati. Isi paket ada di `src/lib/katalog-paket.js`.

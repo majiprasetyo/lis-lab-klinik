@@ -16,6 +16,7 @@ import {
 /** Ikon untuk nama bagian/kategori pemeriksaan (cocok sebagian, tanpa peka huruf). */
 export function ikonBagian(nama) {
   const n = String(nama || "").toLowerCase();
+  if (/^(mcu|skrining)/.test(n)) return Stethoscope;
   if (/hemato|darah/.test(n)) return Droplet;
   if (/kimia/.test(n)) return FlaskConical;
   if (/imuno|sero/.test(n)) return Shield;
