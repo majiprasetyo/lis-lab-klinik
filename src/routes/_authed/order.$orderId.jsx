@@ -35,6 +35,7 @@ import { SpecimenPanel } from "@/components/order/SpecimenPanel";
 import { OrderTimeline } from "@/components/order/OrderTimeline";
 import { DokterPjBar } from "@/components/order/DokterPjBar";
 import { daftarDokter } from "@/lib/dokter";
+import { RiwayatLama } from "@/components/pasien/RiwayatLama";
 import { HasilPanel } from "@/components/hasil/HasilPanel";
 import { ConsentForm } from "@/components/order/ConsentForm";
 import { ConsentPrint } from "@/components/order/ConsentPrint";
@@ -715,6 +716,7 @@ function OrderDetail() {
           </Panel>
 
           <HasilPanel orderId={order.id} onChanged={muat} />
+          <RiwayatLama patientId={order.patient_id} ringkas />
         </TabsContent>
 
         <TabsContent value="klinis" className="mt-0 space-y-3">

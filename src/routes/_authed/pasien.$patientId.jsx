@@ -7,6 +7,7 @@ import { ArrowLeft, Loader2, Pencil, Search } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { PatientSheet } from "@/components/pasien/PatientSheet";
 import { RiwayatOrder } from "@/components/pasien/RiwayatOrder";
+import { RiwayatLama } from "@/components/pasien/RiwayatLama";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
@@ -181,6 +182,7 @@ function PasienDetail() {
             <span className="text-[11px] text-muted-foreground">{orders.length} order</span>
           </div>
           <RiwayatOrder orders={orders} loading={false} />
+          <RiwayatLama patientId={pasien.id} className="mt-4" />
         </div>
       </div>
 

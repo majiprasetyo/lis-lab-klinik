@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowLeft, ArrowRight } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { FormHasilOrder } from "@/components/hasil/FormHasilOrder";
+import { RiwayatLama } from "@/components/pasien/RiwayatLama";
 import { bacaAntreanWorklist, posisiAntreanWorklist } from "@/lib/worklist";
 import { daftarAktif } from "@/lib/lab-api";
 
@@ -123,6 +124,8 @@ function WorklistOrderPage() {
       />
 
       <PeringatanBelumSampling orderId={orderId} />
+
+      <RiwayatLama orderId={orderId} ringkas className="mb-3" />
 
       <FormHasilOrder
         orderId={orderId}

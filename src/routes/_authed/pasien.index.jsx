@@ -6,6 +6,7 @@ import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/data/DataTable";
 import { PatientSheet } from "@/components/pasien/PatientSheet";
+import { ImporRiwayatDialog } from "@/components/pasien/ImporRiwayatDialog";
 import { SeragamkanDialog } from "@/components/pasien/SeragamkanDialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
@@ -129,6 +130,7 @@ function PasienPage() {
         actions={
           boleh || isAdmin(user) ? (
             <div className="flex items-center gap-2">
+              {isAdmin(user) ? <ImporRiwayatDialog onDone={() => muat()} /> : null}
               {isAdmin(user) ? <SeragamkanDialog onDone={muat} /> : null}
               {boleh ? (
                 <Button

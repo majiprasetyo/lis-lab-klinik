@@ -172,3 +172,11 @@ export function canLihatFasilitas(user) {
     ["pendaftaran", "analis", "validator", "mutu", "pimpinan"].includes(user?.lab_role)
   );
 }
+
+/** Riwayat pemeriksaan dari aplikasi sebelumnya (selaras aturan baca RiwayatLama). */
+export function canLihatRiwayatLama(user) {
+  return (
+    isAdmin(user) ||
+    ["pendaftaran", "analis", "validator", "mutu", "pimpinan", "dokter"].includes(user?.lab_role)
+  );
+}
