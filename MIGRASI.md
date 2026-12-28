@@ -238,5 +238,6 @@ e-Labkesda berurutan tanggal, lengkap dengan anamnesis, diagnosis, dan hasil.
 ## Paket katalog MCU & skrining
 
 Paket Pemeriksaan → **Pasang katalog MCU** (admin/mutu) menampilkan pratinjau 11 paket dari Katalog Labkes, lalu
-membuat yang belum ada. Paket dan tarif yang sudah ada tidak diubah; paket yang tesnya belum lengkap di master
-dilewati. Isi dan harga katalog ada di `src/lib/katalog-paket.js`.
+membuat yang belum ada. Harga usulan = jumlah tarif tes/paket yang berlaku sekarang di LIS (bukan harga katalog cetak)
+dan bisa diubah sebelum dipasang. Paket dan tarif yang sudah ada tidak diubah; paket yang tesnya belum lengkap di master
+dilewati. Isi paket ada di `src/lib/katalog-paket.js`.

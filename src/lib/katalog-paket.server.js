@@ -36,28 +36,32 @@ async function susun(svc) {
     const kode = new Set();
     const buatTes = [];
     const kurang = [];
+    const tanpaTarif = [];
     let jumlah = 0;
     for (const x of def.isi) {
       const label = [].concat(x.nama)[0];
       const r = cari(x.paket ? pakets : tesAktif, x.paket || x.tes, x.nama);
       if (r) {
         jumlah += Number(r.tarif) || 0;
+        if (!(Number(r.tarif) > 0)) tanpaTarif.push(label);
         const isi = x.paket ? r.test_kode || [] : [r.kode];
         const hilang = isi.filter((k) => !kodeAda.has(k));
         if (!isi.length || hilang.length) kurang.push([label, ...hilang].join(" "));
         isi.forEach((k) => kode.add(k));
       } else if (TES_PENUNJANG[x.tes]) {
         buatTes.push(x.tes);
+        tanpaTarif.push(label);
         kode.add(x.tes);
       } else kurang.push(label);
     }
     return {
       kode: def.kode,
       nama: def.nama,
-      tarif: def.tarif,
       isi: def.isi.map((x) => [].concat(x.nama)[0]),
       test_kode: [...kode],
+      // Harga usulan = jumlah tarif paket/tes penyusunnya yang berlaku sekarang di LIS.
       jumlah_satuan: jumlah,
+      tanpa_tarif: tanpaTarif,
       buat_tes: buatTes,
       kurang,
       status: ada ? "ada" : kurang.length ? "kurang" : "baru",
@@ -66,7 +70,7 @@ async function susun(svc) {
   });
 }
 
-export async function katalogPaket(base44, { simpan }) {
+export async function katalogPaket(base44, { simpan, tarif = {} }) {
   const me = await base44.auth.me();
   if (!bolehTulis(me, "Paket") || !bolehTulis(me, "Test")) {
     throw Object.assign(new Error("Hanya admin atau mutu yang boleh memasang katalog paket"), {
@@ -77,7 +81,9 @@ export async function katalogPaket(base44, { simpan }) {
   if (!simpan) return { paket: await susun(svc), dibuat: 0 };
 
   return denganKunci("Paket:katalog", async () => {
-    const baru = (await susun(svc)).filter((p) => p.status === "baru");
+    const baru = (await susun(svc)).filter(
+      (p) => p.status === "baru" && tarif[p.kode] > 0
+    );
     for (const kode of new Set(baru.flatMap((p) => p.buat_tes))) {
       await auditedWrite(base44, {
         tabel: "Test",
@@ -107,7 +113,7 @@ export async function katalogPaket(base44, { simpan }) {
           nama_dasar_paket: p.nama,
           bagian: "Pemeriksaan Umum",
           grup_paket: GRUP_KATALOG,
-          tarif: p.tarif,
+          tarif: tarif[p.kode],
           test_kode: p.test_kode,
           aktif: true,
         },

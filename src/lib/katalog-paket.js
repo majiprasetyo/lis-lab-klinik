@@ -1,4 +1,5 @@
 // Paket MCU & skrining dari Katalog Labkes Purwakarta (lihat katalog-paket.server.js).
+// Harga tidak disimpan di sini: katalog cetak memakai tarif lama, jadi harga dihitung dari tarif LIS sekarang.
 // `isi` menunjuk paket (PK-…) atau tes yang sudah ada di master; nama dipakai bila kodenya berbeda.
 
 export const GRUP_KATALOG = "MCU & Skrining";
@@ -31,7 +32,6 @@ export const KATALOG_PAKET = [
   {
     kode: "MCU-DASAR",
     nama: "MCU Dasar",
-    tarif: 197500,
     isi: [
       paket("PK-DR", "Darah Rutin"),
       GOLDA,
@@ -44,13 +44,11 @@ export const KATALOG_PAKET = [
   {
     kode: "MCU-STANDAR",
     nama: "MCU Standar",
-    tarif: 387500,
     isi: [DARAH_LENGKAP, GDP, ...LEMAK, ...GINJAL, ...HATI, URIN],
   },
   {
     kode: "MCU-LENGKAP",
     nama: "MCU Lengkap",
-    tarif: 845000,
     isi: [
       DARAH_LENGKAP,
       GOLDA,
@@ -70,39 +68,33 @@ export const KATALOG_PAKET = [
   {
     kode: "SKR-DBD",
     nama: "Skrining Demam Berdarah",
-    tarif: 230500,
     isi: [DARAH_LENGKAP, paket("PK-DEN", "Anti-Dengue IgG/IgM/NS1")],
   },
   {
     kode: "SKR-TIFOID",
     nama: "Skrining Tifoid/Tipes",
-    tarif: 110000,
     isi: [DARAH_LENGKAP, paket("PK-WIDAL", "Widal")],
   },
   {
     kode: "SKR-GINJAL",
     nama: "Skrining Ginjal Sehat",
-    tarif: 135000,
     isi: [...GINJAL, URIN, tes("EGFR", "eGFR")],
   },
-  { kode: "SKR-HEPAR", nama: "Skrining Hepar Sehat", tarif: 55000, isi: HATI },
+  { kode: "SKR-HEPAR", nama: "Skrining Hepar Sehat", isi: HATI },
   {
     kode: "SKR-ART",
     nama: "Skrining Asisten Rumah Tangga (ART)",
-    tarif: 112000,
     isi: [HBSAG, tes("HCG", "Tes Kehamilan (HCG urin)", "Tes Kehamilan"), URIN],
   },
-  { kode: "SKR-LEMAK", nama: "Skrining Lemak Darah", tarif: 125000, isi: LEMAK },
+  { kode: "SKR-LEMAK", nama: "Skrining Lemak Darah", isi: LEMAK },
   {
     kode: "SKR-GULA",
     nama: "Skrining Penyakit Gula",
-    tarif: 180000,
     isi: [GDP, tes("G2PP", "Glukosa 2 JPP", "Gula Darah 2 JPP"), HBA1C],
   },
   {
     kode: "SKR-BUMIL",
     nama: "Skrining Bumil",
-    tarif: 290000,
     isi: [DARAH_LENGKAP, URIN, HBSAG, HIV, SIFILIS],
   },
 ];

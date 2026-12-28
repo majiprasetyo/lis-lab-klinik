@@ -377,7 +377,12 @@ export const simpanLoincMassalFn = createServerFn({ method: "POST" })
 /** Paket MCU & skrining dari katalog Labkes: pratinjau (simpan=false) atau pasang. */
 export const katalogPaketFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ simpan: z.boolean() }))
+  .validator(
+    z.object({
+      simpan: z.boolean(),
+      tarif: z.record(z.string().max(40), z.number().int().min(0).max(100_000_000)).optional(),
+    })
+  )
   .handler(async ({ data, context }) => katalogPaket(context.getBase44(), data));
 
 /** Pasang katalog pemeriksaan fisik + Paket Surat Keterangan Sehat (tes yang ada tidak ditimpa). */
