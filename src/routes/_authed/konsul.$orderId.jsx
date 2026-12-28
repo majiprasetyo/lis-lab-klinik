@@ -8,6 +8,7 @@ import { OrderInfoCards } from "@/components/order/OrderInfoCards";
 import { SuratPengantarCard } from "@/components/order/SuratPengantarCard";
 import { bolehCetakPermintaan, useCetakPermintaan } from "@/components/order/useCetakPermintaan";
 import { Button } from "@/components/ui/button";
+import { RiwayatLama } from "@/components/pasien/RiwayatLama";
 import { FormKonsul } from "@/components/konsul/FormKonsul";
 import { BatalKonsulDialog } from "@/components/konsul/BatalKonsulDialog";
 import { base44 } from "@/api/base44Client";
@@ -103,6 +104,7 @@ function KonsulDetail() {
 
       <OrderInfoCards order={order} />
       <SuratPengantarCard order={order} />
+      <RiwayatLama patientId={order.patient_id} ringkas className="mt-3" />
 
       {!boleh ? (
         <p className="mt-3 rounded border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">

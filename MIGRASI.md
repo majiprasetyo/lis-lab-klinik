@@ -212,3 +212,14 @@ tidak bisa dipakai untuk versi ini. Lihat `CLAUDE.md` untuk peta kode.
 - Tidak ada login Google, OTP email, MFA, maupun email otomatis (reset password lewat admin).
 - Fitur realtime Base44 tidak dipakai aplikasi ini, jadi tidak ada yang hilang. Halaman diperbarui saat dibuka/di-refresh seperti biasa.
 - Waktu `created_date` kini selalu disimpan sebagai UTC dengan penanda `Z`. Jam di layar ditampilkan dalam WIB.
+
+## Impor riwayat pemeriksaan dari e-Labkesda
+
+Admin → **Data Pasien** → **Impor riwayat lama** → pilih berkas *Laporan Harian - Pelayanan Laboratorium* (.xlsx),
+boleh beberapa sekaligus. Ringkasan pencocokan tampil dulu; data baru ditulis setelah **Simpan riwayat**.
+
+- Disimpan di entitas `RiwayatLama` (hanya dibaca), bukan `Order`/`Result`, sehingga nomor lab, kasir, laporan, TAT,
+  dan SATUSEHAT tidak terpengaruh. Tampil di detail pasien, detail order, input hasil, dan konsultasi dokter.
+- Pasien dicocokkan lewat NIK, lalu nama + tanggal lahir + jenis kelamin; selain itu didaftarkan sebagai pasien baru.
+- Aman diulang: kunci = No. eRM + waktu order. Berkas yang lebih baru memperbarui hasil yang berubah.
+- Berkas laporan berisi data pasien: jangan disimpan di repo.

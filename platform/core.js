@@ -138,6 +138,7 @@ const UNIQUE_ACTIVE_INDEXES = [
   ["Patient", "no_rm"],
   ["Payment", "no_kwitansi"],
   ["TagihanInstansi", "nomor"],
+  ["RiwayatLama", "kunci_impor"],
 ];
 
 export async function initDatabase() {

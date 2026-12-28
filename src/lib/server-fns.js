@@ -26,6 +26,7 @@ import {
   saranJalanDesa,
 } from "@/lib/pasien.server";
 import { seragamkanPasien } from "@/lib/pasien-seragam.server";
+import { imporRiwayatLama } from "@/lib/riwayat-lama.server";
 import { cariCepatGlobal } from "@/lib/cari-cepat.server";
 import {
   buatUlangSertifikatQz,
@@ -452,6 +453,62 @@ export const seragamkanPasienFn = createServerFn({ method: "POST" })
       );
     }
     return seragamkanPasien(context.getBase44(), { me });
+  });
+
+const teksLama = z.string().max(500);
+const orderLamaSchema = z.object({
+  tgl_order: z.string().datetime(),
+  tgl_selesai: z.string().datetime().or(z.literal("")),
+  umur: teksLama,
+  ruangan: teksLama,
+  penjamin: teksLama,
+  penanggung_jawab: teksLama,
+  pemeriksa: teksLama,
+  bagian: z.array(teksLama).max(50),
+  hasil: z
+    .array(
+      z.object({
+        bagian: teksLama,
+        kelompok: teksLama,
+        nama: teksLama,
+        nilai: z.string().min(1).max(5000),
+        abnormal: z.boolean(),
+      }),
+    )
+    .max(500),
+});
+
+/** Admin: impor riwayat e-Labkesda per kelompok pasien; `simpan: false` = uji coba. */
+export const imporRiwayatLamaFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      simpan: z.boolean(),
+      pasien: z
+        .array(
+          z.object({
+            no_erm: z.string().min(1).max(50),
+            nama: z.string().max(200),
+            nik: z.string().regex(/^(\d{16})?$/),
+            tgl_lahir: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/),
+            jenis_kelamin: z.enum(["L", "P", ""]),
+            alamat: z.string().max(1000),
+            no_hp: z.string().max(20),
+            orders: z.array(orderLamaSchema).min(1).max(500),
+          }),
+        )
+        .min(1)
+        .max(50),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const me = context.user;
+    if (!(me?.role === "admin" || me?.lab_role === "admin")) {
+      throw Object.assign(new Error("Hanya admin dapat mengimpor riwayat lama"), {
+        status: 403,
+      });
+    }
+    return imporRiwayatLama(context.getBase44(), { ...data, me });
   });
 
 /** Nama jalan/kampung unik di satu desa untuk saran pengisian alamat. */

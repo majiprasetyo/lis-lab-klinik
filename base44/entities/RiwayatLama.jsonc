@@ -1,0 +1,154 @@
+{
+  "name": "RiwayatLama",
+  "type": "object",
+  "description": "Riwayat pemeriksaan pasien dari aplikasi sebelumnya (e-Labkesda). Hanya dibaca; ditulis oleh impor di src/lib/riwayat-lama.server.js.",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "title": "Pasien"
+    },
+    "kunci_impor": {
+      "type": "string",
+      "title": "Kunci impor",
+      "description": "No. eRM + waktu order; mencegah data ganda saat impor diulang"
+    },
+    "sidik": {
+      "type": "string",
+      "title": "Sidik isi",
+      "description": "Hash isi; berubah bila berkas impor memuat hasil yang lebih baru"
+    },
+    "sumber": {
+      "type": "string",
+      "title": "Sumber",
+      "default": "e-Labkesda"
+    },
+    "no_erm": {
+      "type": "string",
+      "title": "No. eRM lama"
+    },
+    "nama": {
+      "type": "string",
+      "title": "Nama di aplikasi lama"
+    },
+    "tgl_order": {
+      "type": "string",
+      "title": "Waktu order",
+      "format": "date-time"
+    },
+    "tgl_selesai": {
+      "type": "string",
+      "title": "Waktu selesai",
+      "format": "date-time"
+    },
+    "umur": {
+      "type": "string",
+      "title": "Umur saat periksa"
+    },
+    "ruangan": {
+      "type": "string",
+      "title": "Ruangan pengirim"
+    },
+    "penjamin": {
+      "type": "string",
+      "title": "Penjamin"
+    },
+    "penanggung_jawab": {
+      "type": "string",
+      "title": "Dokter penanggung jawab"
+    },
+    "pemeriksa": {
+      "type": "string",
+      "title": "Pemeriksa"
+    },
+    "bagian": {
+      "type": "array",
+      "title": "Bagian yang diperiksa",
+      "items": {
+        "type": "string"
+      }
+    },
+    "hasil": {
+      "type": "array",
+      "title": "Hasil",
+      "items": {
+        "type": "object",
+        "properties": {
+          "bagian": {
+            "type": "string"
+          },
+          "kelompok": {
+            "type": "string"
+          },
+          "nama": {
+            "type": "string"
+          },
+          "nilai": {
+            "type": "string"
+          },
+          "abnormal": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "is_deleted": {
+      "type": "boolean",
+      "title": "Terhapus",
+      "default": false
+    }
+  },
+  "required": [
+    "patient_id",
+    "kunci_impor",
+    "tgl_order"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pendaftaran"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "analis"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "validator"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "mutu"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "pimpinan"
+          }
+        },
+        {
+          "user_condition": {
+            "data.lab_role": "dokter"
+          }
+        }
+      ]
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}
