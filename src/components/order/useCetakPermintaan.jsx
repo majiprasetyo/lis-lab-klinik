@@ -6,7 +6,7 @@ import { base44 } from "@/api/base44Client";
 import { daftarAktif } from "@/lib/lab-api";
 
 /** URL logo yang sudah termuat (maks. 2 detik) agar tidak kosong di cetakan; "" bila gagal. */
-async function muatLogo(uri) {
+export async function muatLogo(uri) {
   if (!uri) return "";
   try {
     const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: uri });

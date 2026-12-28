@@ -3,7 +3,7 @@ import { alamatTinggal, domisiliBeda } from "@/lib/domisili";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowLeft, Loader2, Pencil, Search } from "lucide-react";
+import { ArrowLeft, FolderHeart, Loader2, Pencil, Search } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { PatientSheet } from "@/components/pasien/PatientSheet";
 import { RiwayatOrder } from "@/components/pasien/RiwayatOrder";
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
 import { daftarAktif } from "@/lib/lab-api";
 import { useAuth } from "@/lib/AuthContext";
-import { canManageSatusehat, canRegister } from "@/lib/roles";
+import { canLihatRekamMedis, canManageSatusehat, canRegister } from "@/lib/roles";
 import { cariIhsFn } from "@/lib/server-fns";
 import { formatTanggal } from "@/lib/format";
 import { usiaTeks } from "@/lib/waktu";
@@ -120,17 +120,27 @@ function PasienDetail() {
           pasien.jenis_kelamin
         )}`}
         actions={
-          boleh ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 text-[12px]"
-              onClick={() => setSheet(true)}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              Ubah data
-            </Button>
-          ) : null
+          <div className="flex items-center gap-2">
+            {canLihatRekamMedis(user) ? (
+              <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-[12px]">
+                <Link to="/rekam-medis/$patientId" params={{ patientId }}>
+                  <FolderHeart className="h-3.5 w-3.5" />
+                  Rekam medis
+                </Link>
+              </Button>
+            ) : null}
+            {boleh ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 text-[12px]"
+                onClick={() => setSheet(true)}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Ubah data
+              </Button>
+            ) : null}
+          </div>
         }
       />
 

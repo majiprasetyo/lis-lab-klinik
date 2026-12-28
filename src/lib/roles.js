@@ -180,3 +180,6 @@ export function canLihatRiwayatLama(user) {
     ["pendaftaran", "analis", "validator", "mutu", "pimpinan", "dokter"].includes(user?.lab_role)
   );
 }
+
+/** Menu Rekam Medis: hak akses sama dengan riwayat pemeriksaan lama (tanpa kasir). */
+export const canLihatRekamMedis = canLihatRiwayatLama;

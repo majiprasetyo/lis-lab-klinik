@@ -26,6 +26,8 @@ import {
   saranJalanDesa,
 } from "@/lib/pasien.server";
 import { seragamkanPasien } from "@/lib/pasien-seragam.server";
+import { rekamMedis } from "@/lib/rekam-medis.server";
+import { canLihatRekamMedis } from "@/lib/roles";
 import { imporRiwayatLama } from "@/lib/riwayat-lama.server";
 import { cariCepatGlobal } from "@/lib/cari-cepat.server";
 import {
@@ -453,6 +455,17 @@ export const seragamkanPasienFn = createServerFn({ method: "POST" })
       );
     }
     return seragamkanPasien(context.getBase44(), { me });
+  });
+
+/** Rekam medis satu pasien: kunjungan LIS + e-Labkesda. */
+export const rekamMedisFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ patient_id: z.string().min(1).max(100) }))
+  .handler(async ({ data, context }) => {
+    if (!canLihatRekamMedis(context.user)) {
+      throw Object.assign(new Error("Anda tidak memiliki akses ke rekam medis"), { status: 403 });
+    }
+    return rekamMedis(context.getBase44(), data);
   });
 
 const teksLama = z.string().max(500);
