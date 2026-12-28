@@ -223,3 +223,14 @@ boleh beberapa sekaligus. Ringkasan pencocokan tampil dulu; data baru ditulis se
 - Pasien dicocokkan lewat NIK, lalu nama + tanggal lahir + jenis kelamin; selain itu didaftarkan sebagai pasien baru.
 - Aman diulang: kunci = No. eRM + waktu order. Berkas yang lebih baru memperbarui hasil yang berubah.
 - Berkas laporan berisi data pasien: jangan disimpan di repo.
+
+## Menu Rekam Medis
+
+Pelayanan Lab → **Rekam Medis**: cari pasien (nama, NIK, No. RM), lalu lihat semua kunjungannya dari LIS dan
+e-Labkesda berurutan tanggal, lengkap dengan anamnesis, diagnosis, dan hasil.
+
+- Hasil LIS hanya tampil setelah **divalidasi**; order batal tidak ditampilkan.
+- Tab **Perkembangan tes** membandingkan tes yang diperiksa lebih dari sekali. Leukosit dan trombosit
+  disamakan ke sel/µL hanya di grafik; tabel menampilkan nilai seperti tertulis di sumbernya.
+- **Cetak / PDF** mencetak kunjungan pada tahun yang dipilih.
+- Akses: admin, pendaftaran, analis, validator, mutu, pimpinan, dokter. Kasir tidak bisa membuka.
