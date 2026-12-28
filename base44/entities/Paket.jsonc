@@ -38,6 +38,7 @@
       "type": "string",
       "title": "Grup chip paket (override manual)",
       "enum": [
+        "MCU & Skrining",
         "Hematologi",
         "Kimia Klinik",
         "Imunoserologi",
@@ -48,6 +49,7 @@
         "Lainnya"
       ],
       "enumColors": [
+        "pink",
         "red",
         "blue",
         "purple",

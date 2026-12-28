@@ -2,6 +2,7 @@
 // Grup & nama dasar bisa di-override dari master paket (grup_paket, nama_dasar_paket).
 
 export const GRUP_PAKET = [
+  "MCU & Skrining",
   "Hematologi",
   "Kimia Klinik",
   "Imunoserologi",

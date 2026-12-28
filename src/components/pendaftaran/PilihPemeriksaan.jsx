@@ -311,6 +311,7 @@ export function PilihPemeriksaan({
 
   /** Ikon paket mengikuti bagian tes pertamanya. */
   function ikonPaket(p) {
+    if (p?.grup_paket === "MCU & Skrining") return ikonBagian(p.nama);
     const kode = Array.isArray(p?.test_kode) ? p.test_kode[0] : "";
     return ikonBagian(petaBagian.get(kode) || p?.nama);
   }

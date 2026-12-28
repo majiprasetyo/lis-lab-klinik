@@ -186,6 +186,7 @@ import {
   simpanLoincMassal,
   usulkanLoincMassal,
 } from "@/lib/loinc-massal.server";
+import { katalogPaket } from "@/lib/katalog-paket.server";
 import { pasangKatalogSks } from "@/lib/katalog-sks.server";
 import { muatPengaturanSks, simpanItemSks } from "@/lib/surat-sehat.server";
 import {
@@ -372,6 +373,12 @@ export const simpanLoincMassalFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) =>
     simpanLoincMassal(context.getBase44(), data),
   );
+
+/** Paket MCU & skrining dari katalog Labkes: pratinjau (simpan=false) atau pasang. */
+export const katalogPaketFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ simpan: z.boolean() }))
+  .handler(async ({ data, context }) => katalogPaket(context.getBase44(), data));
 
 /** Pasang katalog pemeriksaan fisik + Paket Surat Keterangan Sehat (tes yang ada tidak ditimpa). */
 export const pasangKatalogSksFn = createServerFn({ method: "POST" })
