@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Ban, Copy, Loader2, Maximize2, Minimize2, RotateCw } from "lucide-react";
+import {
+  Ban,
+  Check,
+  Copy,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  PenLine,
+  RotateCw,
+} from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import {
@@ -66,14 +75,9 @@ function awalForm({ order, consent, specimens }) {
 }
 
 /** Teks pernyataan yang dibaca pasien sebelum menandatangani. */
-function Pernyataan({ paragraf, besar }) {
+function Pernyataan({ paragraf }) {
   return (
-    <div
-      className={cn(
-        "space-y-1.5 rounded border border-slate-300 bg-slate-50 p-3 leading-relaxed text-slate-900",
-        besar ? "text-[17px]" : "text-[14px]"
-      )}
-    >
+    <div className="space-y-1.5 rounded border border-slate-300 bg-slate-50 p-3 text-[14px] leading-relaxed text-slate-900">
       {paragraf.map((p, i) => (
         <p key={i} className={i === paragraf.length - 1 ? "pt-1 font-semibold" : ""}>
           {p}
@@ -91,7 +95,7 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
   const [ttd, setTtd] = useState({ kosong: true, cukup: false });
   const [penuh, setPenuh] = useState(false);
   const [putar, setPutar] = useState(false);
-  const [gambarAwal, setGambarAwal] = useState("");
+  const [gambarAwal, setGambarAwal] = useState({ url: "", cukup: false });
   const [padKunci, setPadKunci] = useState(0);
   const [saving, setSaving] = useState(false);
   const [lainHariIni, setLainHariIni] = useState([]);
@@ -103,7 +107,7 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
     setTtd({ kosong: true, cukup: false });
     setPenuh(false);
     setPutar(false);
-    setGambarAwal("");
+    setGambarAwal({ url: "", cukup: false });
     setPadKunci((n) => n + 1);
     setTanyaTutup(false);
   }, [open, consent, order, specimens]);
@@ -146,14 +150,16 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
   const perluOrder = useMemo(() => new Set(tindakanOrder(specimens || [])), [specimens]);
   const poinLengkap = POIN_PENJELASAN.every((p) => form.poin.includes(p.kode));
 
-  const kurang = [
+  const kurangData = [
     !poinLengkap && "centang semua poin penjelasan",
     form.nama_penandatangan.trim().length < 3 && "nama penandatangan",
     wali && form.identitas_wali.trim().length < 4 && "identitas wali",
     wali && form.saksi.trim().length < 3 && "saksi",
     menolak && form.alasan_menolak.trim().length < 3 && "alasan penolakan",
-    !ttd.cukup && "tanda tangan",
   ].filter(Boolean);
+
+  const kurang = [...kurangData, !ttd.cukup && "tanda tangan"].filter(Boolean);
+  const siapLayarTtd = kurangData.length === 0 && !ttd.cukup;
 
   function set(key, value) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -193,9 +199,10 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
     else onOpenChange(false);
   }
 
-  /** Pindah mode layar penuh tanpa kehilangan goresan. */
+  /** Pindah mode 1 layar penuh TTD tanpa kehilangan goresan. */
   function ubahPenuh(v) {
-    setGambarAwal(padRef.current?.ambilDataUrl() || "");
+    const url = padRef.current?.ambilDataUrl() || "";
+    setGambarAwal({ url, cukup: Boolean(url && padRef.current?.cukup()) });
     setPenuh(v);
     if (!v) setPutar(false);
     setPadKunci((n) => n + 1);
@@ -248,20 +255,33 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
     );
   }
 
-  const pad = (
+  const labelTindakan = infoTindakan(form.jenis_tindakan_kode).label;
+
+  const padRingkas = (
     <div>
-      <span id="ttd-label" className="mb-1 block text-[12px] font-semibold text-foreground">
-        {menolak ? "Tanda tangan penolakan" : "Tanda tangan"}
-        <span className="ml-0.5 text-red-600">*</span>
-      </span>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <span id="ttd-label" className="text-[12px] font-semibold text-foreground">
+          {menolak ? "Tanda tangan penolakan" : "Tanda tangan"}
+          <span className="ml-0.5 text-red-600">*</span>
+        </span>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-7 gap-1 border-primary/40 text-primary hover:bg-primary/5 hover:text-primary"
+          onClick={() => ubahPenuh(true)}
+        >
+          <Maximize2 className="h-3 w-3" /> Layar TTD 1 layar penuh
+        </Button>
+      </div>
       <div className="relative">
         <SignaturePad
           key={padKunci}
           ref={padRef}
           labelId="ttd-label"
-          height={penuh ? 260 : 170}
-          awal={gambarAwal}
-          terbalik={putar}
+          height={170}
+          awal={gambarAwal.url}
+          awalCukup={gambarAwal.cukup}
           onUbah={setTtd}
         />
         {!poinLengkap ? (
@@ -278,29 +298,113 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
       <Sheet open={open} onOpenChange={mintaTutup}>
         <SheetContent
           className={cn(
-            "flex w-full flex-col p-0",
-            penuh ? "max-w-none sm:max-w-none" : "sm:max-w-[520px]"
+            "flex w-full flex-col gap-0 p-0",
+            penuh
+              ? "h-[100dvh] max-w-none overflow-hidden border-l-0 sm:max-w-none"
+              : "h-[100dvh] sm:max-w-[520px]"
           )}
         >
-          <SheetHeader className="border-b border-border px-4 py-3">
-            <SheetTitle className="text-[15px]">
-              {menolak ? "Penolakan tindakan" : "Persetujuan tindakan"}
-            </SheetTitle>
+          <SheetHeader
+            className={cn(
+              "shrink-0 border-b border-border px-4",
+              penuh ? "bg-white py-2.5 pr-12" : "py-3"
+            )}
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-left">
+              <SheetTitle className={cn("text-[15px]", menolak && "text-red-700")}>
+                {menolak ? "Penolakan tindakan" : "Persetujuan tindakan"}
+              </SheetTitle>
+              {penuh ? (
+                <span className="text-[13px] text-muted-foreground">
+                  <b className="text-foreground">{order?.nama_pasien}</b> ·{" "}
+                  <span className="tnum">{order?.no_lab}</span> · {labelTindakan}
+                </span>
+              ) : null}
+            </div>
           </SheetHeader>
 
           {penuh ? (
-            <div className="flex-1 overflow-y-auto p-4">
-              <div className={cn("mx-auto max-w-3xl space-y-4", putar && "rotate-180")}>
-                <p className="text-[15px]">
-                  Pasien: <b>{order?.nama_pasien}</b> ·{" "}
-                  <span className="tnum">{order?.no_lab}</span>
-                </p>
-                <Pernyataan paragraf={paragraf} besar />
-                {pad}
-                <p className="text-[14px]">
-                  Penandatangan: <b>{form.nama_penandatangan || "—"}</b> (
-                  {form.hubungan_dengan_pasien})
-                </p>
+            <div className="min-h-0 flex-1 overflow-hidden bg-slate-50/70 p-3 sm:p-4">
+              <div
+                className={cn(
+                  "flex h-full min-h-0 w-full flex-col gap-3 md:grid md:grid-cols-[minmax(280px,35%)_1fr] md:gap-4",
+                  putar && "rotate-180"
+                )}
+              >
+                <div className="flex max-h-[34%] min-h-0 flex-col rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:max-h-none md:p-4">
+                  <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                    <span className="text-[12px] font-bold uppercase tracking-wide text-slate-700">
+                      Pernyataan {menolak ? "penolakan" : "persetujuan"}
+                    </span>
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                        menolak ? "bg-red-50 text-red-700" : "bg-teal-50 text-teal-700"
+                      )}
+                    >
+                      {menolak ? "Menolak" : "Setuju"}
+                    </span>
+                  </div>
+                  <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 text-[13px] leading-relaxed text-slate-800 lg:text-[14px]">
+                    {paragraf.map((p, i) => (
+                      <p
+                        key={i}
+                        className={
+                          i === paragraf.length - 1
+                            ? "rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-semibold text-slate-950"
+                            : ""
+                        }
+                      >
+                        {p}
+                      </p>
+                    ))}
+                  </div>
+                  <div className="mt-2 hidden shrink-0 border-t border-slate-100 pt-2 text-[12px] text-slate-600 md:block">
+                    Pasien: <b className="text-slate-900">{order?.nama_pasien}</b> (
+                    <span className="tnum">{order?.no_lab}</span>)
+                  </div>
+                </div>
+
+                <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:p-4">
+                  <div className="mb-1 flex shrink-0 flex-wrap items-baseline justify-between gap-2">
+                    <span id="ttd-label" className="text-[14px] font-bold text-foreground">
+                      {menolak ? "Tanda tangan penolakan" : "Tanda tangan pasien / wali"}
+                      <span className="ml-0.5 text-red-600">*</span>
+                    </span>
+                    <span className="text-[13px] text-slate-600">
+                      Penandatangan:{" "}
+                      <b className="text-slate-900">{form.nama_penandatangan || "—"}</b> (
+                      {form.hubungan_dengan_pasien})
+                    </span>
+                  </div>
+                  <div className="relative flex min-h-0 flex-1 flex-col">
+                    <SignaturePad
+                      key={padKunci}
+                      ref={padRef}
+                      labelId="ttd-label"
+                      fill
+                      awal={gambarAwal.url}
+                      awalCukup={gambarAwal.cukup}
+                      terbalik={putar}
+                      onUbah={setTtd}
+                    />
+                    {!poinLengkap ? (
+                      <div className="absolute inset-0 top-9 flex flex-col items-center justify-center gap-2 rounded-lg bg-white/90 px-4 text-center">
+                        <p className="max-w-sm text-[13px] font-semibold text-muted-foreground">
+                          Centang semua poin penjelasan di formulir sebelum pasien menandatangani.
+                        </p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => ubahPenuh(false)}
+                        >
+                          Kembali ke formulir
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
               </div>
             </div>
           ) : (
@@ -499,64 +603,96 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
               ) : null}
 
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12px] font-semibold text-foreground">
-                    Pernyataan yang dibaca pasien
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 gap-1"
-                    onClick={() => ubahPenuh(true)}
-                  >
-                    <Maximize2 className="h-3 w-3" /> Layar penuh untuk pasien
-                  </Button>
-                </div>
+                <span className="block text-[12px] font-semibold text-foreground">
+                  Pernyataan yang dibaca pasien
+                </span>
                 <Pernyataan paragraf={paragraf} />
               </div>
 
-              {pad}
+              {padRingkas}
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-3">
-            {penuh ? (
-              <>
+          {penuh ? (
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-white px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
-                  className="gap-1"
+                  className="gap-1.5"
+                  onClick={() => ubahPenuh(false)}
+                >
+                  <Minimize2 className="h-3.5 w-3.5" /> Kembali ke formulir
+                </Button>
+                <Button
+                  type="button"
+                  variant={putar ? "secondary" : "outline"}
+                  size="sm"
+                  className="gap-1.5"
                   onClick={() => setPutar((v) => !v)}
                 >
                   <RotateCw className="h-3.5 w-3.5" />
-                  {putar ? "Kembalikan ke petugas" : "Putar menghadap pasien"}
+                  {putar ? "Kembalikan ke petugas" : "Putar 180° ke pasien"}
                 </Button>
-                <Button size="sm" className="gap-1" onClick={() => ubahPenuh(false)}>
-                  <Minimize2 className="h-3.5 w-3.5" /> Selesai
-                </Button>
-              </>
-            ) : (
-              <>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 {kurang.length ? (
-                  <span className="mr-auto text-[11px] text-muted-foreground">
+                  <span className="text-[11px] text-muted-foreground">
                     Belum lengkap: {kurang.join(", ")}
                   </span>
                 ) : null}
-                <Button variant="outline" size="sm" onClick={() => mintaTutup(false)}>
-                  Batal
-                </Button>
                 <Button
+                  type="button"
                   size="sm"
                   variant={menolak ? "destructive" : "default"}
                   disabled={saving || kurang.length > 0}
                   onClick={simpanForm}
+                  className="gap-1.5 px-4"
+                >
+                  {saving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Check className="h-3.5 w-3.5" />
+                  )}
+                  {menolak ? "Simpan penolakan" : "Simpan persetujuan"}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="shrink-0 space-y-2 border-t border-border bg-white px-4 py-3">
+              {kurang.length ? (
+                <p className="text-[11px] text-muted-foreground">
+                  Belum lengkap: {kurang.join(", ")}
+                </p>
+              ) : null}
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => mintaTutup(false)}>
+                  Batal
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={siapLayarTtd ? "default" : "outline"}
+                  className="gap-1.5"
+                  onClick={() => ubahPenuh(true)}
+                >
+                  <PenLine className="h-3.5 w-3.5" /> Layar TTD
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={menolak ? "destructive" : "default"}
+                  disabled={saving || kurang.length > 0}
+                  onClick={simpanForm}
+                  className="gap-1.5"
                 >
                   {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                   {menolak ? "Simpan penolakan" : "Simpan persetujuan"}
                 </Button>
-              </>
-            )}
-          </div>
+              </div>
+            </div>
+          )}
         </SheetContent>
       </Sheet>
       <AlertDialog open={tanyaTutup} onOpenChange={setTanyaTutup}>

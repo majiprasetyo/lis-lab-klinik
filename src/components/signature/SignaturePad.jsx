@@ -14,25 +14,42 @@ const MIN_LEBAR = 30;
  * goresan mouse langsung terhapus. Di layar sentuh gejalanya tidak muncul.
  *
  * Props:
- *  - height: tinggi kanvas (px)
+ *  - height: tinggi kanvas (px) saat mode ringkas (fill = false)
+ *  - fill: kanvas mengisi seluruh tinggi kontainer induk (mode 1 layar penuh)
  *  - awal: data URL gambar awal (mis. saat pindah ke/dari mode layar penuh)
+ *  - awalCukup: apakah gambar awal sudah memenuhi syarat panjang goresan
  *  - terbalik: induk kanvas diputar 180° (layar menghadap pasien) — koordinat ikut dibalik
  *  - onUbah({ cukup, kosong }): dipanggil setiap isi kanvas berubah
  */
 export const SignaturePad = forwardRef(function SignaturePad(
-  { height = 170, awal = "", terbalik = false, onUbah, labelId },
+  {
+    height = 170,
+    fill = false,
+    awal = "",
+    awalCukup = true,
+    terbalik = false,
+    onUbah,
+    labelId,
+    className,
+  },
   ref
 ) {
+  const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const menggambar = useRef(false);
   const titikAkhir = useRef(null);
   const ukur = useRef({ panjang: 0, minX: Infinity, maxX: -Infinity });
+  const kosongRef = useRef(true);
+  const pernahDibersihkanRef = useRef(false);
+  const ukuranRef = useRef({ w: 0, h: 0 });
+  const gambarTokenRef = useRef(0);
   const onUbahRef = useRef(onUbah);
   onUbahRef.current = onUbah;
   const [kosong, setKosong] = useState(true);
   const [cukup, setCukup] = useState(false);
 
   function laporkan(k, c) {
+    kosongRef.current = k;
     setKosong(k);
     setCukup(c);
     onUbahRef.current?.({ kosong: k, cukup: c });
@@ -41,36 +58,81 @@ export const SignaturePad = forwardRef(function SignaturePad(
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ratio = window.devicePixelRatio || 1;
-    const lebar = canvas.getBoundingClientRect().width || 320;
-    canvas.width = Math.round(lebar * ratio);
-    canvas.height = Math.round(height * ratio);
-    const ctx = canvas.getContext("2d");
-    ctx.scale(ratio, ratio);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, lebar, height);
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "#0f172a";
-    if (awal) {
-      const img = new Image();
-      img.onload = () => {
-        // Pertahankan proporsi (kanvas bisa berganti lebar saat pindah mode layar penuh).
-        const iw = img.width / ratio;
-        const ih = img.height / ratio;
-        const skala = Math.min(1, lebar / iw, height / ih);
-        const w = iw * skala;
-        const h = ih * skala;
-        ctx.drawImage(img, (lebar - w) / 2, (height - h) / 2, w, h);
-        // Gambar awal berasal dari tanda tangan yang sudah lolos pemeriksaan panjang.
-        ukur.current = { panjang: MIN_PANJANG, minX: 0, maxX: MIN_LEBAR };
-        laporkan(false, true);
-      };
-      img.src = awal;
+    pernahDibersihkanRef.current = false;
+    ukuranRef.current = { w: 0, h: 0 };
+
+    function siapkanKanvas(lebarBaru, tinggiBaru, sumber, dariAwal) {
+      const lebar = Math.round(lebarBaru);
+      const tinggi = Math.round(tinggiBaru);
+      if (lebar < 20 || tinggi < 20) return;
+      if (
+        Math.abs(lebar - ukuranRef.current.w) < 2 &&
+        Math.abs(tinggi - ukuranRef.current.h) < 2
+      ) {
+        return;
+      }
+
+      const ratio = window.devicePixelRatio || 1;
+      const snapshot =
+        sumber ||
+        (!kosongRef.current && ukuranRef.current.w > 0 ? canvas.toDataURL("image/png") : "");
+
+      ukuranRef.current = { w: lebar, h: tinggi };
+      canvas.width = Math.round(lebar * ratio);
+      canvas.height = Math.round(tinggi * ratio);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, lebar, tinggi);
+      ctx.lineWidth = fill ? 3 : 2.2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#0f172a";
+
+      if (snapshot) {
+        const token = ++gambarTokenRef.current;
+        const img = new Image();
+        img.onload = () => {
+          if (gambarTokenRef.current !== token) return;
+          // Pertahankan proporsi (kanvas bisa berganti ukuran saat pindah mode atau resize).
+          const iw = img.width / ratio;
+          const ih = img.height / ratio;
+          const skala = Math.min(1, lebar / iw, tinggi / ih);
+          const w = iw * skala;
+          const h = ih * skala;
+          ctx.drawImage(img, (lebar - w) / 2, (tinggi - h) / 2, w, h);
+          if (dariAwal) {
+            ukur.current = awalCukup
+              ? { panjang: MIN_PANJANG, minX: 0, maxX: MIN_LEBAR }
+              : { panjang: 1, minX: 0, maxX: 1 };
+            laporkan(false, Boolean(awalCukup));
+          }
+        };
+        img.src = snapshot;
+      }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [height, awal]);
+
+    function ukurDanSiapkan(dariAwal = false) {
+      const target = fill ? boxRef.current || canvas : canvas;
+      const rect = target.getBoundingClientRect();
+      const w = rect.width || 320;
+      const h = fill ? rect.height || 260 : height;
+      const sumber =
+        dariAwal || (!pernahDibersihkanRef.current && kosongRef.current) ? awal : "";
+      siapkanKanvas(w, h, sumber, Boolean(sumber));
+    }
+
+    ukurDanSiapkan(true);
+
+    if (!fill || typeof ResizeObserver === "undefined") return undefined;
+    const target = boxRef.current || canvas;
+    const observer = new ResizeObserver(() => {
+      if (menggambar.current) return;
+      ukurDanSiapkan(false);
+    });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [height, fill, awal, awalCukup]);
 
   function posisi(e) {
     const rect = canvasRef.current.getBoundingClientRect();
@@ -114,6 +176,8 @@ export const SignaturePad = forwardRef(function SignaturePad(
   function bersihkan() {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d");
+    gambarTokenRef.current += 1;
+    pernahDibersihkanRef.current = true;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#ffffff";
@@ -133,9 +197,16 @@ export const SignaturePad = forwardRef(function SignaturePad(
   }));
 
   return (
-    <div className="select-none">
-      <div className="flex items-center justify-between pb-1">
-        <span className="text-[11px] text-muted-foreground">
+    <div className={cn("select-none", fill && "flex h-full min-h-0 flex-1 flex-col", className)}>
+      <div className={cn("flex shrink-0 items-center justify-between", fill ? "pb-2" : "pb-1")}>
+        <span
+          className={cn(
+            "text-muted-foreground",
+            fill ? "text-[13px] font-medium" : "text-[11px]",
+            !kosong && cukup && "text-emerald-700",
+            !kosong && !cukup && "text-amber-700"
+          )}
+        >
           {kosong
             ? "Tanda tangan pada kotak di bawah"
             : cukup
@@ -145,13 +216,16 @@ export const SignaturePad = forwardRef(function SignaturePad(
         <button
           type="button"
           onClick={bersihkan}
-          className="inline-flex items-center gap-1 rounded border border-border px-2 py-0.5 text-[11px] font-semibold hover:bg-muted"
+          className={cn(
+            "inline-flex items-center gap-1 rounded border border-border bg-white font-semibold hover:bg-muted",
+            fill ? "px-3 py-1.5 text-[12px]" : "px-2 py-0.5 text-[11px]"
+          )}
         >
-          <Eraser className="h-3 w-3" />
+          <Eraser className={fill ? "h-3.5 w-3.5" : "h-3 w-3"} />
           Hapus
         </button>
       </div>
-      <div className="relative">
+      <div ref={boxRef} className={cn("relative", fill && "min-h-[200px] flex-1")}>
         <canvas
           ref={canvasRef}
           aria-labelledby={labelId}
@@ -161,16 +235,27 @@ export const SignaturePad = forwardRef(function SignaturePad(
           onPointerUp={berhenti}
           onPointerCancel={berhenti}
           onPointerLeave={berhenti}
-          style={{ height, width: "100%", touchAction: "none" }}
+          style={{ height: fill ? "100%" : height, width: "100%", touchAction: "none" }}
           className={cn(
-            "block rounded border bg-white",
+            "block rounded-lg border bg-white",
+            fill && "border-2 shadow-inner",
             !kosong && !cukup ? "border-amber-500" : "border-input"
           )}
         />
         {/* Garis bantu & teks samar: pointer-events-none agar tidak mengganggu goresan. */}
-        <div className="pointer-events-none absolute inset-x-6 bottom-8 border-b border-dashed border-slate-300" />
+        <div
+          className={cn(
+            "pointer-events-none absolute border-b border-dashed border-slate-300",
+            fill ? "inset-x-10 bottom-[22%]" : "inset-x-6 bottom-8"
+          )}
+        />
         {kosong ? (
-          <span className="pointer-events-none absolute inset-x-0 bottom-10 text-center text-[13px] text-slate-300">
+          <span
+            className={cn(
+              "pointer-events-none absolute inset-x-0 text-center text-slate-300",
+              fill ? "bottom-[26%] text-[17px] font-medium" : "bottom-10 text-[13px]"
+            )}
+          >
             Tanda tangan di sini
           </span>
         ) : null}
