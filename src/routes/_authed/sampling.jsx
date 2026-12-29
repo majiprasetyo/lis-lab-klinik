@@ -47,6 +47,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+/** Pilihan cepat lama puasa (jam); selain ini diketik. */
+const JAM_PUASA_CEPAT = [8, 10, 12, 14];
+
 export const Route = createFileRoute("/_authed/sampling")({
   component: SamplingPage,
   head: () => ({ meta: [{ title: "Sampling Spesimen · LIS Labkes Purwakarta" }] }),
@@ -669,9 +672,31 @@ function SamplingPage() {
                           {l}
                         </button>
                       ))}
+                      {/* Satu ketukan: langsung puasa + lama jamnya. */}
+                      {puasa.status !== "tidak"
+                        ? JAM_PUASA_CEPAT.map((j) => {
+                            const dipilih = puasa.status === "ya" && Number(puasa.jam) === j;
+                            return (
+                              <button
+                                key={j}
+                                type="button"
+                                aria-pressed={dipilih}
+                                onClick={() => setPuasa({ status: "ya", jam: String(j) })}
+                                className={cn(
+                                  "rounded border px-2.5 py-1 text-[12px] font-semibold",
+                                  dipilih
+                                    ? "border-primary bg-primary/10 text-primary"
+                                    : "border-border bg-white hover:bg-muted"
+                                )}
+                              >
+                                {j} jam
+                              </button>
+                            );
+                          })
+                        : null}
                       {puasa.status === "ya" ? (
                         <label className="flex items-center gap-1.5 text-[12px]">
-                          sudah
+                          atau
                           <Input
                             className="h-8 w-[70px]"
                             inputMode="numeric"
@@ -682,7 +707,8 @@ function SamplingPage() {
                                 jam: e.target.value.replace(/\D/g, "").slice(0, 2),
                               }))
                             }
-                            placeholder="10"
+                            placeholder="…"
+                            aria-label="Lama puasa (jam)"
                           />
                           jam
                         </label>
