@@ -11,7 +11,7 @@ import { SerahDialog } from "@/components/order/SerahDialog";
 import { metaStatusPcare } from "@/lib/pcare-bridging";
 import { metaBayar } from "@/lib/kasir";
 import { labelHubungan, labelMediaSerah } from "@/lib/serah";
-import { daftarAktif } from "@/lib/lab-api";
+import { daftarAktifPerBatch, daftarAktifSemua } from "@/lib/lab-api";
 import { useAuth } from "@/lib/AuthContext";
 import { canSerahHasil } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -118,13 +118,13 @@ function SerahHasilPage() {
   const muatBelum = useCallback(async () => {
     setLoading(true);
     try {
-      const list = await daftarAktif(
+      const list = await daftarAktifSemua(
         "Order",
         {
           // Selesai = siap diserahkan; diperiksa + hasil_sebagian = hasil sementara bisa dicetak.
           $or: [{ status: "selesai" }, { status: "diperiksa", hasil_sebagian: true }],
         },
-        { sort: "tgl_permintaan", limit: 500 }
+        { sort: "tgl_permintaan" }
       );
       setOrders(list);
     } finally {
@@ -135,15 +135,16 @@ function SerahHasilPage() {
   const muatSudah = useCallback(async () => {
     setLoading(true);
     try {
-      const serah = await daftarAktif(
+      const serah = await daftarAktifSemua(
         "Handover",
         { waktu_serah: { $gte: awalHariWib(from), $lt: awalHariWib(geser(to, 1)) } },
-        { sort: "-waktu_serah", limit: 500 }
+        { sort: "-waktu_serah" }
       );
-      const noLab = [...new Set(serah.map((h) => h.no_lab).filter(Boolean))];
-      const ord = noLab.length
-        ? await daftarAktif("Order", { no_lab: { $in: noLab } }, { limit: 500 })
-        : [];
+      const ord = await daftarAktifPerBatch(
+        "Order",
+        "no_lab",
+        serah.map((h) => h.no_lab)
+      );
       const perNoLab = new Map(ord.map((o) => [o.no_lab, o]));
       setRiwayat(serah.map((h) => ({ ...h, order: perNoLab.get(h.no_lab) || null })));
     } finally {

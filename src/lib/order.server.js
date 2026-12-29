@@ -1,7 +1,7 @@
 // Pembuatan order lengkap (order + item pemeriksaan) dalam satu operasi.
 import { auditedBulkCreate, auditedWrite } from "@/lib/lab.server";
 import { buatSpesimenOrder } from "@/lib/spesimen.server";
-import { denganKunci, nomorLab } from "@/lib/nomor.server";
+import { denganKunci, denganTransaksi, nomorLab } from "@/lib/nomor.server";
 import { tanggalJakarta, usiaTeks } from "@/lib/waktu";
 import { statusSetelahTerdaftar } from "@/lib/order-status";
 import { catatKontakFaskes } from "@/lib/faskes.server";
@@ -19,11 +19,24 @@ const WAJIB_PENGANTAR = [
   ["diagnosis_klinis", "keterangan klinis/diagnosis"],
 ];
 
-export async function buatOrderLengkap(
+export async function buatOrderLengkap(base44, data) {
+  const me = await base44.auth.me();
+  // Pasien baru, order, pemeriksaan, dan spesimen tersimpan bersama atau batal semua.
+  const { id, no_lab, bpjs } = await denganTransaksi(["Order:no_lab", "Patient:no_rm"], () =>
+    simpanOrder(base44, me, data)
+  );
+  if (bpjs === undefined) return { id, no_lab };
+
+  // Order BPJS: pendaftaran & kunjungan dibuat di PCare setelah order benar-benar tersimpan.
+  const pcare = bpjs ? await kirimPendaftaranKunjungan(base44, { order_id: id, me }) : null;
+  return { id, no_lab, pcare };
+}
+
+async function simpanOrder(
   base44,
+  me,
   { order: orderAwal, items = [], sampel_luar, pasien_baru }
 ) {
-  const me = await base44.auth.me();
   const svc = base44.asServiceRole;
   const now = new Date();
 
@@ -202,8 +215,5 @@ export async function buatOrderLengkap(
     sampel_luar,
   });
 
-  // Order BPJS: pendaftaran & kunjungan langsung dibuat di PCare saat order disimpan.
-  const pcare = bpjs ? await kirimPendaftaranKunjungan(base44, { order_id: id, me }) : null;
-
-  return { id, no_lab, pcare };
+  return { id, no_lab, bpjs };
 }

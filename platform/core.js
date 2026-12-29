@@ -1,12 +1,13 @@
 // Inti platform pengganti Base44: database (PostgreSQL), aturan akses (RLS), login, dan penyimpanan berkas.
 // Dipakai bersama oleh server Node (server/index.mjs), oleh kode server aplikasi (lewat lis-platform/sdk),
 // dan oleh skrip impor data. Satu proses = satu instance modul ini.
+import { AsyncLocalStorage } from "node:async_hooks";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
-import { SqlBuilder, badQuery, matches, orderExpr, whereExpr } from "./query.js";
+import { SqlBuilder, badQuery, matches, orderExpr, filterLonggar, whereExpr } from "./query.js";
 
 // ── Konfigurasi ──────────────────────────────────────────────────────────────
 const env = (k, d) => (process.env[k] === undefined || process.env[k] === "" ? d : process.env[k]);
@@ -54,6 +55,85 @@ export function db() {
   return pool;
 }
 
+const transaksiAktif = new AsyncLocalStorage();
+
+/** Transaksi yang sedang berjalan pada alur pemanggilan ini (undefined bila tidak ada). */
+function trxKini() {
+  const t = transaksiAktif.getStore();
+  return t?.buka ? t : undefined;
+}
+
+/** Satu koneksi hanya bisa mengerjakan satu perintah: antrekan supaya SAVEPOINT tidak saling tumpang. */
+function antre(trx, kerja) {
+  const giliran = trx.ekor.then(kerja);
+  trx.ekor = giliran.catch(() => {});
+  return giliran;
+}
+
+/** Kueri tunggal: ikut transaksi yang berjalan, selain itu lewat pool. */
+function kueri(sql, params) {
+  const trx = trxKini();
+  return trx ? antre(trx, () => trx.client.query(sql, params)) : db().query(sql, params);
+}
+
+/** Pinjam satu koneksi, jalankan BEGIN … COMMIT, dan batalkan semuanya bila ada yang gagal. */
+async function denganKoneksi(kerja) {
+  const client = await db().connect();
+  let rusak;
+  // Tanpa pendengar ini, koneksi yang putus saat dipinjam menjatuhkan seluruh proses server.
+  const saatRusak = (e) => { rusak = e; };
+  client.on("error", saatRusak);
+  try {
+    await client.query("BEGIN");
+    const hasil = await kerja(client);
+    // Bila ada kueri gagal yang galatnya ditelan, PostgreSQL menjawab COMMIT dengan ROLLBACK.
+    const akhir = await client.query("COMMIT");
+    if (akhir.command !== "COMMIT") throw new PlatformError("Penyimpanan dibatalkan. Silakan coba lagi.", 500);
+    return hasil;
+  } catch (e) {
+    await client.query("ROLLBACK").catch((g) => { rusak = rusak || g; });
+    throw e;
+  } finally {
+    client.removeListener("error", saatRusak);
+    client.release(rusak);
+  }
+}
+
+/** Beberapa perintah tulis yang harus utuh; di dalam transaksi memakai SAVEPOINT. */
+async function blokTulis(kerja) {
+  const trx = trxKini();
+  if (!trx) return denganKoneksi(kerja);
+  return antre(trx, async () => {
+    await trx.client.query("SAVEPOINT blok");
+    try {
+      const hasil = await kerja(trx.client);
+      await trx.client.query("RELEASE SAVEPOINT blok");
+      return hasil;
+    } catch (e) {
+      await trx.client.query("ROLLBACK TO SAVEPOINT blok").catch(() => {});
+      throw e;
+    }
+  });
+}
+
+/**
+ * Jalankan `fn` sebagai satu kesatuan: semua entitas yang ditulis di dalamnya tersimpan semua, atau
+ * tidak sama sekali. Transaksi di dalam transaksi ikut transaksi luar.
+ * Jangan memanggil layanan luar (PCare, SatuSehat) di dalamnya: hasilnya tidak bisa dibatalkan.
+ */
+export async function transaksi(fn) {
+  if (trxKini()) return fn();
+  return denganKoneksi(async (client) => {
+    const trx = { client, ekor: Promise.resolve(), buka: true };
+    try {
+      return await transaksiAktif.run(trx, fn);
+    } finally {
+      trx.buka = false;
+      await trx.ekor;
+    }
+  });
+}
+
 export async function closeDb() {
   if (pool) await pool.end();
   pool = undefined;
@@ -97,38 +177,57 @@ function schemaOf(name) {
 
 const table = (name) => `"e_${name}"`;
 const ready = new Set();
+
+/**
+ * Indeks pengurutan. Bentuknya harus sama persis dengan orderExpr() di query.js (termasuk NULLS dan
+ * id), kalau tidak PostgreSQL menyisir seluruh tabel. Dibaca maju = terbaru dulu, mundur = terlama
+ * dulu. Indeks lama "_jb" (tanpa NULLS/id) tidak pernah terpakai untuk mengurutkan, jadi dihapus.
+ */
+async function buatIndeksUrut(client, name, suffix, field) {
+  await client.query(
+    `CREATE INDEX IF NOT EXISTS "e_${name}_${suffix}_urut" ON ${table(name)} ((data->'${field}') DESC NULLS LAST, id DESC)`
+  );
+  await client.query(`DROP INDEX IF EXISTS "e_${name}_${suffix}_jb"`);
+}
+
 async function ensureTable(name, client = db()) {
   if (ready.has(name)) return;
   await client.query(`CREATE TABLE IF NOT EXISTS ${table(name)} (id text PRIMARY KEY, data jsonb NOT NULL)`);
   await client.query(`CREATE INDEX IF NOT EXISTS "e_${name}_created" ON ${table(name)} ((data->>'created_date'))`);
-  await client.query(`CREATE INDEX IF NOT EXISTS "e_${name}_created_jb" ON ${table(name)} ((data->'created_date'))`);
+  await buatIndeksUrut(client, name, "created", "created_date");
   await client.query(`CREATE INDEX IF NOT EXISTS "e_${name}_data_gin" ON ${table(name)} USING GIN (data jsonb_path_ops)`);
   ready.add(name);
 }
 
-// Indeks B-tree tambahan untuk filter rentang tanggal, pencarian awalan (regex ^), dan pengurutan.
+// Indeks teks untuk filter rentang tanggal dan pencarian awalan (regex ^).
 const HOT_INDEXES = [
   ["Order", "tgl_order_txt", `(((data->>'tgl_order') COLLATE "C"))`],
-  ["Order", "tgl_permintaan_jb", `((data->'tgl_permintaan'))`],
   ["Order", "no_lab_txt", `(((data->>'no_lab') COLLATE "C"))`],
-  ["Order", "no_lab_jb", `((data->'no_lab'))`],
-  ["Patient", "no_rm_jb", `((data->'no_rm'))`],
   ["Patient", "no_rm_txt", `(((data->>'no_rm') COLLATE "C"))`],
-  ["Patient", "nama_jb", `((data->'nama'))`],
   ["Payment", "no_kwitansi_txt", `(((data->>'no_kwitansi') COLLATE "C"))`],
-  ["Payment", "no_kwitansi_jb", `((data->'no_kwitansi'))`],
   ["Payment", "waktu_bayar_txt", `(((data->>'waktu_bayar') COLLATE "C"))`],
-  ["Payment", "waktu_bayar_jb", `((data->'waktu_bayar'))`],
   ["TagihanInstansi", "nomor_txt", `(((data->>'nomor') COLLATE "C"))`],
-  ["TagihanInstansi", "nomor_jb", `((data->'nomor'))`],
-  ["AuditLog", "waktu_jb", `((data->'waktu'))`],
   ["AuditLog", "waktu_txt", `(((data->>'waktu') COLLATE "C"))`],
   ["InstrumentLog", "tanggal_txt", `(((data->>'tanggal') COLLATE "C"))`],
-  ["InstrumentLog", "tanggal_jb", `((data->'tanggal'))`],
-  ["QcRun", "waktu_jb", `((data->'waktu'))`],
   ["QcRun", "tanggal_txt", `(((data->>'tanggal') COLLATE "C"))`],
-  ["Result", "waktu_hasil_jb", `((data->'waktu_hasil'))`],
   ["Result", "waktu_hasil_txt", `(((data->>'waktu_hasil') COLLATE "C"))`],
+];
+
+// Kolom yang sering dipakai mengurutkan daftar (sort: "-tgl_order", "nama", ...).
+const SORT_INDEXES = [
+  ["Order", "tgl_permintaan"],
+  ["Order", "tgl_order"],
+  ["Order", "no_lab"],
+  ["Patient", "no_rm"],
+  ["Patient", "nama"],
+  ["Patient", "updated_date"],
+  ["Payment", "no_kwitansi"],
+  ["Payment", "waktu_bayar"],
+  ["TagihanInstansi", "nomor"],
+  ["AuditLog", "waktu"],
+  ["InstrumentLog", "tanggal"],
+  ["QcRun", "waktu"],
+  ["Result", "waktu_hasil"],
 ];
 
 // Indeks unik parsial (hanya baris aktif yang nomornya terisi) sebagai jaring pengaman
@@ -154,6 +253,9 @@ export async function initDatabase() {
   for (const [entity, suffix, expr] of HOT_INDEXES) {
     if (!schemaMap.has(entity)) continue;
     await c.query(`CREATE INDEX IF NOT EXISTS "e_${entity}_${suffix}" ON ${table(entity)} ${expr}`);
+  }
+  for (const [entity, field] of SORT_INDEXES) {
+    if (schemaMap.has(entity)) await buatIndeksUrut(c, entity, field, field);
   }
   for (const [entity, field] of UNIQUE_ACTIVE_INDEXES) {
     if (!schemaMap.has(entity)) continue;
@@ -299,9 +401,14 @@ async function selectRows(entity, query, { sort, limit, skip } = {}) {
   const order = orderExpr(b, sort);
   const lim = Math.min(Math.max(Number(limit) || 5000, 1), 10000);
   const off = Math.max(Number(skip) || 0, 0);
-  const sql = `SELECT data FROM ${table(entity)} WHERE ${where} ORDER BY ${order} LIMIT ${lim + 1} OFFSET ${off}`;
+  // Dengan LIMIT, PostgreSQL bisa salah pilih: menyusuri seluruh indeks pengurutan demi segelintir
+  // baris yang cocok. OFFSET 0 menahannya, jadi filter yang menyempit disaring dulu, baru diurutkan.
+  const sumber = filterLonggar(query)
+    ? `${table(entity)} WHERE ${where}`
+    : `(SELECT id, data FROM ${table(entity)} WHERE ${where} OFFSET 0) t`;
+  const sql = `SELECT data FROM ${sumber} ORDER BY ${order} LIMIT ${lim + 1} OFFSET ${off}`;
   try {
-    const { rows } = await db().query(sql, b.params);
+    const { rows } = await kueri(sql, b.params);
     return { rows: rows.slice(0, lim).map((r) => r.data), more: rows.length > lim, lim, off };
   } catch (e) {
     if (e.code === "2201B") throw badQuery("Pola pencarian (regex) tidak valid");
@@ -347,9 +454,9 @@ async function readArray(ctx, entity, query, sort, limit, skip, fields) {
   return rows.map((r) => project(r, fields));
 }
 
-async function fetchOne(entity, id, client = db()) {
-  await ensureTable(entity, client);
-  const { rows } = await client.query(`SELECT data FROM ${table(entity)} WHERE id = $1`, [String(id)]);
+async function fetchOne(entity, id) {
+  await ensureTable(entity);
+  const { rows } = await kueri(`SELECT data FROM ${table(entity)} WHERE id = $1`, [String(id)]);
   return rows[0]?.data || null;
 }
 
@@ -378,7 +485,7 @@ export function entityHandler(ctx, entity) {
       if (rule === false) throw forbidden();
       await ensureTable(entity);
       const b = new SqlBuilder();
-      const { rows } = await db().query(`SELECT count(*)::int AS n FROM ${table(entity)} WHERE ${whereExpr(b, combine(query, rule))}`, b.params);
+      const { rows } = await kueri(`SELECT count(*)::int AS n FROM ${table(entity)} WHERE ${whereExpr(b, combine(query, rule))}`, b.params);
       return rows[0].n;
     },
     async create(data) {
@@ -389,9 +496,7 @@ export function entityHandler(ctx, entity) {
       const rule = access(ctx, entity, "create");
       if (rule === false) throw forbidden();
       await ensureTable(entity);
-      const client = await db().connect();
-      try {
-        await client.query("BEGIN");
+      return blokTulis(async (client) => {
         const out = [];
         for (const item of list) {
           checkFieldRules(ctx, entity, item, "create");
@@ -408,15 +513,11 @@ export function entityHandler(ctx, entity) {
           await client.query(`INSERT INTO ${table(entity)} (id, data) VALUES ($1, $2::jsonb)`, [rec.id, JSON.stringify(rec)]);
           out.push(rec);
         }
-        await client.query("COMMIT");
         return out;
-      } catch (e) {
-        await client.query("ROLLBACK").catch(() => {});
+      }).catch((e) => {
         if (e.code === "23505") throw new PlatformError("Data dengan nilai unik yang sama sudah ada", 409);
         throw e;
-      } finally {
-        client.release();
-      }
+      });
     },
     async update(id, data) {
       return (await this.bulkUpdate([{ ...(data || {}), id }]))[0];
@@ -426,9 +527,7 @@ export function entityHandler(ctx, entity) {
       const rule = access(ctx, entity, "update");
       if (rule === false) throw forbidden();
       await ensureTable(entity);
-      const client = await db().connect();
-      try {
-        await client.query("BEGIN");
+      return blokTulis(async (client) => {
         const out = [];
         for (const item of list) {
           const { id, ...rest } = item || {};
@@ -441,14 +540,8 @@ export function entityHandler(ctx, entity) {
           await client.query(`UPDATE ${table(entity)} SET data = $2::jsonb WHERE id = $1`, [String(id), JSON.stringify(rec)]);
           out.push(rec);
         }
-        await client.query("COMMIT");
         return out;
-      } catch (e) {
-        await client.query("ROLLBACK").catch(() => {});
-        throw e;
-      } finally {
-        client.release();
-      }
+      });
     },
     async updateMany(query, update) {
       const rule = access(ctx, entity, "update");
@@ -469,8 +562,8 @@ export function entityHandler(ctx, entity) {
       if (rule === false) throw forbidden();
       const rec = await fetchOne(entity, id);
       if (!rec || !allowedOn(rule, rec)) throw notFound();
-      await db().query(`DELETE FROM ${table(entity)} WHERE id = $1`, [String(id)]);
-      if (entity === "User") await db().query(`DELETE FROM auth_password WHERE user_id = $1`, [String(id)]);
+      await kueri(`DELETE FROM ${table(entity)} WHERE id = $1`, [String(id)]);
+      if (entity === "User") await kueri(`DELETE FROM auth_password WHERE user_id = $1`, [String(id)]);
       return { success: true, id: rec.id };
     },
     async deleteMany(query) {
@@ -478,7 +571,7 @@ export function entityHandler(ctx, entity) {
       if (rule === false) throw forbidden();
       await ensureTable(entity);
       const b = new SqlBuilder();
-      const res = await db().query(`DELETE FROM ${table(entity)} WHERE ${whereExpr(b, combine(query, rule))}`, b.params);
+      const res = await kueri(`DELETE FROM ${table(entity)} WHERE ${whereExpr(b, combine(query, rule))}`, b.params);
       return { deleted: res.rowCount };
     },
     async upsert(records, { key } = {}) {

@@ -1,5 +1,7 @@
 // Penomoran otomatis: rekam medis (RM-000001) dan nomor laboratorium (LK-YYMMDD-0001).
+import { AsyncLocalStorage } from "node:async_hooks";
 import { secrets } from "base44:runtime";
+import { transaksi } from "lis-platform/core";
 import { tanggalJakarta } from "@/lib/waktu";
 
 const MCU_HAJI_API_BAWAAN = "https://mcuhaji.base44.app/api/entities";
@@ -9,12 +11,18 @@ function daftar(res) {
 }
 
 const antreanKunci = new Map();
+// Kunci yang sudah dipegang alur ini lewat denganTransaksi().
+const kunciDipegang = new AsyncLocalStorage();
 
 /**
  * Jalankan operasi penomoran unik satu per satu per kunci agar dua permintaan
  * bersamaan tidak membaca nomor terakhir yang sama.
  */
 export async function denganKunci(kunci, fn) {
+  const dipegang = kunciDipegang.getStore();
+  if (dipegang?.has(kunci)) return fn();
+  // Kunci baru di tengah transaksi akan lepas sebelum data tersimpan (nomor bisa dobel).
+  if (dipegang) throw new Error(`Kunci ${kunci} harus disebut di denganTransaksi().`);
   const sebelumnya = antreanKunci.get(kunci) || Promise.resolve();
   let lepas;
   const giliran = new Promise((resolve) => {
@@ -29,6 +37,20 @@ export async function denganKunci(kunci, fn) {
     lepas();
     if (antreanKunci.get(kunci) === ekor) antreanKunci.delete(kunci);
   }
+}
+
+/**
+ * Jalankan beberapa langkah tulis sebagai satu kesatuan: tersimpan semua atau batal semua.
+ * Kunci diambil sebelum transaksi dibuka dan baru dilepas setelah tersimpan, sehingga permintaan
+ * berikutnya selalu melihat data yang sudah jadi. Urutan kunci diseragamkan agar tidak saling tunggu.
+ */
+export function denganTransaksi(kunci, fn) {
+  const urut = [...new Set(kunci)].sort();
+  const jalan = (i) =>
+    i < urut.length
+      ? denganKunci(urut[i], () => jalan(i + 1))
+      : kunciDipegang.run(new Set(urut), () => transaksi(fn));
+  return jalan(0);
 }
 
 /** Hitung nomor urut berikutnya dari nomor terakhir dengan awalan tertentu. */

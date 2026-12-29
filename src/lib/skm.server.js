@@ -1,6 +1,7 @@
 // Survei Kepuasan Masyarakat (SKM) sesuai Permenpan RB Nomor 14 Tahun 2017.
 // Endpoint pengisian (/skm) bersifat publik tanpa login (hanya data tersamar);
 // endpoint rekap & pembuatan tautan order memerlukan login + cek peran.
+import { ambilSemua } from "@/lib/ambil-semua.server";
 import { canKasir, canLihatSkm, canRegister, canSerahHasil } from "@/lib/roles";
 import { hitungUsiaTahun, targetSampelMorganKrejcie } from "@/lib/skm";
 import { samarkanNama } from "@/lib/cetak.server";
@@ -230,23 +231,20 @@ export async function rekapSkm(base44, { from, to }) {
   const mulai = new Date(`${from}T00:00:00+07:00`).toISOString();
   const selesai = new Date(`${to}T23:59:59.999+07:00`).toISOString();
 
-  const [rows, orders, setting] = await Promise.all([
-    svc.entities.SkmResponse.filter(
+  const [rows, populasi, setting] = await Promise.all([
+    ambilSemua(
+      svc.entities.SkmResponse,
       { tanggal: { $gte: from, $lte: to }, is_deleted: { $ne: true } },
-      { sort: "-waktu_survei", limit: 2000 }
-    ).then(daftar),
-    svc.entities.Order.filter(
-      {
-        tgl_permintaan: { $gte: mulai, $lte: selesai },
-        status: { $ne: "batal" },
-        is_deleted: { $ne: true },
-      },
-      { limit: 2000 }
-    ).then(daftar),
+      { sort: "-waktu_survei" }
+    ),
+    svc.entities.Order.count({
+      tgl_permintaan: { $gte: mulai, $lte: selesai },
+      status: { $ne: "batal" },
+      is_deleted: { $ne: true },
+    }),
     ambilSettingLab(svc),
   ]);
 
-  const populasi = orders.length;
   return {
     rows,
     populasi,

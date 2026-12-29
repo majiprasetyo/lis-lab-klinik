@@ -13,6 +13,10 @@ import { STATUS_TERBUKA, hitungAntrean } from "@/lib/beranda-operasional";
 
 const SEGARKAN_MS = 60_000;
 
+// Data ini diambil ulang tiap menit di semua halaman, jadi cukup kolom yang dibaca hitungAntrean().
+// Hitungan baru yang memakai kolom lain? Tambahkan kolomnya di sini, kalau tidak angkanya salah.
+const KOLOM_TERBUKA = ["id", "status", "status_bayar", "prioritas", "sampling_ditolak"];
+
 /** Ambil data; kegagalan satu tabel (mis. izin peran) tidak menggagalkan seluruh dasbor. */
 const aman = (p) => p.catch(() => []);
 
@@ -40,25 +44,31 @@ function useAntreanState() {
           daftarAktif(
             "Order",
             { status: { $in: STATUS_TERBUKA } },
-            { sort: "-created_date", limit: 1000 },
+            { sort: "-created_date", limit: 1000, fields: KOLOM_TERBUKA },
           ),
         ),
         aman(
           daftarAktif(
             "Order",
             { tgl_order: hariIni, status: { $ne: "batal" } },
-            { sort: "-created_date", limit: 1000 },
+            { sort: "-created_date", limit: 1000, fields: ["status"] },
           ),
         ),
-        aman(daftarAktif("Order", { status: "selesai" }, { limit: 500 })),
         aman(
-          daftarAktif("Result", { status: "diverifikasi" }, { limit: 1000 }),
+          daftarAktif("Order", { status: "selesai" }, { limit: 5000, fields: ["id"] }),
+        ),
+        aman(
+          daftarAktif(
+            "Result",
+            { status: "diverifikasi" },
+            { limit: 1000, fields: ["order_id"] },
+          ),
         ),
         aman(
           daftarAktif(
             "Antrean",
             { tanggal: hariIni, status: { $in: ["menunggu", "dipanggil"] } },
-            { limit: 500 },
+            { limit: 500, fields: ["status"] },
           ),
         ),
       ]);
@@ -68,7 +78,7 @@ function useAntreanState() {
             daftarAktif(
               "Specimen",
               { order_id: { $in: idSampling }, status: "menunggu_sampling" },
-              { limit: 2000 },
+              { limit: 2000, fields: ["order_id"] },
             ),
           )
         : [];

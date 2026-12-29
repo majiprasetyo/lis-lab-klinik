@@ -4,7 +4,7 @@ import { Download, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Field, Input } from "@/components/common/Field";
 import { Button } from "@/components/ui/button";
-import { daftarAktif } from "@/lib/lab-api";
+import { daftarAktifPerBatch, daftarAktifSemua } from "@/lib/lab-api";
 import { formatTanggal, formatTanggalWaktu, hariIniJakarta } from "@/lib/format";
 import { MEDIA_LAPOR } from "@/lib/hasil";
 import { unduhExcel } from "@/lib/unduh";
@@ -36,15 +36,16 @@ function RekapKritisPage() {
     try {
       const mulai = new Date(`${from}T00:00:00+07:00`).toISOString();
       const selesai = new Date(`${to}T23:59:59.999+07:00`).toISOString();
-      const laporanList = await daftarAktif(
+      const laporanList = await daftarAktifSemua(
         "CriticalReport",
         { waktu_lapor: { $gte: mulai, $lte: selesai } },
-        { sort: "-waktu_lapor", limit: 500 }
+        { sort: "-waktu_lapor" }
       );
-      const ids = [...new Set(laporanList.map((l) => l.result_id).filter(Boolean))];
-      const hasilList = ids.length
-        ? await daftarAktif("Result", { id: { $in: ids } }, { limit: 500 })
-        : [];
+      const hasilList = await daftarAktifPerBatch(
+        "Result",
+        "id",
+        laporanList.map((l) => l.result_id)
+      );
       setLaporan(laporanList);
       setHasil(hasilList);
     } finally {

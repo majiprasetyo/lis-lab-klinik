@@ -1,5 +1,5 @@
 import { kunciJalan } from "@/lib/jalan";
-import { ambilAlamat, domisiliKosong, kolomDomisili } from "@/lib/domisili";
+import { alamatTinggal, ambilAlamat, domisiliBeda, domisiliKosong, kolomDomisili } from "@/lib/domisili";
 import { auditedWrite } from "@/lib/lab.server";
 import { gabungAlamat } from "@/lib/wilayah";
 
@@ -58,8 +58,9 @@ function syaratCariPasien(kata) {
 /**
  * Daftar/cari pasien langsung di database (menjangkau seluruh pasien walau > 500).
  * Mengembalikan `{ items, total }` dengan `total` adalah jumlah seluruh pasien aktif.
+ * `ringkas: true` hanya mengirim kolom yang tampil di halaman Data Pasien.
  */
-export async function cariPasien(base44, { q = "", limit = 200 } = {}) {
+export async function cariPasien(base44, { q = "", limit = 200, ringkas = false } = {}) {
   const svc = base44.asServiceRole;
   const kata = String(q || "").trim();
   const lim = Math.min(Math.max(Number(limit) || 200, 1), 500);
@@ -70,7 +71,7 @@ export async function cariPasien(base44, { q = "", limit = 200 } = {}) {
     svc.entities.Patient.count({ is_deleted: { $ne: true } }),
   ]);
 
-  return { items: daftar(res).map(lengkapPasien), total: Number(total) || 0 };
+  return { items: daftar(res).map(ringkas ? ringkasPasien : lengkapPasien), total: Number(total) || 0 };
 }
 
 /** Cari pasien lama untuk menyalin alamat & no. HP (pasien satu keluarga). */
@@ -180,6 +181,22 @@ export async function cariPasienNik(base44, { nik } = {}) {
     desa: p.desa || "",
     no_hp: p.no_hp || "",
     kunjungan_terakhir: terakhir?.tgl_order || terakhir?.created_date || "",
+  };
+}
+
+/** Kolom untuk tabel Data Pasien saja; domisili cukup alamat gabungannya. */
+function ringkasPasien(p) {
+  return {
+    id: p.id,
+    no_rm: p.no_rm || "",
+    nik: p.nik || "",
+    nama: p.nama || "",
+    tgl_lahir: p.tgl_lahir || "",
+    jenis_kelamin: p.jenis_kelamin || "",
+    status_perkawinan: p.status_perkawinan || "",
+    no_hp: p.no_hp || "",
+    alamat: p.alamat || "",
+    ...(domisiliBeda(p) ? { domisili_sama: false, domisili_alamat: alamatTinggal(p) } : {}),
   };
 }
 

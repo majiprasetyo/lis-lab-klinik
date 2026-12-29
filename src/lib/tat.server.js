@@ -1,5 +1,7 @@
 // Laporan waktu tunggu (TAT): menit dari penerimaan spesimen ke validasi hasil,
 // dibandingkan target TAT pada master pemeriksaan.
+import { ambilSemua, ambilSemuaPerKunci } from "@/lib/ambil-semua.server";
+
 function daftar(res) {
   return Array.isArray(res) ? res : res?.items || [];
 }
@@ -9,37 +11,34 @@ export async function laporanTat(base44, { from, to }) {
   const mulai = new Date(`${from}T00:00:00+07:00`).toISOString();
   const selesai = new Date(`${to}T23:59:59.999+07:00`).toISOString();
 
-  const hasil = daftar(
-    await svc.entities.Result.filter(
-      {
-        status: "divalidasi",
-        is_deleted: { $ne: true },
-        waktu_validasi: { $gte: mulai, $lte: selesai },
-      },
-      { sort: "-waktu_validasi", limit: 2000 }
-    )
+  const hasil = await ambilSemua(
+    svc.entities.Result,
+    {
+      status: "divalidasi",
+      is_deleted: { $ne: true },
+      waktu_validasi: { $gte: mulai, $lte: selesai },
+    },
+    { sort: "-waktu_validasi" }
   );
   if (!hasil.length) return { rows: [] };
 
-  const orderIds = [...new Set(hasil.map((h) => h.order_id).filter(Boolean))];
+  const orderIds = hasil.map((h) => h.order_id);
+  const aktif = { is_deleted: { $ne: true } };
   const [orders, specimens, tests] = await Promise.all([
-    svc.entities.Order.filter({ id: { $in: orderIds }, is_deleted: { $ne: true } }, { limit: 500 }),
-    svc.entities.Specimen.filter(
-      { order_id: { $in: orderIds }, is_deleted: { $ne: true } },
-      { limit: 1000 }
-    ),
+    ambilSemuaPerKunci(svc.entities.Order, "id", orderIds, aktif),
+    ambilSemuaPerKunci(svc.entities.Specimen, "order_id", orderIds, aktif),
     svc.entities.Test.filter(
       { kode: { $in: [...new Set(hasil.map((h) => h.test_kode).filter(Boolean))] }, is_deleted: { $ne: true } },
       { limit: 500 }
     ),
   ]);
 
-  const petaOrder = new Map(daftar(orders).map((o) => [o.id, o]));
+  const petaOrder = new Map(orders.map((o) => [o.id, o]));
   const petaTest = Object.fromEntries(daftar(tests).map((t) => [t.kode, t]));
 
   // Waktu mulai TAT paling awal per order (waktu sampling / terima spesimen).
   const terima = new Map();
-  daftar(specimens).forEach((s) => {
+  specimens.forEach((s) => {
     const mulai = s.waktu_terima || s.waktu_ambil;
     if (!mulai) return;
     if (s.status === "ditolak") return;

@@ -4,7 +4,7 @@ import { FileDown, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Field, Input } from "@/components/common/Field";
 import { Button } from "@/components/ui/button";
-import { daftarAktif } from "@/lib/lab-api";
+import { daftarAktif, daftarAktifSemua } from "@/lib/lab-api";
 import { hariIniJakarta } from "@/lib/format";
 import { labelAturan } from "@/lib/qc";
 import { unduhRekapPmi } from "@/lib/pmi-pdf";
@@ -40,10 +40,10 @@ function RekapPmiPage() {
       const from = `${bulan}-01`;
       const to = `${bulan}-${String(akhir).padStart(2, "0")}`;
       const [r, t, c, s] = await Promise.all([
-        daftarAktif(
+        daftarAktifSemua(
           "QcRun",
           { tanggal: { $gte: from, $lte: to } },
-          { sort: "tanggal", limit: 2000 }
+          { sort: "tanggal" }
         ),
         daftarAktif("Test", {}, { limit: 500 }),
         daftarAktif("CorrectiveAction", { status: "terbuka" }, { limit: 500 }),

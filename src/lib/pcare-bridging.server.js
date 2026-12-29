@@ -1,6 +1,7 @@
 // Bridging PCare tahap 2 — pengiriman pelayanan laboratorium BPJS ke PCare.
 // Semua panggilan memakai pcareRequest (tahap 1) sehingga tercatat di PcareLog.
 // Mendukung pengiriman manual maupun pengiriman otomatis latar belakang setelah validasi (opt-in).
+import { ambilSemua } from "@/lib/ambil-semua.server";
 import { pcareRequest } from "@/lib/pcare.server";
 import { auditedWrite } from "@/lib/lab.server";
 import { canKirimPcare, canRegister } from "@/lib/roles";
@@ -700,15 +701,16 @@ export async function daftarAntrianPcare(base44, { periode, jenis_layanan, statu
   wajibKirim(me);
   const svc = base44.asServiceRole;
 
-  const orders = daftar(
-    await svc.entities.Order.filter(
+  const orders = (
+    await ambilSemua(
+      svc.entities.Order,
       {
         penjamin: "bpjs",
         tgl_order: { $gte: `${periode}-01`, $lte: `${periode}-31` },
         status: { $ne: "batal" },
         is_deleted: { $ne: true },
       },
-      { sort: "tgl_order", limit: 1000 }
+      { sort: "tgl_order" }
     )
   ).filter((o) => jenis_layanan === "semua" || o.jenis_layanan_bpjs === jenis_layanan);
 
@@ -719,12 +721,10 @@ export async function daftarAntrianPcare(base44, { periode, jenis_layanan, statu
   const items = [];
   for (let i = 0; i < ids.length; i += 100) {
     items.push(
-      ...daftar(
-        await svc.entities.OrderItem.filter(
-          { order_id: { $in: ids.slice(i, i + 100) }, is_deleted: { $ne: true } },
-          { limit: 1000 }
-        )
-      )
+      ...(await ambilSemua(svc.entities.OrderItem, {
+        order_id: { $in: ids.slice(i, i + 100) },
+        is_deleted: { $ne: true },
+      }))
     );
   }
   const tests = daftar(await svc.entities.Test.filter({}, { limit: 900 }));
