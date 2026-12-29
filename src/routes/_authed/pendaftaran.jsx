@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -788,30 +788,58 @@ function PendaftaranPage() {
   const [aktif, setAktif] = useState(1);
   const tekanRef = useRef(false);
   const tundaRef = useRef(null);
+  const jangkarRef = useRef(null);
+  /** Pindah panel tanpa menggeser isian yang sedang dipakai (panel di atasnya menguncup). */
+  const pindahPanel = useCallback((n) => {
+    const el = document.activeElement;
+    jangkarRef.current =
+      el && el !== document.body ? { el, atas: el.getBoundingClientRect().top } : null;
+    setAktif(n);
+  }, []);
+  useLayoutEffect(() => {
+    const j = jangkarRef.current;
+    jangkarRef.current = null;
+    if (!j?.el.isConnected || !j.el.getClientRects().length) return;
+    const geser = j.el.getBoundingClientRect().top - j.atas;
+    if (Math.abs(geser) > 1) window.scrollBy({ top: geser, behavior: "instant" });
+  }, [aktif]);
   useEffect(() => {
-    // Saat klik mouse, panel baru menguncup setelah klik selesai — mencegah isian bergeser di
-    // bawah kursor sebelum klik terdaftar.
+    // Panel baru menguncup setelah ketukan/klik selesai — mencegah isian bergeser di bawah jari
+    // atau kursor sebelum klik terdaftar. Di layar sentuh urutannya pointerup → fokus → click,
+    // jadi yang ditunggu adalah click; pewaktu hanya cadangan bila tidak ada click (mis. seret).
+    let pewaktu;
+    const lepas = () => {
+      clearTimeout(pewaktu);
+      tekanRef.current = false;
+      const n = tundaRef.current;
+      tundaRef.current = null;
+      if (n != null) pindahPanel(n);
+    };
     const turun = () => {
+      clearTimeout(pewaktu);
       tekanRef.current = true;
     };
-    const naik = () => {
-      tekanRef.current = false;
-      setTimeout(() => {
-        if (tundaRef.current == null) return;
-        setAktif(tundaRef.current);
-        tundaRef.current = null;
-      }, 0);
+    const jadwalkan = (ms) => () => {
+      clearTimeout(pewaktu);
+      pewaktu = setTimeout(lepas, ms);
     };
+    const naik = jadwalkan(400);
+    const klik = jadwalkan(0);
     window.addEventListener("pointerdown", turun, true);
     window.addEventListener("pointerup", naik, true);
+    window.addEventListener("pointercancel", naik, true);
+    window.addEventListener("click", klik, true);
     return () => {
+      clearTimeout(pewaktu);
       window.removeEventListener("pointerdown", turun, true);
       window.removeEventListener("pointerup", naik, true);
+      window.removeEventListener("pointercancel", naik, true);
+      window.removeEventListener("click", klik, true);
     };
-  }, []);
+  }, [pindahPanel]);
   const masukPanel = (n) => () => {
     if (tekanRef.current) tundaRef.current = n;
-    else setAktif(n);
+    else pindahPanel(n);
   };
   // Panel terjauh yang pernah dicapai: kartu pasien baru menguncup setelah petugas sampai ke
   // data klinis, lalu tetap menguncup walau petugas kembali mengubah sumber/penjamin.
