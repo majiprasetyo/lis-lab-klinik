@@ -35,7 +35,7 @@ import {
 } from "@/lib/qz-tray";
 import {
   buatKuitansiEscp,
-  logoUrlKeEscp,
+  siapkanLogoEscp,
   OPSI_KERTAS_ESCP,
 } from "@/lib/qz-escp";
 import { buatLabelZpl } from "@/lib/qz-zpl";
@@ -261,9 +261,7 @@ function PengaturanPrinterPage() {
     try {
       const logoBytes =
         cfg.kuitansiLogo && logoUrl
-          ? await logoUrlKeEscp(logoUrl, {
-              tinggiMaks: cfg.kuitansiKertas === "cf_95x55" ? 48 : 72,
-            })
+          ? (await siapkanLogoEscp(logoUrl, { kertas: cfg.kuitansiKertas, printer: nama }))?.bytes
           : null;
       const bytes = buatKuitansiEscp({
         setting: settingLab,

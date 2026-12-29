@@ -83,13 +83,10 @@ export function tebakPrinterDotMatrix(daftar = []) {
 /** Pasang printer dot matrix untuk kuitansi RAW di komputer ini. */
 export function aktifkanKuitansiRaw(namaPrinter) {
   const p = bacaPengaturanPrinter();
-  // Logo memakai grafis 24-pin; printer 9-pin (LX/FX) mencetaknya sebagai karakter acak.
-  const sembilanPin = /\b(lx|fx)[\s-]?\d{3}/i.test(namaPrinter);
   simpanPengaturanPrinter({
     ...p,
     aktif: true,
     modeKuitansi: "escp",
-    kuitansiLogo: sembilanPin ? false : p.kuitansiLogo,
     printer: { ...p.printer, kuitansi: namaPrinter },
   });
 }

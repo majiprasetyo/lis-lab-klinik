@@ -24,7 +24,7 @@ import {
   kuitansiRawAktif,
   simpanPengaturanPrinter,
 } from "@/lib/qz-tray";
-import { buatKuitansiEscp, escpKeTeks, logoUrlKeEscp } from "@/lib/qz-escp";
+import { buatKuitansiEscp, escpKeTeks, siapkanLogoEscp } from "@/lib/qz-escp";
 
 /** Ukuran kertas terakhir disimpan per komputer (loket thermal tidak perlu memilih ulang). */
 const KUNCI_UKURAN = "lis.kwitansi.ukuran";
@@ -84,6 +84,7 @@ export function CetakKwitansi({
   );
   const [logoUrl, setLogoUrl] = useState("");
   const [logoSiap, setLogoSiap] = useState(false);
+  const [logoRaw, setLogoRaw] = useState(null);
   const autoDipicuRef = useRef("");
   const onDicetakRef = useRef(onDicetak);
   onDicetakRef.current = onDicetak;
@@ -119,6 +120,21 @@ export function CetakKwitansi({
       alive = false;
     };
   }, [setting?.logo]);
+
+  // Logo versi titik dot matrix untuk pratinjau (sama persis dengan yang dikirim ke printer).
+  useEffect(() => {
+    let alive = true;
+    setLogoRaw(null);
+    if (raw?.kuitansiLogo && logoUrl) {
+      siapkanLogoEscp(logoUrl, {
+        kertas: raw.kuitansiKertas,
+        printer: raw.printer.kuitansi,
+      }).then((l) => alive && setLogoRaw(l));
+    }
+    return () => {
+      alive = false;
+    };
+  }, [raw, logoUrl]);
 
   const jalankanCetak = useCallback(
     async (ukuranPakai, { otomatis = false } = {}) => {
@@ -275,6 +291,17 @@ export function CetakKwitansi({
             <div className="mx-auto w-fit bg-white shadow">
               {raw ? (
                 <pre className="p-4 font-mono text-[12px] leading-[1.35] text-black">
+                  {logoRaw ? (
+                    <img
+                      src={logoRaw.gambar}
+                      alt="Logo"
+                      className="mx-auto"
+                      style={{
+                        width: `${logoRaw.lebarInci * 72}px`,
+                        height: `${logoRaw.tinggiInci * 72}px`,
+                      }}
+                    />
+                  ) : null}
                   {escpKeTeks(
                     buatKuitansiEscp({
                       setting,
@@ -308,9 +335,7 @@ export function CetakKwitansi({
           if (cfg.modeKuitansi !== "escp") return false;
           const logoBytes =
             cfg.kuitansiLogo && logoUrl
-              ? await logoUrlKeEscp(logoUrl, {
-                  tinggiMaks: cfg.kuitansiKertas === "cf_95x55" ? 48 : 72,
-                })
+              ? (await siapkanLogoEscp(logoUrl, { kertas: cfg.kuitansiKertas, printer }))?.bytes
               : null;
           const bytes = buatKuitansiEscp({
             setting,
