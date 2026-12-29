@@ -90,7 +90,7 @@ export function SuratDialog({ open, onOpenChange, orderId, jenis, dokter = [], b
         if (!alive) return;
         setData(res);
         const akhir = res.riwayatSurat?.[0];
-        setKeperluan(akhir?.keperluan || "");
+        setKeperluan(akhir?.keperluan || res.order?.keperluan_surat || "");
         setTtdId(akhir?.penandatangan_staff_id || res.dokterPj?.id || "");
         setCatatan(akhir?.catatan || "");
         setKesimpulan(akhir?.kesimpulan?.includes("CATATAN") ? "sehat_catatan" : "sehat");

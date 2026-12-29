@@ -8,6 +8,7 @@ import { catatKontakFaskes } from "@/lib/faskes.server";
 import { pastikanPasien } from "@/lib/pasien.server";
 import { kirimPendaftaranKunjungan } from "@/lib/pcare-bridging.server";
 import { PENGIRIM_APS } from "@/lib/konsul";
+import { keteranganSurat, labelTujuanSurat, suratTanpaTes } from "@/lib/tujuan-surat";
 
 const WAJIB_PENGANTAR = [
   ["asal_perujuk", "asal perujuk"],
@@ -64,6 +65,26 @@ export async function buatOrderLengkap(
     order.fktp_mitra_id = "";
     order.fktp_mitra_nama = "";
     order.no_rujukan = "";
+  }
+
+  // Permohonan surat: dicatat sebagai APS; keterangan klinis disusun dari keperluan surat.
+  const tujuan = aps ? [...new Set(order.tujuan_surat || [])] : [];
+  order.tujuan_surat = tujuan;
+  if (tujuan.length) {
+    if (String(order.keperluan_surat || "").trim().length < 3) {
+      throw new Error("Isi keperluan surat.");
+    }
+    const hasil = await svc.entities.Test.filter(
+      { kode: { $in: items.map((i) => i.test_kode) }, is_deleted: { $ne: true } },
+      { limit: 500 }
+    );
+    const kurang = suratTanpaTes(tujuan, Array.isArray(hasil) ? hasil : hasil?.items || []);
+    if (kurang.length) {
+      throw new Error(`Pilih pemeriksaan untuk ${labelTujuanSurat(kurang)}.`);
+    }
+    order.diagnosis_klinis = keteranganSurat(tujuan, order.keperluan_surat);
+  } else {
+    order.keperluan_surat = "";
   }
 
   if (aps) {

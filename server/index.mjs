@@ -4,6 +4,7 @@
 //   3. aplikasi TanStack Start (halaman + fungsi server) dari dist/server/server.js.
 import fs from "node:fs";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { serve } from "@hono/node-server";
 import { closeDb, mimeOf, openAppIcon } from "lis-platform/core";
@@ -16,6 +17,10 @@ const { default: app } = await import(pathToFileURL(path.join(root, "dist", "ser
 
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || "0.0.0.0";
+
+// Wajib lewat Readable.toWeb: `new Response(createReadStream())` melempar galat tak tertangkap
+// (seluruh server mati) bila browser membatalkan unduhan di tengah jalan.
+const isiBerkas = (file) => Readable.toWeb(fs.createReadStream(file));
 
 function staticFile(pathname) {
   if (pathname === "/" || pathname.includes("\0")) return null;
@@ -34,7 +39,7 @@ function staticFile(pathname) {
   const type = { ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
     ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".map": "application/json", ".html": "text/html; charset=utf-8",
     ".webmanifest": "application/manifest+json" }[ext] || mimeOf(file);
-  return new Response(fs.createReadStream(file), {
+  return new Response(isiBerkas(file), {
     headers: {
       "content-type": type,
       "content-length": String(stat.size),
@@ -47,7 +52,7 @@ function staticFile(pathname) {
 async function favicon() {
   const icon = await openAppIcon().catch(() => null);
   if (!icon) return new Response(null, { status: 204, headers: { "cache-control": "public, max-age=300" } });
-  return new Response(fs.createReadStream(icon.file), {
+  return new Response(isiBerkas(icon.file), {
     headers: { "content-type": icon.mime, "content-length": String(icon.size), "cache-control": "public, max-age=3600" },
   });
 }
