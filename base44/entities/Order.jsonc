@@ -74,6 +74,21 @@
         "yellow"
       ]
     },
+    "tujuan_surat": {
+      "type": "array",
+      "title": "Tujuan kunjungan: surat keterangan yang dimohon",
+      "items": {
+        "type": "string",
+        "enum": [
+          "bebas_narkoba",
+          "sehat_jasmani"
+        ]
+      }
+    },
+    "keperluan_surat": {
+      "type": "string",
+      "title": "Keperluan surat keterangan"
+    },
     "aps_pernyataan": {
       "type": "boolean",
       "title": "APS: pasien menyatakan meminta pemeriksaan sendiri"

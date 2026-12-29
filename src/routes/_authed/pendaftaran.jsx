@@ -8,6 +8,8 @@ import { CariPasienKunci } from "@/components/pendaftaran/CariPasienKunci";
 import { FormPasienBaru } from "@/components/pendaftaran/FormPasienBaru";
 import { DataKlinisForm } from "@/components/pendaftaran/DataKlinisForm";
 import { SumberPermintaanField } from "@/components/pendaftaran/SumberPermintaanField";
+import { TujuanKunjunganField } from "@/components/pendaftaran/TujuanKunjunganField";
+import { PermohonanSuratForm } from "@/components/pendaftaran/PermohonanSuratForm";
 import { PilihPemeriksaan } from "@/components/pendaftaran/PilihPemeriksaan";
 import { StripPasien } from "@/components/pendaftaran/StripPasien";
 import { PanelTerpilih } from "@/components/pendaftaran/PanelTerpilih";
@@ -25,6 +27,13 @@ import { LABEL_PENJAMIN } from "@/lib/fktp-mitra";
 import { LABEL_LAYANAN_BPJS } from "@/lib/frekuensi-bpjs";
 import { umurTahun } from "@/lib/persetujuan";
 import { PAKET_SKS } from "@/lib/katalog-sks";
+import {
+  TUJUAN_SURAT,
+  keteranganSurat,
+  labelTujuanSurat,
+  paketSurat,
+  suratTanpaTes,
+} from "@/lib/tujuan-surat";
 import { LOKASI_DEFAULT, LOKASI_SAMPEL_KIRIMAN } from "@/lib/quicktext";
 import { WILAYAH_DEFAULT } from "@/lib/wilayah";
 import { tanggalJakarta } from "@/lib/waktu";
@@ -54,6 +63,9 @@ export const Route = createFileRoute("/_authed/pendaftaran")({
 });
 
 const KLINIS_KOSONG = {
+  // Terisi = pemohon surat keterangan (tanpa surat pengantar & diagnosis).
+  tujuan_surat: [],
+  keperluan_surat: "",
   sumber_permintaan: "",
   penjamin: "umum",
   no_kartu_bpjs: "",
@@ -115,7 +127,7 @@ const KURANG_SUMBER = new Set([
 function panelKurang(k) {
   if (k === "pasien" || k.endsWith("pasien baru")) return 1;
   if (KURANG_SUMBER.has(k)) return 2;
-  if (k === "pemeriksaan") return 4;
+  if (k.startsWith("pemeriksaan")) return 4;
   return 3;
 }
 
@@ -349,6 +361,8 @@ function PendaftaranPage() {
   // Peserta Prolanis/PRB aktif (dari cek PCare via NIK / no. kartu): penjamin BPJS +
   // jenis layanan Prolanis/PRB otomatis, diagnosis & obat diisi awal bila masih kosong.
   const prolanisRef = useRef("");
+  const tujuanRef = useRef([]);
+  tujuanRef.current = form.tujuan_surat;
   useEffect(() => {
     const hasil = pcare?.hasil;
     const prog = programProlanis(hasil);
@@ -356,6 +370,8 @@ function PendaftaranPage() {
     const kunci = `${hasil.no_kartu || ""}|${patient?.id || ""}`;
     if (prolanisRef.current === kunci) return;
     prolanisRef.current = kunci;
+    // Permohonan surat tidak dijamin Prolanis: penjamin & isian klinis tidak diubah.
+    if (tujuanRef.current.length) return;
 
     const saran = saranKlinisProlanis(prog);
     setForm((f) => {
@@ -479,6 +495,58 @@ function PendaftaranPage() {
     });
   }
 
+  /** Pilih/lepas surat: paketnya ikut terpilih/terlepas, order dicatat atas permintaan sendiri. */
+  function pilihSurat(jenis) {
+    const lepas = form.tujuan_surat.includes(jenis);
+    const daftarSurat = lepas
+      ? form.tujuan_surat.filter((j) => j !== jenis)
+      : [...form.tujuan_surat, jenis];
+    const p = paketSurat(jenis, paketMaster, petaTest);
+    if (p) {
+      const kunci = p.kode || p.id;
+      setPaketDipilih((prev) => {
+        const next = { ...prev };
+        if (lepas) delete next[kunci];
+        else next[kunci] = p;
+        return next;
+      });
+    } else if (!lepas) {
+      toast.warning(
+        `Paket untuk ${TUJUAN_SURAT[jenis].label} belum ada. Pasang di Master Pemeriksaan, atau pilih pemeriksaannya manual.`,
+        { duration: 9000 }
+      );
+    }
+    const bpjs = !lepas && form.penjamin === "bpjs";
+    if (bpjs) toast.info("Penjamin diubah ke Umum: surat keterangan tidak dijamin BPJS.");
+    setForm((f) => ({
+      ...f,
+      tujuan_surat: daftarSurat,
+      sumber_permintaan: daftarSurat.length ? "aps" : "",
+      penjamin: bpjs ? "umum" : f.penjamin,
+      // Pernyataan menyebut surat yang diminta, jadi harus dicentang ulang bila berubah.
+      aps_pernyataan: false,
+    }));
+  }
+
+  /** Kembali ke pemeriksaan laboratorium biasa: lepas semua surat beserta paketnya. */
+  function pilihLab() {
+    if (!form.tujuan_surat.length) return;
+    const kunci = form.tujuan_surat
+      .map((j) => paketSurat(j, paketMaster, petaTest))
+      .filter(Boolean)
+      .map((p) => p.kode || p.id);
+    setPaketDipilih((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([k]) => !kunci.includes(k)))
+    );
+    setForm((f) => ({
+      ...f,
+      tujuan_surat: [],
+      keperluan_surat: "",
+      sumber_permintaan: "",
+      aps_pernyataan: false,
+    }));
+  }
+
   /** Hapus satu tes dari panel Terpilih — tes paket ikut melepas paketnya. */
   function hapusTes(t) {
     Object.values(paketDipilih)
@@ -587,6 +655,7 @@ function PendaftaranPage() {
 
   const konsul = form.sumber_permintaan === "konsul_dokter_jaga";
   const aps = form.sumber_permintaan === "aps";
+  const surat = form.tujuan_surat.length > 0;
 
   /** FKTP mitra: pisah tagihan tes yang ditanggung FKTP dan yang dibayar pasien. */
   const cakupanFktp = useMemo(() => {
@@ -666,7 +735,13 @@ function PendaftaranPage() {
       if (!form.jenis_layanan_bpjs) arr.push("jenis layanan BPJS");
     }
     if (form.penjamin === "fktp_mitra" && !form.fktp_mitra_id) arr.push("FKTP mitra");
-    if (form.sumber_permintaan === "aps") {
+    if (form.tujuan_surat.length) {
+      if (String(form.keperluan_surat || "").trim().length < 3) arr.push("keperluan surat");
+      if (!form.aps_pernyataan) arr.push("persetujuan pemohon surat");
+      suratTanpaTes(form.tujuan_surat, tes).forEach((j) =>
+        arr.push(`pemeriksaan ${TUJUAN_SURAT[j].label}`)
+      );
+    } else if (form.sumber_permintaan === "aps") {
       if (!String(form.diagnosis_klinis || "").trim()) arr.push("alasan/keperluan pemeriksaan");
       if (!form.aps_pernyataan) arr.push("pernyataan APS pasien");
       if (!tes.length) arr.push("pemeriksaan");
@@ -752,14 +827,14 @@ function PendaftaranPage() {
   }, [patient, pasienBaru]);
 
   const ringkasSumber = gabung(
-    metaSumber(form.sumber_permintaan).label,
+    surat ? labelTujuanSurat(form.tujuan_surat) : metaSumber(form.sumber_permintaan).label,
     LABEL_PENJAMIN[form.penjamin] || form.penjamin,
     form.penjamin === "bpjs" ? LABEL_LAYANAN_BPJS[form.jenis_layanan_bpjs] : "",
     form.penjamin === "fktp_mitra" ? fktpList.find((f) => f.id === form.fktp_mitra_id)?.nama : ""
   );
 
   const ringkasKlinis = aps
-    ? gabung(form.diagnosis_klinis)
+    ? gabung(surat ? form.keperluan_surat : form.diagnosis_klinis)
     : gabung(
         form.asal_ruang,
         form.dokter_pengirim,
@@ -811,9 +886,15 @@ function PendaftaranPage() {
             dokter_pengirim: form.dokter_pengirim,
             nomor_surat: form.nomor_surat,
             tanggal_surat: form.tanggal_surat,
-            diagnosis_klinis: form.diagnosis_klinis,
-            diagnosis_icd10_kode: form.diagnosis_icd10_kode.trim(),
-            diagnosis_icd10_display: form.diagnosis_icd10_display.trim(),
+            tujuan_surat: form.tujuan_surat,
+            keperluan_surat: surat ? form.keperluan_surat.trim() : "",
+            diagnosis_klinis: surat
+              ? keteranganSurat(form.tujuan_surat, form.keperluan_surat)
+              : form.diagnosis_klinis,
+            diagnosis_icd10_kode: surat ? ICD10_BAWAAN.kode : form.diagnosis_icd10_kode.trim(),
+            diagnosis_icd10_display: surat
+              ? ICD10_BAWAAN.display
+              : form.diagnosis_icd10_display.trim(),
             obat_dikonsumsi: form.obat_dikonsumsi,
             lama_konsumsi_obat: form.lama_konsumsi_obat,
             pengirim_nama: aps ? PENGIRIM_APS : form.dokter_pengirim,
@@ -932,7 +1013,7 @@ function PendaftaranPage() {
                 onUlangi={ulangiOrder}
                 onKunjungan={setKunjunganPasien}
                 onFokus={(target) =>
-                  fokusKe(target === "nama" ? "pasien-baru-nama" : "sumber-permintaan")
+                  fokusKe(target === "nama" ? "pasien-baru-nama" : "tujuan-kunjungan")
                 }
               />
               {pasienBaru ? (
@@ -957,7 +1038,7 @@ function PendaftaranPage() {
 
           <Panel
             step="2"
-            title="Sumber permintaan & penjamin"
+            title="Tujuan kunjungan & penjamin"
             description="Wajib. Menentukan alur order dan siapa yang membayar."
             id="panel-sumber"
             onFocusCapture={masukPanel(2)}
@@ -965,12 +1046,22 @@ function PendaftaranPage() {
             onUbah={ubahPanel(2, "panel-sumber")}
           >
             <div className="space-y-3">
-              <div id="sumber-permintaan">
-                <SumberPermintaanField
-                  value={form.sumber_permintaan}
-                  onChange={(v) => set("sumber_permintaan", v)}
+              <div id="tujuan-kunjungan">
+                <TujuanKunjunganField
+                  surat={form.tujuan_surat}
+                  onLab={pilihLab}
+                  onSurat={pilihSurat}
+                  disabled={loading}
                 />
               </div>
+              {surat ? null : (
+                <div id="sumber-permintaan" className="border-t border-border pt-3">
+                  <SumberPermintaanField
+                    value={form.sumber_permintaan}
+                    onChange={(v) => set("sumber_permintaan", v)}
+                  />
+                </div>
+              )}
               <div id="isian-penjamin" className="border-t border-border pt-3">
                 <p className="mb-1 text-[12px] font-semibold text-foreground">
                   Penjamin
@@ -1018,7 +1109,19 @@ function PendaftaranPage() {
             </Panel>
           ) : (
             <>
-              {aps ? (
+              {surat ? (
+                <Panel
+                  step="3"
+                  title="Permohonan surat"
+                  description="Tanpa surat pengantar dan diagnosis. Keperluan ikut terisi saat surat diterbitkan."
+                  id="panel-klinis"
+                  onFocusCapture={masukPanel(3)}
+                  ringkas={kuncup(3) ? ringkasKlinis : null}
+                  onUbah={ubahPanel(3, "panel-klinis")}
+                >
+                  <PermohonanSuratForm form={form} set={set} />
+                </Panel>
+              ) : aps ? (
                 <Panel
                   step="3"
                   title="Atas permintaan sendiri (APS)"
