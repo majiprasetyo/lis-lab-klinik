@@ -21,6 +21,7 @@
         "Imunoserologi",
         "Molekuler",
         "Mikrobiologi",
+        "Toksikologi",
         "Pemeriksaan Umum"
       ],
       "enumColors": [
@@ -31,6 +32,7 @@
         "purple",
         "pink",
         "gray",
+        "orange",
         "blue"
       ]
     },

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ListChecks, Plus, Stethoscope, Tags } from "lucide-react";
+import { ListChecks, Pill, Plus, Stethoscope, Tags } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { DataTable } from "@/components/data/DataTable";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -13,8 +13,9 @@ import { canManageMaster } from "@/lib/roles";
 import { daftarAktif } from "@/lib/lab-api";
 import { BAGIAN_LIST } from "@/hooks/useBerandaData";
 import { rupiah } from "@/lib/format";
-import { pasangKatalogSksFn } from "@/lib/server-fns";
+import { pasangKatalogNapzaFn, pasangKatalogSksFn } from "@/lib/server-fns";
 import { PAKET_SKS } from "@/lib/katalog-sks";
+import { KATALOG_NAPZA, PAKET_NAPZA, bacaTarif } from "@/lib/katalog-napza";
 
 export const Route = createFileRoute("/_authed/master-pemeriksaan/")({
   validateSearch: (search) => ({
@@ -38,6 +39,8 @@ function MasterPage() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const pasangSks = useServerFn(pasangKatalogSksFn);
   const [memasangSks, setMemasangSks] = useState(false);
+  const pasangNapza = useServerFn(pasangKatalogNapzaFn);
+  const [memasangNapza, setMemasangNapza] = useState(false);
 
   async function katalogSks() {
     const ok = window.confirm(
@@ -65,6 +68,34 @@ function MasterPage() {
       toast.error(err?.message || "Gagal memasang katalog SKS");
     } finally {
       setMemasangSks(false);
+    }
+  }
+
+  async function katalogNapza() {
+    const isi = window.prompt(
+      `Tambahkan paket "${PAKET_NAPZA.nama}"?\n\n` +
+        `Parameter: ${KATALOG_NAPZA.map((d) => d.nama).join(", ")}.\n` +
+        `Pemeriksaan dan paket yang sudah ada tidak ditimpa.\n\n` +
+        `Isi tarif paket (Rp), mis. 150.000:`
+    );
+    if (isi === null) return;
+    const tarif = bacaTarif(isi);
+    if (tarif === null) {
+      toast.error("Tarif paket belum benar. Isi angka saja, mis. 150.000.");
+      return;
+    }
+    setMemasangNapza(true);
+    try {
+      const r = await pasangNapza({ data: { tarif } });
+      toast.success(
+        `Tes NAPZA: ${r.dibuat.length} dibuat, ${r.ditandai.length} dilengkapi, ${r.sudahAda.length} sudah ada. ${r.paket}`,
+        { duration: 8000 }
+      );
+      muat();
+    } catch (err) {
+      toast.error(err?.message || "Gagal memasang tes NAPZA");
+    } finally {
+      setMemasangNapza(false);
     }
   }
 
@@ -251,6 +282,16 @@ function MasterPage() {
               >
                 <Stethoscope className="h-3.5 w-3.5" />
                 Katalog Surat Sehat
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5 text-[12px]"
+                disabled={memasangNapza}
+                onClick={katalogNapza}
+              >
+                <Pill className="h-3.5 w-3.5" />
+                Tes NAPZA
               </Button>
               <Button
                 size="sm"

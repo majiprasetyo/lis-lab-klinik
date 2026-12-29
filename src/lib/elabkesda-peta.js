@@ -1,3 +1,5 @@
+import { PAKET_NAPZA } from "@/lib/katalog-napza";
+
 // Pemetaan pemeriksaan e-Labkesda → master LIS (Paket / Test) untuk impor order otomatis.
 // e-Labkesda tidak menampilkan kode pemeriksaan di halaman detail, jadi pencocokan memakai nama:
 //   baris induk "BAGIAN / NAMA" (mis. "HEMATOLOGI / DARAH LENGKAP") dengan sub-parameter "↳ ...".
@@ -11,6 +13,8 @@ export const ALIAS = {
   "gula darah 2 jpp": { tes: ["G2PP"] },
   "gula darah sewaktu": { tes: ["GDS"] },
   "cholesterol total": { tes: ["CHOL"] },
+  // "NAPZA / (TES NAPZA)" — panel 6 parameter (lihat katalog-napza.js).
+  "(tes napza)": { paket: PAKET_NAPZA.kode },
   "feses rutin": { tes: ["F-WARNA", "F-KONS", "F-DRL", "F-ERI", "F-LEU", "F-TELUR", "F-AMUBA"] },
 };
 

@@ -187,6 +187,7 @@ import {
   usulkanLoincMassal,
 } from "@/lib/loinc-massal.server";
 import { pasangKatalogSks } from "@/lib/katalog-sks.server";
+import { pasangKatalogNapza } from "@/lib/katalog-napza.server";
 import { muatPengaturanSks, simpanItemSks } from "@/lib/surat-sehat.server";
 import {
   cekDiagnosticReport,
@@ -377,6 +378,14 @@ export const simpanLoincMassalFn = createServerFn({ method: "POST" })
 export const pasangKatalogSksFn = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .handler(async ({ context }) => pasangKatalogSks(context.getBase44()));
+
+/** Pasang panel NAPZA 6 parameter + paketnya (tes yang ada tidak ditimpa). */
+export const pasangKatalogNapzaFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ tarif: z.number().int().min(0).max(100_000_000) }))
+  .handler(async ({ data, context }) =>
+    pasangKatalogNapza(context.getBase44(), data),
+  );
 
 /** Pengaturan surat sehat (dokter/admin/mutu): pemeriksaan fisik & isi Paket SKS. */
 export const muatPengaturanSksFn = createServerFn({ method: "POST" })
