@@ -1,6 +1,7 @@
 // Alur konsultasi dokter: validasi order tanpa surat pengantar, penambahan
 // pemeriksaan di luar pengantar, dan pembatalan konsul. Semua penulisan lewat auditedWrite.
 import { auditedWrite } from "@/lib/lab.server";
+import { denganTransaksi } from "@/lib/nomor.server";
 import { canRegister } from "@/lib/roles";
 import { buatSpesimenOrder } from "@/lib/spesimen.server";
 import { statusSetelahTerdaftar } from "@/lib/order-status";
@@ -34,7 +35,11 @@ async function namaDokter(svc, me) {
  * Validasi & kirim konsul ke pendaftaran: isi anamnesis/diagnosis, tambah
  * pemeriksaan (item lama tidak dihapus), lalu status order menjadi terdaftar.
  */
-export async function simpanKonsul(base44, data) {
+export function simpanKonsul(base44, data) {
+  return denganTransaksi([`Konsul:${data.order_id}`], () => prosesKonsul(base44, data));
+}
+
+async function prosesKonsul(base44, data) {
   const me = await pastikanDokter(base44);
   const svc = base44.asServiceRole;
 

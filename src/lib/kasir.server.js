@@ -1,7 +1,7 @@
 // Modul kasir: tagihan per order, pembayaran, pembatalan, setoran harian,
 // dan tagihan instansi. Semua penulisan lewat auditedWrite (AuditLog).
 import { auditedWrite } from "@/lib/lab.server";
-import { denganKunci, nomorBerikutnya } from "@/lib/nomor.server";
+import { denganKunci, denganTransaksi, nomorBerikutnya } from "@/lib/nomor.server";
 import { tanggalJakarta } from "@/lib/waktu";
 import { kodeDicover, pisahCakupan } from "@/lib/fktp-mitra";
 import { lolosSyaratKlinis } from "@/lib/order-status";
@@ -276,7 +276,12 @@ async function cekRrnQris(svc, referensi, total) {
 }
 
 /** Simpan pembayaran satu tagihan order. */
-export async function simpanPembayaran(base44, data) {
+export function simpanPembayaran(base44, data) {
+  // Kwitansi, penanda QRIS, dan status order tersimpan bersama; satu order tidak bisa dibayar dua kali.
+  return denganTransaksi(["Payment:no_kwitansi"], () => prosesPembayaran(base44, data));
+}
+
+async function prosesPembayaran(base44, data) {
   const me = await perluKasir(base44);
   const svc = base44.asServiceRole;
 
@@ -626,7 +631,11 @@ export async function ajukanPembatalan(base44, { payment_id, alasan, refund }) {
 }
 
 /** Admin/pimpinan menyetujui atau menolak pembatalan. */
-export async function setujuiPembatalan(base44, { payment_id, setuju }) {
+export function setujuiPembatalan(base44, data) {
+  return denganTransaksi(["Payment:no_kwitansi"], () => prosesPembatalan(base44, data));
+}
+
+async function prosesPembatalan(base44, { payment_id, setuju }) {
   const me = await perluPersetujuan(base44);
   const svc = base44.asServiceRole;
   const p = await svc.entities.Payment.get(payment_id);
@@ -795,7 +804,12 @@ export async function rekapKas(base44, { tanggal, kasir_email }) {
 }
 
 /** Tutup kas: simpan rekap harian dan kunci transaksi tanggal itu. */
-export async function tutupKas(base44, data) {
+export function tutupKas(base44, data) {
+  // Kunci yang sama dengan pembayaran: tidak ada kwitansi baru masuk di antara hitung dan tutup.
+  return denganTransaksi(["Payment:no_kwitansi"], () => prosesTutupKas(base44, data));
+}
+
+async function prosesTutupKas(base44, data) {
   const me = await perluKasir(base44);
   const svc = base44.asServiceRole;
   const kasir_email = data.kasir_email || me.email;
@@ -883,7 +897,11 @@ export async function simpanInstansi(base44, data) {
 }
 
 /** Buat dokumen tagihan instansi untuk satu periode. */
-export async function buatTagihanInstansi(base44, { instansi_id, periode }) {
+export function buatTagihanInstansi(base44, data) {
+  return denganTransaksi(["TagihanInstansi:nomor"], () => prosesTagihanInstansi(base44, data));
+}
+
+async function prosesTagihanInstansi(base44, { instansi_id, periode }) {
   const me = await perluKasir(base44);
   const svc = base44.asServiceRole;
 

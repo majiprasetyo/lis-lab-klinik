@@ -1,6 +1,7 @@
 // Inti platform pengganti Base44: database (PostgreSQL), aturan akses (RLS), login, dan penyimpanan berkas.
 // Dipakai bersama oleh server Node (server/index.mjs), oleh kode server aplikasi (lewat lis-platform/sdk),
 // dan oleh skrip impor data. Satu proses = satu instance modul ini.
+import { AsyncLocalStorage } from "node:async_hooks";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -52,6 +53,85 @@ export function db() {
     pool.on("error", (e) => console.error("[db] koneksi idle error:", e.message));
   }
   return pool;
+}
+
+const transaksiAktif = new AsyncLocalStorage();
+
+/** Transaksi yang sedang berjalan pada alur pemanggilan ini (undefined bila tidak ada). */
+function trxKini() {
+  const t = transaksiAktif.getStore();
+  return t?.buka ? t : undefined;
+}
+
+/** Satu koneksi hanya bisa mengerjakan satu perintah: antrekan supaya SAVEPOINT tidak saling tumpang. */
+function antre(trx, kerja) {
+  const giliran = trx.ekor.then(kerja);
+  trx.ekor = giliran.catch(() => {});
+  return giliran;
+}
+
+/** Kueri tunggal: ikut transaksi yang berjalan, selain itu lewat pool. */
+function kueri(sql, params) {
+  const trx = trxKini();
+  return trx ? antre(trx, () => trx.client.query(sql, params)) : db().query(sql, params);
+}
+
+/** Pinjam satu koneksi, jalankan BEGIN … COMMIT, dan batalkan semuanya bila ada yang gagal. */
+async function denganKoneksi(kerja) {
+  const client = await db().connect();
+  let rusak;
+  // Tanpa pendengar ini, koneksi yang putus saat dipinjam menjatuhkan seluruh proses server.
+  const saatRusak = (e) => { rusak = e; };
+  client.on("error", saatRusak);
+  try {
+    await client.query("BEGIN");
+    const hasil = await kerja(client);
+    // Bila ada kueri gagal yang galatnya ditelan, PostgreSQL menjawab COMMIT dengan ROLLBACK.
+    const akhir = await client.query("COMMIT");
+    if (akhir.command !== "COMMIT") throw new PlatformError("Penyimpanan dibatalkan. Silakan coba lagi.", 500);
+    return hasil;
+  } catch (e) {
+    await client.query("ROLLBACK").catch((g) => { rusak = rusak || g; });
+    throw e;
+  } finally {
+    client.removeListener("error", saatRusak);
+    client.release(rusak);
+  }
+}
+
+/** Beberapa perintah tulis yang harus utuh; di dalam transaksi memakai SAVEPOINT. */
+async function blokTulis(kerja) {
+  const trx = trxKini();
+  if (!trx) return denganKoneksi(kerja);
+  return antre(trx, async () => {
+    await trx.client.query("SAVEPOINT blok");
+    try {
+      const hasil = await kerja(trx.client);
+      await trx.client.query("RELEASE SAVEPOINT blok");
+      return hasil;
+    } catch (e) {
+      await trx.client.query("ROLLBACK TO SAVEPOINT blok").catch(() => {});
+      throw e;
+    }
+  });
+}
+
+/**
+ * Jalankan `fn` sebagai satu kesatuan: semua entitas yang ditulis di dalamnya tersimpan semua, atau
+ * tidak sama sekali. Transaksi di dalam transaksi ikut transaksi luar.
+ * Jangan memanggil layanan luar (PCare, SatuSehat) di dalamnya: hasilnya tidak bisa dibatalkan.
+ */
+export async function transaksi(fn) {
+  if (trxKini()) return fn();
+  return denganKoneksi(async (client) => {
+    const trx = { client, ekor: Promise.resolve(), buka: true };
+    try {
+      return await transaksiAktif.run(trx, fn);
+    } finally {
+      trx.buka = false;
+      await trx.ekor;
+    }
+  });
 }
 
 export async function closeDb() {
@@ -328,7 +408,7 @@ async function selectRows(entity, query, { sort, limit, skip } = {}) {
     : `(SELECT id, data FROM ${table(entity)} WHERE ${where} OFFSET 0) t`;
   const sql = `SELECT data FROM ${sumber} ORDER BY ${order} LIMIT ${lim + 1} OFFSET ${off}`;
   try {
-    const { rows } = await db().query(sql, b.params);
+    const { rows } = await kueri(sql, b.params);
     return { rows: rows.slice(0, lim).map((r) => r.data), more: rows.length > lim, lim, off };
   } catch (e) {
     if (e.code === "2201B") throw badQuery("Pola pencarian (regex) tidak valid");
@@ -374,9 +454,9 @@ async function readArray(ctx, entity, query, sort, limit, skip, fields) {
   return rows.map((r) => project(r, fields));
 }
 
-async function fetchOne(entity, id, client = db()) {
-  await ensureTable(entity, client);
-  const { rows } = await client.query(`SELECT data FROM ${table(entity)} WHERE id = $1`, [String(id)]);
+async function fetchOne(entity, id) {
+  await ensureTable(entity);
+  const { rows } = await kueri(`SELECT data FROM ${table(entity)} WHERE id = $1`, [String(id)]);
   return rows[0]?.data || null;
 }
 
@@ -405,7 +485,7 @@ export function entityHandler(ctx, entity) {
       if (rule === false) throw forbidden();
       await ensureTable(entity);
       const b = new SqlBuilder();
-      const { rows } = await db().query(`SELECT count(*)::int AS n FROM ${table(entity)} WHERE ${whereExpr(b, combine(query, rule))}`, b.params);
+      const { rows } = await kueri(`SELECT count(*)::int AS n FROM ${table(entity)} WHERE ${whereExpr(b, combine(query, rule))}`, b.params);
       return rows[0].n;
     },
     async create(data) {
@@ -416,9 +496,7 @@ export function entityHandler(ctx, entity) {
       const rule = access(ctx, entity, "create");
       if (rule === false) throw forbidden();
       await ensureTable(entity);
-      const client = await db().connect();
-      try {
-        await client.query("BEGIN");
+      return blokTulis(async (client) => {
         const out = [];
         for (const item of list) {
           checkFieldRules(ctx, entity, item, "create");
@@ -435,15 +513,11 @@ export function entityHandler(ctx, entity) {
           await client.query(`INSERT INTO ${table(entity)} (id, data) VALUES ($1, $2::jsonb)`, [rec.id, JSON.stringify(rec)]);
           out.push(rec);
         }
-        await client.query("COMMIT");
         return out;
-      } catch (e) {
-        await client.query("ROLLBACK").catch(() => {});
+      }).catch((e) => {
         if (e.code === "23505") throw new PlatformError("Data dengan nilai unik yang sama sudah ada", 409);
         throw e;
-      } finally {
-        client.release();
-      }
+      });
     },
     async update(id, data) {
       return (await this.bulkUpdate([{ ...(data || {}), id }]))[0];
@@ -453,9 +527,7 @@ export function entityHandler(ctx, entity) {
       const rule = access(ctx, entity, "update");
       if (rule === false) throw forbidden();
       await ensureTable(entity);
-      const client = await db().connect();
-      try {
-        await client.query("BEGIN");
+      return blokTulis(async (client) => {
         const out = [];
         for (const item of list) {
           const { id, ...rest } = item || {};
@@ -468,14 +540,8 @@ export function entityHandler(ctx, entity) {
           await client.query(`UPDATE ${table(entity)} SET data = $2::jsonb WHERE id = $1`, [String(id), JSON.stringify(rec)]);
           out.push(rec);
         }
-        await client.query("COMMIT");
         return out;
-      } catch (e) {
-        await client.query("ROLLBACK").catch(() => {});
-        throw e;
-      } finally {
-        client.release();
-      }
+      });
     },
     async updateMany(query, update) {
       const rule = access(ctx, entity, "update");
@@ -496,8 +562,8 @@ export function entityHandler(ctx, entity) {
       if (rule === false) throw forbidden();
       const rec = await fetchOne(entity, id);
       if (!rec || !allowedOn(rule, rec)) throw notFound();
-      await db().query(`DELETE FROM ${table(entity)} WHERE id = $1`, [String(id)]);
-      if (entity === "User") await db().query(`DELETE FROM auth_password WHERE user_id = $1`, [String(id)]);
+      await kueri(`DELETE FROM ${table(entity)} WHERE id = $1`, [String(id)]);
+      if (entity === "User") await kueri(`DELETE FROM auth_password WHERE user_id = $1`, [String(id)]);
       return { success: true, id: rec.id };
     },
     async deleteMany(query) {
@@ -505,7 +571,7 @@ export function entityHandler(ctx, entity) {
       if (rule === false) throw forbidden();
       await ensureTable(entity);
       const b = new SqlBuilder();
-      const res = await db().query(`DELETE FROM ${table(entity)} WHERE ${whereExpr(b, combine(query, rule))}`, b.params);
+      const res = await kueri(`DELETE FROM ${table(entity)} WHERE ${whereExpr(b, combine(query, rule))}`, b.params);
       return { deleted: res.rowCount };
     },
     async upsert(records, { key } = {}) {

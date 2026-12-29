@@ -4,7 +4,7 @@
 // Satu ID laboratorium e-Labkesda hanya menjadi satu order LIS (dicek lewat Order.elabkesda_id).
 import { auditedBulkCreate, auditedWrite } from "@/lib/lab.server";
 import { buatSpesimenOrder } from "@/lib/spesimen.server";
-import { denganKunci, nomorLab } from "@/lib/nomor.server";
+import { denganKunci, denganTransaksi, nomorLab } from "@/lib/nomor.server";
 import { pastikanPasien } from "@/lib/pasien.server";
 import { rapikanNama } from "@/lib/pasien";
 import { tanggalJakarta, usiaTeks } from "@/lib/waktu";
@@ -47,7 +47,11 @@ async function cariPasien(svc, p) {
   return calon.find((c) => norm(c.nama) === nama) || null;
 }
 
-export async function imporOrderElabkesda(base44, data = {}) {
+export function imporOrderElabkesda(base44, data = {}) {
+  return denganTransaksi(["Order:no_lab", "Patient:no_rm"], () => prosesImpor(base44, data));
+}
+
+async function prosesImpor(base44, data) {
   const me = await base44.auth.me();
   const svc = base44.asServiceRole;
 
