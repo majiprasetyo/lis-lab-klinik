@@ -12,8 +12,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { TombolSuaraPanggilan } from "@/components/pendaftaran/TombolSuaraPanggilan";
 import { LOKET_ANTREAN_STORAGE, ringkasAntreanLoket } from "@/lib/antrean";
 import { mulaiPollingTerlihat } from "@/lib/polling";
+import { useSuaraPanggilan } from "@/lib/useSuaraPanggilan";
 import { daftarAntreanFn, panggilAntreanFn, ubahStatusAntreanFn } from "@/lib/server-fns";
 
 /**
@@ -25,6 +27,7 @@ export function BilahAntrean({ aktif = true, onAktifChange }) {
   const daftarFn = useServerFn(daftarAntreanFn);
   const panggilFn = useServerFn(panggilAntreanFn);
   const ubahFn = useServerFn(ubahStatusAntreanFn);
+  const { aktif: suaraAktif, ubah: ubahSuara, denganSuara } = useSuaraPanggilan();
 
   const [loket, setLoket] = useState(
     () =>
@@ -147,9 +150,9 @@ export function BilahAntrean({ aktif = true, onAktifChange }) {
                 jalankan(
                   "ulang",
                   () =>
-                    panggilFn({
-                      data: { loket: loket.trim(), id: dilayani.id },
-                    }),
+                    denganSuara(() =>
+                      panggilFn({ data: { loket: loket.trim(), id: dilayani.id } })
+                    ),
                   (r) => `Memanggil ulang ${r.nomor}`
                 )
               }
@@ -207,7 +210,7 @@ export function BilahAntrean({ aktif = true, onAktifChange }) {
           onClick={() =>
             jalankan(
               "berikut",
-              () => panggilFn({ data: { loket: loket.trim() } }),
+              () => denganSuara(() => panggilFn({ data: { loket: loket.trim() } })),
               (r) => `Memanggil ${r.nomor} ke ${loket.trim()}`
             )
           }
@@ -224,6 +227,12 @@ export function BilahAntrean({ aktif = true, onAktifChange }) {
           )}
           {berikutnya ? `Panggil berikutnya (${berikutnya.nomor})` : "Tidak ada menunggu"}
         </Button>
+
+        <TombolSuaraPanggilan
+          aktif={suaraAktif}
+          onUbah={ubahSuara}
+          className="h-7 px-2 text-[11px]"
+        />
 
         <Button
           asChild
