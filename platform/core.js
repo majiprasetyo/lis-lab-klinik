@@ -6,7 +6,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
-import { SqlBuilder, badQuery, matches, orderExpr, whereExpr } from "./query.js";
+import { SqlBuilder, badQuery, matches, orderExpr, filterLonggar, whereExpr } from "./query.js";
 
 // ── Konfigurasi ──────────────────────────────────────────────────────────────
 const env = (k, d) => (process.env[k] === undefined || process.env[k] === "" ? d : process.env[k]);
@@ -97,38 +97,57 @@ function schemaOf(name) {
 
 const table = (name) => `"e_${name}"`;
 const ready = new Set();
+
+/**
+ * Indeks pengurutan. Bentuknya harus sama persis dengan orderExpr() di query.js (termasuk NULLS dan
+ * id), kalau tidak PostgreSQL menyisir seluruh tabel. Dibaca maju = terbaru dulu, mundur = terlama
+ * dulu. Indeks lama "_jb" (tanpa NULLS/id) tidak pernah terpakai untuk mengurutkan, jadi dihapus.
+ */
+async function buatIndeksUrut(client, name, suffix, field) {
+  await client.query(
+    `CREATE INDEX IF NOT EXISTS "e_${name}_${suffix}_urut" ON ${table(name)} ((data->'${field}') DESC NULLS LAST, id DESC)`
+  );
+  await client.query(`DROP INDEX IF EXISTS "e_${name}_${suffix}_jb"`);
+}
+
 async function ensureTable(name, client = db()) {
   if (ready.has(name)) return;
   await client.query(`CREATE TABLE IF NOT EXISTS ${table(name)} (id text PRIMARY KEY, data jsonb NOT NULL)`);
   await client.query(`CREATE INDEX IF NOT EXISTS "e_${name}_created" ON ${table(name)} ((data->>'created_date'))`);
-  await client.query(`CREATE INDEX IF NOT EXISTS "e_${name}_created_jb" ON ${table(name)} ((data->'created_date'))`);
+  await buatIndeksUrut(client, name, "created", "created_date");
   await client.query(`CREATE INDEX IF NOT EXISTS "e_${name}_data_gin" ON ${table(name)} USING GIN (data jsonb_path_ops)`);
   ready.add(name);
 }
 
-// Indeks B-tree tambahan untuk filter rentang tanggal, pencarian awalan (regex ^), dan pengurutan.
+// Indeks teks untuk filter rentang tanggal dan pencarian awalan (regex ^).
 const HOT_INDEXES = [
   ["Order", "tgl_order_txt", `(((data->>'tgl_order') COLLATE "C"))`],
-  ["Order", "tgl_permintaan_jb", `((data->'tgl_permintaan'))`],
   ["Order", "no_lab_txt", `(((data->>'no_lab') COLLATE "C"))`],
-  ["Order", "no_lab_jb", `((data->'no_lab'))`],
-  ["Patient", "no_rm_jb", `((data->'no_rm'))`],
   ["Patient", "no_rm_txt", `(((data->>'no_rm') COLLATE "C"))`],
-  ["Patient", "nama_jb", `((data->'nama'))`],
   ["Payment", "no_kwitansi_txt", `(((data->>'no_kwitansi') COLLATE "C"))`],
-  ["Payment", "no_kwitansi_jb", `((data->'no_kwitansi'))`],
   ["Payment", "waktu_bayar_txt", `(((data->>'waktu_bayar') COLLATE "C"))`],
-  ["Payment", "waktu_bayar_jb", `((data->'waktu_bayar'))`],
   ["TagihanInstansi", "nomor_txt", `(((data->>'nomor') COLLATE "C"))`],
-  ["TagihanInstansi", "nomor_jb", `((data->'nomor'))`],
-  ["AuditLog", "waktu_jb", `((data->'waktu'))`],
   ["AuditLog", "waktu_txt", `(((data->>'waktu') COLLATE "C"))`],
   ["InstrumentLog", "tanggal_txt", `(((data->>'tanggal') COLLATE "C"))`],
-  ["InstrumentLog", "tanggal_jb", `((data->'tanggal'))`],
-  ["QcRun", "waktu_jb", `((data->'waktu'))`],
   ["QcRun", "tanggal_txt", `(((data->>'tanggal') COLLATE "C"))`],
-  ["Result", "waktu_hasil_jb", `((data->'waktu_hasil'))`],
   ["Result", "waktu_hasil_txt", `(((data->>'waktu_hasil') COLLATE "C"))`],
+];
+
+// Kolom yang sering dipakai mengurutkan daftar (sort: "-tgl_order", "nama", ...).
+const SORT_INDEXES = [
+  ["Order", "tgl_permintaan"],
+  ["Order", "tgl_order"],
+  ["Order", "no_lab"],
+  ["Patient", "no_rm"],
+  ["Patient", "nama"],
+  ["Patient", "updated_date"],
+  ["Payment", "no_kwitansi"],
+  ["Payment", "waktu_bayar"],
+  ["TagihanInstansi", "nomor"],
+  ["AuditLog", "waktu"],
+  ["InstrumentLog", "tanggal"],
+  ["QcRun", "waktu"],
+  ["Result", "waktu_hasil"],
 ];
 
 // Indeks unik parsial (hanya baris aktif yang nomornya terisi) sebagai jaring pengaman
@@ -154,6 +173,9 @@ export async function initDatabase() {
   for (const [entity, suffix, expr] of HOT_INDEXES) {
     if (!schemaMap.has(entity)) continue;
     await c.query(`CREATE INDEX IF NOT EXISTS "e_${entity}_${suffix}" ON ${table(entity)} ${expr}`);
+  }
+  for (const [entity, field] of SORT_INDEXES) {
+    if (schemaMap.has(entity)) await buatIndeksUrut(c, entity, field, field);
   }
   for (const [entity, field] of UNIQUE_ACTIVE_INDEXES) {
     if (!schemaMap.has(entity)) continue;
@@ -299,7 +321,12 @@ async function selectRows(entity, query, { sort, limit, skip } = {}) {
   const order = orderExpr(b, sort);
   const lim = Math.min(Math.max(Number(limit) || 5000, 1), 10000);
   const off = Math.max(Number(skip) || 0, 0);
-  const sql = `SELECT data FROM ${table(entity)} WHERE ${where} ORDER BY ${order} LIMIT ${lim + 1} OFFSET ${off}`;
+  // Dengan LIMIT, PostgreSQL bisa salah pilih: menyusuri seluruh indeks pengurutan demi segelintir
+  // baris yang cocok. OFFSET 0 menahannya, jadi filter yang menyempit disaring dulu, baru diurutkan.
+  const sumber = filterLonggar(query)
+    ? `${table(entity)} WHERE ${where}`
+    : `(SELECT id, data FROM ${table(entity)} WHERE ${where} OFFSET 0) t`;
+  const sql = `SELECT data FROM ${sumber} ORDER BY ${order} LIMIT ${lim + 1} OFFSET ${off}`;
   try {
     const { rows } = await db().query(sql, b.params);
     return { rows: rows.slice(0, lim).map((r) => r.data), more: rows.length > lim, lim, off };

@@ -141,6 +141,21 @@ export function whereExpr(b, query) {
   return parts.length ? `(${parts.join(" AND ")})` : "true";
 }
 
+/**
+ * Benar bila filter nyaris tidak menyaring apa pun: kosong, atau hanya membuang data terhapus/batal.
+ * Hanya untuk filter seperti ini indeks pengurutan menguntungkan (lihat selectRows di core.js).
+ */
+export function filterLonggar(query) {
+  if (query === true || query == null) return true;
+  if (typeof query !== "object" || Array.isArray(query)) return false;
+  return Object.entries(query).every(([key, val]) => {
+    if (key === "$and") return Array.isArray(val) && val.every(filterLonggar);
+    if (key === "is_deleted") return val === false || (isOperatorObject(val) && Object.keys(val).length === 1 && val.$ne === true);
+    if (key === "status") return isOperatorObject(val) && Object.keys(val).length === 1 && val.$ne === "batal";
+    return false;
+  });
+}
+
 /** "-created_date" atau "nama,-tgl" → ORDER BY. Default: terbaru dulu, seperti Base44. */
 export function orderExpr(b, sort) {
   const spec = typeof sort === "string" && sort.trim() ? sort : "-created_date";
