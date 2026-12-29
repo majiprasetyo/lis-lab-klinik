@@ -1,5 +1,6 @@
 // Tujuan kunjungan "surat keterangan" di pendaftaran: pemohon datang untuk suratnya, jadi tidak
-// ditanya surat pengantar/diagnosis. Order dicatat sebagai APS + tujuan_surat + keperluan_surat.
+// ditanya surat pengantar/diagnosis (dicatat APS). Bila sekaligus cek lab (mis. MCU), jalur
+// pengantar/konsultasi tetap dipakai dan tujuan_surat + keperluan_surat ikut tercatat.
 import { PAKET_NAPZA } from "@/lib/katalog-napza";
 import { PAKET_SKS } from "@/lib/katalog-sks";
 import { itemDasarSurat } from "@/lib/surat";

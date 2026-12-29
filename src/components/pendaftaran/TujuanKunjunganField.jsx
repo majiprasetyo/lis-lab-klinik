@@ -2,14 +2,14 @@ import { Check } from "lucide-react";
 import { JENIS_TUJUAN_SURAT, TUJUAN_SURAT } from "@/lib/tujuan-surat";
 import { cn } from "@/lib/utils";
 
-/** Pertanyaan pertama order: pemeriksaan lab biasa, atau permohonan surat (boleh keduanya). */
-export function TujuanKunjunganField({ surat, onLab, onSurat, disabled }) {
+/** Pertanyaan pertama order: pemeriksaan lab, permohonan surat, atau keduanya (mis. MCU). */
+export function TujuanKunjunganField({ lab, surat, onLab, onSurat, disabled }) {
   const pilihan = [
     {
       kunci: "lab",
       judul: "Pemeriksaan laboratorium",
       penuh: "Dengan pengantar, konsultasi dokter, atau permintaan sendiri",
-      aktif: !surat.length,
+      aktif: lab,
       klik: onLab,
     },
     ...JENIS_TUJUAN_SURAT.map((j) => ({
@@ -49,7 +49,7 @@ export function TujuanKunjunganField({ surat, onLab, onSurat, disabled }) {
         ))}
       </div>
       <p className="mt-1 text-[11px] text-muted-foreground">
-        Kedua surat boleh dipilih sekaligus. Paket pemeriksaannya langsung terpilih.
+        Boleh pilih lebih dari satu, mis. cek lab / MCU sekaligus minta surat. Paket untuk surat langsung terpilih.
       </p>
     </div>
   );

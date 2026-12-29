@@ -10,6 +10,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { DiagnosisIcdFields } from "@/components/order/DiagnosisIcdFields";
 import { ChipDiagnosisCepat } from "@/components/order/ChipDiagnosisCepat";
 import { TestPicker } from "@/components/pendaftaran/TestPicker";
+import { labelTujuanSurat, paketSurat, suratTanpaTes } from "@/lib/tujuan-surat";
 import { PaketPicker } from "@/components/pendaftaran/PaketPicker";
 import { kunjunganPasienFn, simpanKonsulFn } from "@/lib/server-fns";
 import { formatTanggal } from "@/lib/format";
@@ -27,7 +28,17 @@ export function FormKonsul({ order, itemsLama = [], tests = [], paket = [], onSe
     diagnosis_icd10_display: order.diagnosis_icd10_display || "",
   });
   const [selected, setSelected] = useState({});
-  const [paketDipilih, setPaketDipilih] = useState({});
+  // Pasien juga meminta surat: paketnya dicentang dari awal, dokter tetap boleh melepas.
+  const [paketDipilih, setPaketDipilih] = useState(() => {
+    const peta = new Map(tests.map((t) => [t.kode, t]));
+    const lama = itemsLama.map((i) => peta.get(i.test_kode)).filter(Boolean);
+    return Object.fromEntries(
+      suratTanpaTes(order.tujuan_surat, lama)
+        .map((j) => paketSurat(j, paket, peta))
+        .filter(Boolean)
+        .map((p) => [p.kode || p.id, p])
+    );
+  });
   const [saving, setSaving] = useState(false);
   const muatKunjungan = useServerFn(kunjunganPasienFn);
   const [kunjungan, setKunjungan] = useState([]);
@@ -175,6 +186,13 @@ export function FormKonsul({ order, itemsLama = [], tests = [], paket = [], onSe
 
   return (
     <div className="space-y-3">
+      {order.tujuan_surat?.length ? (
+        <p className="rounded border border-sky-200 bg-sky-50 px-2.5 py-2 text-[12px] text-sky-900">
+          Pasien juga meminta <b>{labelTujuanSurat(order.tujuan_surat)}</b>
+          {order.keperluan_surat ? ` untuk ${order.keperluan_surat}` : ""}. Paketnya sudah
+          dicentang di bawah.
+        </p>
+      ) : null}
       <Field label="Anamnesis singkat" hint="Keluhan utama, riwayat singkat, pemeriksaan fisik">
         <QuickTextTextarea
           kunci="konsul.anamnesis"

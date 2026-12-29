@@ -91,7 +91,7 @@
     },
     "aps_pernyataan": {
       "type": "boolean",
-      "title": "APS: pasien menyatakan meminta pemeriksaan sendiri"
+      "title": "Pasien menyatakan meminta pemeriksaan sendiri (APS / permohonan surat)"
     },
     "aps_pernyataan_waktu": {
       "type": "string",
