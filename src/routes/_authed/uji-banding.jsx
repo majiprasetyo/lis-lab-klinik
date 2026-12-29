@@ -76,7 +76,7 @@ function BandingPage() {
     <div>
       <PageHeader
         title="Uji Banding Alat"
-        description="PM 1.2 — kesesuaian dua alat/metode: bias %, korelasi r, dan grafik sebar"
+        description="Kesesuaian dua alat/metode: bias %, korelasi r, dan grafik sebar"
         actions={
           boleh ? (
             <Button size="sm" className="h-8 gap-1.5 text-[12px]" onClick={() => setOpen(true)}>

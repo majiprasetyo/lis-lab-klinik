@@ -237,7 +237,7 @@ function ReagenPage() {
     <div>
       <PageHeader
         title="Reagen & Bahan"
-        description="Reagen, kontrol, kalibrator, kit, dan larutan · MFK 4.3"
+        description="Reagen, kontrol, kalibrator, kit, dan larutan"
         actions={
           <>
             <select

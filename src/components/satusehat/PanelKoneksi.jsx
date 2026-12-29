@@ -28,7 +28,7 @@ export function PanelKoneksi({ pengaturan }) {
   return (
     <Panel
       title="Cek koneksi"
-      description="Meminta token client_credentials lalu membaca Organization dari server. Hanya operasi baca."
+      description="Menguji sambungan ke SATUSEHAT. Tidak mengirim atau mengubah data."
       actions={
         <Button
           size="sm"

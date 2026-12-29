@@ -994,7 +994,7 @@ function PendaftaranPage() {
     <div>
       <PageHeader
         title="Pendaftaran Pasien"
-        description="Formulir permintaan pemeriksaan (MI 2) · cari pasien, isi data klinis, pilih pemeriksaan"
+        description="Cari pasien, isi data klinis, lalu pilih pemeriksaan"
       />
       <SiapCetakLabel />
       <BilahAntrean aktif={boleh} onAktifChange={setAntreanAktif} />

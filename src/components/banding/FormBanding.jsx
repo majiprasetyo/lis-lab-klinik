@@ -89,7 +89,7 @@ export function FormBanding({ open, onOpenChange, tests = [], onSaved }) {
         <SheetHeader className="border-b border-border px-4 py-3">
           <SheetTitle className="text-[15px]">Uji banding dua alat / metode</SheetTitle>
           <p className="text-[11px] text-muted-foreground">
-            PM 1.2 — kesimpulan lulus bila |bias| ≤ batas terima dan r ≥ 0,975
+            Kesimpulan lulus bila |bias| ≤ batas terima dan r ≥ 0,975
           </p>
         </SheetHeader>
 

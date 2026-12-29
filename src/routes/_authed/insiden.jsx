@@ -118,7 +118,7 @@ function InsidenPage() {
     <div>
       <PageHeader
         title="Daftar Insiden"
-        description="Daftar insiden keselamatan pasien, investigasi, dan tindak lanjutnya (TKK 10.1)"
+        description="Daftar insiden keselamatan pasien, investigasi, dan tindak lanjutnya"
       />
 
       <DataTable

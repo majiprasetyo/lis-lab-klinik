@@ -157,7 +157,7 @@ function KartuStaffPage() {
         }
       />
 
-      <Panel title="Identitas & kredensial" description="KKS 3.1 — kualifikasi dan kewenangan staf">
+      <Panel title="Identitas & kredensial" description="Kualifikasi dan kewenangan staf">
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <Baris label="Jabatan" nilai={staff.jabatan} />
           <Baris label="Profesi" nilai={staff.profesi} />
@@ -189,7 +189,7 @@ function KartuStaffPage() {
       <div className="mt-3">
         <Panel
           title="Uraian tugas"
-          description="KKS 3.1 — uraian tugas dan tanggung jawab"
+          description="Uraian tugas dan tanggung jawab"
           actions={
             boleh ? (
               <Button

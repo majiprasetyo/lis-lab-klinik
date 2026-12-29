@@ -158,7 +158,7 @@ function RekapPmiPage() {
     <div>
       <PageHeader
         title="Rekap PMI Bulanan"
-        description="PM 1.6 — jumlah run, persentase diterima/ditolak, aturan tersering, tindakan terbuka"
+        description="Jumlah run, persentase diterima/ditolak, aturan tersering, tindakan terbuka"
         actions={
           <Button
             size="sm"

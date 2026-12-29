@@ -116,7 +116,7 @@ function LogAlatPage() {
     <div>
       <PageHeader
         title="Log Harian Alat"
-        description="Ceklis uji fungsi harian banyak alat sekaligus · MFK 4.1"
+        description="Ceklis uji fungsi harian banyak alat sekaligus"
         actions={
           <>
             <Button

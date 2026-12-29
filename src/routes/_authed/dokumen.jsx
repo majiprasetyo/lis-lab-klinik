@@ -159,7 +159,7 @@ function DokumenPage() {
     <div>
       <PageHeader
         title="Dokumen Mutu"
-        description="Kebijakan, pedoman, panduan, SPO, dan formulir terkendali (MI 1)"
+        description="Kebijakan, pedoman, panduan, SPO, dan formulir terkendali"
         actions={
           boleh ? (
             <Button

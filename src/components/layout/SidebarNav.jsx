@@ -361,8 +361,8 @@ export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
         )}
       </nav>
 
-      <div className="border-t border-slate-200 p-2">
-        {onCiut ? (
+      {onCiut ? (
+        <div className="border-t border-slate-200 p-2">
           <button
             type="button"
             onClick={onCiut}
@@ -381,18 +381,8 @@ export function SidebarNav({ user, onNavigate, ciut = false, onCiut }) {
               </>
             )}
           </button>
-        ) : null}
-        {ciut ? null : (
-          <p
-            className="px-2.5 pt-1 text-[10.5px] leading-relaxed text-slate-500"
-            title={
-              "Dasar hukum:\nKMK HK.01.07/MENKES/2011/2022\nSK Kadinkes 400.7.1/389-Dinkes/X/2023"
-            }
-          >
-            Dasar hukum: KMK 2011/2022 · SK Kadinkes 389/2023
-          </p>
-        )}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }

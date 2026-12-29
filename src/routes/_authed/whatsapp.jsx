@@ -248,8 +248,8 @@ function WhatsappPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Integrasi WhatsApp (whatsapp-rust)"
-        description="Pengiriman otomatis PDF hasil lab & notifikasi saat validasi atau serah hasil melalui sidecar Rust"
+        title="Integrasi WhatsApp"
+        description="Kirim PDF hasil lab dan notifikasi otomatis saat hasil divalidasi atau diserahkan"
         actions={
           <Button
             size="sm"
@@ -273,7 +273,7 @@ function WhatsappPage() {
         <>
           <Panel
             title="Status Koneksi & Tautkan Perangkat"
-            description="Menggunakan sidecar oxidezap/whatsapp-rust (tanpa browser/Chromium, sesi tersimpan di SQLite)"
+            description="Hubungkan nomor WhatsApp laboratorium ke LIS"
             actions={
               <div className="flex items-center gap-2">
                 <StatusBadge tone={metaStatus.tone}>{metaStatus.label}</StatusBadge>

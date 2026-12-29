@@ -138,7 +138,7 @@ function RegisterRisikoPage() {
     <div className="space-y-4">
       <PageHeader
         title="Register Risiko"
-        description="Identifikasi dan pengendalian risiko pra-analitik, analitik, pasca-analitik, K3, dan fasilitas (TKK 8)"
+        description="Identifikasi dan pengendalian risiko pra-analitik, analitik, pasca-analitik, K3, dan fasilitas"
         actions={
           boleh ? (
             <Button

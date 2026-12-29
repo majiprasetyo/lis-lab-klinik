@@ -148,7 +148,7 @@ function LogSatusehatPage() {
 
       <PageHeader
         title="Log SATUSEHAT"
-        description="Jejak cek koneksi, pencarian ID IHS, dan pengiriman — tanpa token atau secret"
+        description="Riwayat cek koneksi, pencarian ID IHS, dan pengiriman"
       />
 
       <DataTable

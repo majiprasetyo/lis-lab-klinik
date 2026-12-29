@@ -377,7 +377,7 @@ function SkmRekapPage() {
     <div className="space-y-4">
       <PageHeader
         title="Survei Kepuasan Masyarakat (SKM)"
-        description="Pengolahan IKM, target sampel Morgan & Krejcie, dan poster publikasi resmi Permenpan RB No. 14 Tahun 2017"
+        description="Hasil survei kepuasan, target jumlah responden, dan poster publikasi"
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             <Button

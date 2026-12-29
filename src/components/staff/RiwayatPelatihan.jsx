@@ -141,7 +141,7 @@ export function RiwayatPelatihan({ staff, boleh = true, bolehBerkas = true }) {
   return (
     <Panel
       title="Orientasi & pelatihan"
-      description="KKS 3.1 — riwayat pengembangan kompetensi berkelanjutan"
+      description="Riwayat pengembangan kompetensi berkelanjutan"
       actions={
         boleh ? (
           <Button

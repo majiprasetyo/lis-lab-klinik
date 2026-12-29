@@ -129,7 +129,7 @@ export function PcareSettingsCard() {
   return (
     <Panel
       title="Bridging PCare"
-      description="Cek peserta BPJS dari form Pendaftaran — kredensial disimpan sebagai secret backend"
+      description="Cek peserta BPJS dari form Pendaftaran. Kata sandi dan kunci tersimpan aman di server."
     >
       {loading ? (
         <p className="text-[12px] text-muted-foreground">Memeriksa konfigurasi…</p>
