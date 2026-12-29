@@ -556,6 +556,7 @@ export const cariPasienFn = createServerFn({ method: "POST" })
     z.object({
       q: z.string().max(80).optional(),
       limit: z.number().int().min(1).max(500).optional(),
+      ringkas: z.boolean().optional(),
     })
   )
   .handler(async ({ data, context }) => cariPasien(context.getBase44(), data));

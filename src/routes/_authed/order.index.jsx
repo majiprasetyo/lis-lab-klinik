@@ -22,6 +22,31 @@ import { cn } from "@/lib/utils";
 // Order yang alurnya belum tuntas (untuk mode "Belum selesai").
 const STATUS_TUNTAS = ["selesai", "diserahkan", "batal"];
 
+// Hanya kolom yang dipakai halaman ini (tabel, saringan, sapaan nama, ekspor), supaya daftar ringan.
+// Menampilkan kolom baru? Tambahkan juga di sini, kalau tidak isinya kosong.
+const KOLOM_ORDER = [
+  "id",
+  "no_lab",
+  "no_rm",
+  "nama_pasien",
+  "tgl_lahir",
+  "jenis_kelamin",
+  "status_perkawinan",
+  "tgl_permintaan",
+  "prioritas",
+  "status",
+  "hasil_sebagian",
+  "bagian",
+  "jumlah_tes",
+  "sumber_permintaan",
+  "status_bayar",
+  "penjamin",
+  "pcare_status",
+  "pcare_cek_status",
+  "pengirim_nama",
+  "pengirim_telp",
+];
+
 const PRESET_TANGGAL = [
   ["hari", "Hari ini", 0],
   ["7", "7 hari", -6],
@@ -95,7 +120,7 @@ function OrderPage() {
         mode === "aktif"
           ? { status: { $nin: STATUS_TUNTAS } }
           : { tgl_order: { $gte: from, $lte: to } },
-        { sort: "-tgl_permintaan", limit: 500 }
+        { sort: "-tgl_permintaan", limit: 500, fields: KOLOM_ORDER }
       );
       setRows(daftar);
 
@@ -108,9 +133,13 @@ function OrderPage() {
         daftarAktif(
           "Result",
           { order_id: { $in: ids }, is_kritis: true, status: "divalidasi" },
-          { limit: 500 }
+          { limit: 500, fields: ["id", "order_id"] }
         ),
-        daftarAktif("CriticalReport", { order_id: { $in: ids } }, { limit: 500 }),
+        daftarAktif(
+          "CriticalReport",
+          { order_id: { $in: ids } },
+          { limit: 500, fields: ["id", "result_id"] }
+        ),
       ]).catch(() => [[], []]);
       const dilapor = new Set(laporan.map((l) => l.result_id));
       setKritisBelum(new Set(kritis.filter((k) => !dilapor.has(k.id)).map((k) => k.order_id)));

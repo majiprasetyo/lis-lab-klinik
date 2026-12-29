@@ -37,7 +37,7 @@ function PasienPage() {
       setLoading(true);
       try {
         const res = await cariServer({
-          data: { q: String(kata || "").trim(), limit: 200 },
+          data: { q: String(kata || "").trim(), limit: 200, ringkas: true },
         });
         setRows(res?.items || []);
         setTotal(res?.total ?? (res?.items?.length || 0));
@@ -54,7 +54,7 @@ function PasienPage() {
       async () => {
         setLoading(true);
         try {
-          const res = await cariServer({ data: { q: q.trim(), limit: 200 } });
+          const res = await cariServer({ data: { q: q.trim(), limit: 200, ringkas: true } });
           if (batal) return;
           setRows(res?.items || []);
           setTotal(res?.total ?? (res?.items?.length || 0));
