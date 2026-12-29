@@ -5,6 +5,7 @@ import QuickTextInput from "@/components/quicktext/QuickTextInput";
 import QuickTextTextarea from "@/components/quicktext/QuickTextTextarea";
 import { ChipDiagnosisCepat } from "@/components/order/ChipDiagnosisCepat";
 import { LOKASI_SAMPEL_KIRIMAN } from "@/lib/quicktext";
+import { wajibTanyaObat } from "@/lib/tujuan-surat";
 import { cn } from "@/lib/utils";
 
 const TIDAK_TERCANTUM = "Tidak tercantum di pengantar";
@@ -60,14 +61,17 @@ export function DataKlinisForm({ form, set, dokter = [], saranAsal = [] }) {
         </p>
         <DiagnosisIcdFields nilai={form} onUbah={set} />
       </div>
-      <Field label="Obat yang dikonsumsi" hint="Opsional — dapat diubah">
-        <QuickTextInput
-          kunci="order.obat_dikonsumsi"
-          value={form.obat_dikonsumsi}
-          onChange={(v) => set("obat_dikonsumsi", v)}
-          placeholder="Isi bila tertulis di pengantar atau disebutkan pasien"
-        />
-      </Field>
+      {/* Surat bebas narkoba: obat ditanyakan di PermohonanSuratForm. */}
+      {wajibTanyaObat(form.tujuan_surat) ? null : (
+        <Field label="Obat yang dikonsumsi" hint="Opsional — dapat diubah">
+          <QuickTextInput
+            kunci="order.obat_dikonsumsi"
+            value={form.obat_dikonsumsi}
+            onChange={(v) => set("obat_dikonsumsi", v)}
+            placeholder="Isi bila tertulis di pengantar atau disebutkan pasien"
+          />
+        </Field>
+      )}
       <Field label="Lama konsumsi obat" hint="Opsional — dapat diubah">
         <QuickTextInput
           kunci="order.lama_konsumsi_obat"

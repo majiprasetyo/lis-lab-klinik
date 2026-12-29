@@ -40,6 +40,8 @@ function VerifikasiPage() {
       ? "Verifikasi Surat Keterangan"
       : data?.jenis === "kwitansi"
         ? "Verifikasi Kuitansi Pembayaran"
+        : data?.jenis === "permintaan"
+          ? "Verifikasi Formulir Permintaan"
         : "Verifikasi Keaslian Hasil";
 
   return (
@@ -76,6 +78,8 @@ function VerifikasiPage() {
           </div>
         ) : data.jenis === "kwitansi" ? (
           <VerifikasiKwitansi data={data} />
+        ) : data.jenis === "permintaan" ? (
+          <VerifikasiPermintaan data={data} />
         ) : (
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div
@@ -175,7 +179,8 @@ function VerifikasiPage() {
           </div>
         )}
 
-        {data ? (
+        {/* Formulir permintaan dipegang sebelum layanan selesai: belum waktunya survei. */}
+        {data && data.jenis !== "permintaan" ? (
           <div className="rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50 to-white p-4 shadow-sm">
             <div className="flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-white">
@@ -206,6 +211,63 @@ function VerifikasiPage() {
         </p>
       </div>
     </main>
+  );
+}
+
+function VerifikasiPermintaan({ data }) {
+  const asli = data.status === "asli";
+  const Ikon = asli ? ShieldCheck : ShieldAlert;
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div
+        className={cn(
+          "flex items-start gap-3 rounded-xl border px-3.5 py-3",
+          asli
+            ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+            : "border-red-300 bg-red-50 text-red-900",
+        )}
+      >
+        <Ikon
+          className={cn(
+            "mt-0.5 h-5 w-5 shrink-0",
+            asli ? "text-emerald-600" : "text-red-600",
+          )}
+        />
+        <div className="min-w-0">
+          <p className="text-[13.5px] font-extrabold leading-snug">
+            {asli
+              ? "ASLI — terdaftar di sistem"
+              : "DIBATALKAN — permintaan tidak berlaku"}
+          </p>
+          <p className="mt-0.5 text-[12px] leading-relaxed opacity-90">
+            Cocokkan data di bawah dengan formulir yang Anda pegang.
+          </p>
+        </div>
+      </div>
+      <div className="mt-3">
+        <Baris
+          label="No. Laboratorium"
+          value={<span className="tnum">{data.no_lab}</span>}
+        />
+        <Baris label="Nama pasien" value={data.nama_samaran} />
+        <Baris
+          label="Waktu permintaan"
+          value={formatTanggalWaktu(data.waktu_permintaan)}
+        />
+        <Baris label="Jumlah pemeriksaan" value={data.jumlah_tes} />
+        <Baris label="Petugas pendaftaran" value={data.petugas || "—"} />
+        {data.pernyataan ? (
+          <Baris
+            label="Persetujuan pemohon"
+            value={`Dicatat ${formatTanggalWaktu(data.pernyataan_waktu)} oleh ${data.pernyataan_oleh}`}
+          />
+        ) : null}
+      </div>
+      <p className="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-[11.5px] leading-relaxed text-slate-600">
+        Halaman ini hanya menampilkan data untuk mencocokkan keaslian. Jenis
+        pemeriksaan dan hasilnya tidak ditampilkan.
+      </p>
+    </div>
   );
 }
 

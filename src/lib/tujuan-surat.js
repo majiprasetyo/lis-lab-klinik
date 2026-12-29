@@ -32,6 +32,22 @@ export const labelTujuanSurat = (jenis) =>
 export const keteranganSurat = (jenis, keperluan) =>
   `Permohonan ${labelTujuanSurat(jenis)}: ${String(keperluan || "").trim()}`;
 
+/** Surat bebas narkoba: obat tertentu dapat membuat skrining positif, jadi wajib ditanyakan. */
+export const wajibTanyaObat = (jenis) => (jenis || []).includes("bebas_narkoba");
+
+/** Pernyataan pemohon yang tercetak di formulir permintaan ("" bila tidak pernah dicatat). */
+export function pernyataanPemohon(order) {
+  if (!order?.aps_pernyataan) return "";
+  if (!order.tujuan_surat?.length) {
+    return "Saya meminta pemeriksaan ini atas kemauan sendiri tanpa permintaan dokter, dan memahami bahwa hasilnya perlu dikonsultasikan ke dokter.";
+  }
+  const syarat = order.tujuan_surat.map((j) => TUJUAN_SURAT[j]?.syarat).filter(Boolean);
+  return [
+    `Saya menyetujui pemeriksaan ini atas kemauan sendiri untuk pembuatan ${labelTujuanSurat(order.tujuan_surat)}, dan sudah dijelaskan bahwa:`,
+    ...syarat,
+  ].join(" ");
+}
+
 /** Paket untuk surat: kode bawaan, nama sama, atau paket yang seluruh isinya dasar surat itu. */
 export function paketSurat(jenis, pakets, petaTest) {
   const { kode, nama } = TUJUAN_SURAT[jenis].paket;

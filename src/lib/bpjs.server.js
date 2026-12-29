@@ -63,7 +63,8 @@ export async function klinisTerakhirPasien(base44, { patient_id }) {
     diagnosis_klinis: o.diagnosis_klinis || "",
     diagnosis_icd10_kode: o.diagnosis_icd10_kode || "",
     diagnosis_icd10_display: o.diagnosis_icd10_display || "",
-    obat_dikonsumsi: o.obat_dikonsumsi || "",
+    // "Tidak ada" pada tes narkoba bukan daftar obat rutin.
+    obat_dikonsumsi: /^tidak ada$/i.test(o.obat_dikonsumsi || "") ? "" : o.obat_dikonsumsi || "",
     lama_konsumsi_obat: o.lama_konsumsi_obat || "",
   };
 }

@@ -3,7 +3,9 @@ import { toast } from "sonner";
 import { PrintArea } from "@/components/common/PrintArea";
 import { PermintaanCetak } from "@/components/order/PermintaanCetak";
 import { base44 } from "@/api/base44Client";
+import { urutkanItemHasil } from "@/lib/hasil";
 import { daftarAktif } from "@/lib/lab-api";
+import { siapkanPermintaanFn } from "@/lib/server-fns";
 
 /** URL logo yang sudah termuat (maks. 2 detik) agar tidak kosong di cetakan; "" bila gagal. */
 export async function muatLogo(uri) {
@@ -50,11 +52,20 @@ export function useCetakPermintaan(orderId) {
         return;
       }
       const setting = settings[0] || null;
-      const [patient, logoUrl] = await Promise.all([
+      const [info, patient, logoUrl] = await Promise.all([
+        siapkanPermintaanFn({ data: { order_id: orderId } }),
         order.patient_id ? base44.entities.Patient.get(order.patient_id).catch(() => null) : null,
         muatLogo(setting?.logo),
       ]);
-      setData({ order, items, patient, setting, logoUrl });
+      setData({
+        order,
+        items: urutkanItemHasil(items, (it) => info.urutan[it.test_kode]),
+        patient,
+        setting,
+        logoUrl,
+        info,
+        tautan: `${window.location.origin}/verifikasi/${info.token}`,
+      });
     } catch (err) {
       toast.error(err?.message || "Gagal memuat permintaan pemeriksaan");
     } finally {
