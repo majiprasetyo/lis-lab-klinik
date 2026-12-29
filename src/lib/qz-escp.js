@@ -118,72 +118,71 @@ export function bytesKeBase64(bytes) {
   return btoa(bin);
 }
 
+/** Printer 9-pin (mis. LX-310/FX-890): perintah grafisnya berbeda dari 24-pin (LQ). */
+export function printer9Pin(nama) {
+  return /\b(lx|fx)[\s-]?\d{3}/i.test(String(nama || ""));
+}
+
 /**
- * Konversi data gambar monokrom (RGBA array dari Canvas) menjadi perintah grafis 24-pin ESC/P2
- * (`ESC * 39 nL nH`, 180×180 dpi) agar logo tercetak rapi & cepat di Epson LQ-590II.
- * Dipisahkan sebagai fungsi murni supaya bisa diuji tanpa DOM.
+ * Gambar RGBA → titik hitam/putih (dithering Floyd–Steinberg), supaya logo berwarna tetap
+ * terlihat bentuknya dan tidak menjadi gumpalan hitam.
  */
-export function rgbaKeEscp24Pin(
-  rgba,
-  width,
-  height,
-  { ambang = 175, offsetSpasi = 32 } = {},
-) {
-  const out = [];
-  const w = Math.max(1, Math.min(360, Math.floor(width)));
-  const h = Math.max(1, Math.min(144, Math.floor(height)));
-  const nL = w & 0xff;
-  const nH = (w >> 8) & 0xff;
-  const indent = ascii(" ".repeat(Math.max(0, offsetSpasi)));
-
-  out.push(...CMD.LINE_SPACING_24DOT);
-
-  for (let bandY = 0; bandY < h; bandY += 24) {
-    out.push(...indent);
-    // ESC * 39 nL nH : 24-dot triple density (180 dpi)
-    out.push(ESC, 0x2a, 39, nL, nH);
+export function rgbaKeTitik(rgba, w, h) {
+  const abu = new Float32Array(w * h);
+  for (let i = 0; i < abu.length; i += 1) {
+    const a = rgba[i * 4 + 3] / 255;
+    const lum = 0.299 * rgba[i * 4] + 0.587 * rgba[i * 4 + 1] + 0.114 * rgba[i * 4 + 2];
+    abu[i] = 255 + (lum - 255) * a; // transparan = putih kertas
+  }
+  const titik = new Uint8Array(w * h);
+  for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
-      for (let k = 0; k < 3; k += 1) {
+      const i = y * w + x;
+      const hitam = abu[i] < 128;
+      titik[i] = hitam ? 1 : 0;
+      const galat = abu[i] - (hitam ? 0 : 255);
+      if (x + 1 < w) abu[i + 1] += (galat * 7) / 16;
+      if (y + 1 < h) {
+        if (x > 0) abu[i + w - 1] += (galat * 3) / 16;
+        abu[i + w] += (galat * 5) / 16;
+        if (x + 1 < w) abu[i + w + 1] += galat / 16;
+      }
+    }
+  }
+  return titik;
+}
+
+/**
+ * Titik logo → perintah grafis ESC/P: 24-pin `ESC * 39` (180×180 dpi) atau 9-pin `ESC * 1`
+ * (120×72 dpi). `ESC 3 24` pas satu strip untuk keduanya (24/180" dan 24/216").
+ */
+export function titikKeEscp(titik, w, h, { pin9 = false, offsetSpasi = 0 } = {}) {
+  const tinggiStrip = pin9 ? 8 : 24;
+  const out = [...CMD.LINE_SPACING_24DOT];
+  for (let atas = 0; atas < h; atas += tinggiStrip) {
+    out.push(...ascii(" ".repeat(offsetSpasi)));
+    out.push(ESC, 0x2a, pin9 ? 1 : 39, w & 0xff, w >> 8);
+    for (let x = 0; x < w; x += 1) {
+      for (let y = atas; y < atas + tinggiStrip; y += 8) {
         let byte = 0;
         for (let b = 0; b < 8; b += 1) {
-          const y = bandY + k * 8 + b;
-          if (y < h) {
-            const idx = (y * width + x) * 4;
-            const a = rgba[idx + 3] ?? 255;
-            // Piksel transparan dianggap putih (kertas); gelap di bawah ambang = cetak titik.
-            if (a > 80) {
-              const lum =
-                0.299 * rgba[idx] +
-                0.587 * rgba[idx + 1] +
-                0.114 * rgba[idx + 2];
-              if (lum < ambang) byte |= 1 << (7 - b);
-            }
-          }
+          if (y + b < h && titik[(y + b) * w + x]) byte |= 0x80 >> b;
         }
         out.push(byte);
       }
     }
     out.push(...CMD.CRLF);
   }
-
   out.push(...CMD.LINE_SPACING_DEFAULT);
   return new Uint8Array(out);
 }
 
 /**
- * Muat URL logo di peramban → skalakan ke tinggi 48–72 px (2–3 strip 24-pin) → byte ESC/P2.
- * Jika logo gagal dimuat (CORS/kosong), mengembalikan null tanpa menggagalkan cetak kuitansi.
+ * Siapkan logo untuk kuitansi dot matrix: `bytes` untuk printer dan `gambar` (PNG titik yang
+ * sama) untuk pratinjau. Null bila logo gagal dimuat — kuitansi tetap bisa dicetak.
  */
-export async function logoUrlKeEscp(
-  logoUrl,
-  { tinggiMaks = 72, lebarMaks = 96 } = {},
-) {
-  if (
-    !logoUrl ||
-    typeof document === "undefined" ||
-    typeof Image === "undefined"
-  )
-    return null;
+export async function siapkanLogoEscp(logoUrl, { kertas, printer } = {}) {
+  if (!logoUrl || typeof document === "undefined") return null;
   try {
     const img = await new Promise((resolve, reject) => {
       const el = new Image();
@@ -200,31 +199,38 @@ export async function logoUrlKeEscp(
       el.src = logoUrl;
     });
 
-    const rasio = Math.min(
-      lebarMaks / (img.naturalWidth || 1),
-      tinggiMaks / (img.naturalHeight || 1),
-      1,
-    );
-    const w = Math.max(16, Math.round((img.naturalWidth || 48) * rasio));
-    const h = Math.max(16, Math.round((img.naturalHeight || 48) * rasio));
+    // Ukuran fisik (inci): tinggi 4 strip pada lembar utuh, 3 strip pada setengah lembar.
+    const pin9 = printer9Pin(printer);
+    const tinggiStrip = pin9 ? 24 / 216 : 24 / 180;
+    const strip = (KERTAS_CONTINUOUS[kertas]?.ringkas ? 3 : 4) + (pin9 ? 1 : 0);
+    const rasio = (img.naturalWidth || 1) / (img.naturalHeight || 1);
+    const tinggiInci = Math.min(strip * tinggiStrip, 1.6 / rasio);
+    const w = Math.max(8, Math.round(tinggiInci * rasio * (pin9 ? 120 : 180)));
+    const h = Math.max(8, Math.round(tinggiInci * (pin9 ? 72 : 180)));
 
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, 0, 0, w, h);
-    const { data } = ctx.getImageData(0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h);
+    const titik = rgbaKeTitik(data.data, w, h);
 
-    // Posisikan logo di tengah 78 kolom (1 kolom 10 CPI = 18 dot pada 180 dpi).
-    const lebarKolomLogo = Math.ceil(w / 18);
-    const offsetSpasi = Math.max(
-      0,
-      Math.floor((LEBAR_KOLOM - lebarKolomLogo) / 2),
-    );
-    return rgbaKeEscp24Pin(data, w, h, { offsetSpasi });
+    titik.forEach((t, i) => data.data.set(t ? [0, 0, 0, 255] : [255, 255, 255, 255], i * 4));
+    ctx.putImageData(data, 0, 0);
+
+    const lebarInci = tinggiInci * rasio;
+    // 10 CPI: 1 kolom = 0,1 inci.
+    const offsetSpasi = Math.max(0, Math.round((LEBAR_KOLOM - lebarInci * 10) / 2));
+    return {
+      bytes: titikKeEscp(titik, w, h, { pin9, offsetSpasi }),
+      gambar: canvas.toDataURL("image/png"),
+      lebarInci,
+      tinggiInci,
+    };
   } catch {
     return null;
   }
@@ -377,12 +383,35 @@ export function buatKuitansiEscp({
     baris(
       kiriKanan(
         `Metode : ${labelMetode(payment?.metode)}`,
-        payment?.referensi_bayar ? `Ref : ${payment.referensi_bayar}` : "",
+        `Ref : ${payment?.no_referensi || "belum dicatat"}`,
       ),
     );
   } else {
     baris(`Jenis  : ${labelJenis(payment?.jenis_bayar)}`);
   }
+  const catatan = [];
+  if (payment?.jenis_bayar === "dibebaskan") {
+    catatan.push(
+      `Alasan : ${payment.alasan_pembebasan_nama || "-"}${
+        payment.keterangan_bebas ? `, ${payment.keterangan_bebas}` : ""
+      }${payment.pemberi_persetujuan ? ` (disetujui ${payment.pemberi_persetujuan})` : ""}`,
+    );
+  }
+  if (payment?.jenis_bayar === "tagihan_instansi") {
+    catatan.push(
+      `Ditagihkan ke ${payment.instansi_nama || "-"}${
+        payment.instansi_no_pks ? `, PKS ${payment.instansi_no_pks}` : ""
+      }`,
+    );
+  }
+  if (batal) {
+    catatan.push(
+      `Dibatalkan : ${payment.batal_alasan || "-"}${
+        payment.refund ? `, refund Rp ${rupiah(payment.refund)}` : ""
+      }`,
+    );
+  }
+  for (const c of catatan) for (const b of bungkusTeks(c)) baris(b);
 
   for (const b of bungkusTeks(
     `Terbilang : ${terbilang(payment?.total || 0)}`,
@@ -413,4 +442,23 @@ export function buatKuitansiEscp({
   }
 
   return new Uint8Array(out);
+}
+
+/** Isi teks dari byte ESC/P2 (perintah printer dibuang) — untuk pratinjau di layar, tanpa logo. */
+export function escpKeTeks(bytes) {
+  const berparameter = new Set([0x78, 0x57, 0x33, 0x6c, 0x43]); // x W 3 l C : 1 parameter
+  let teks = "";
+  let lebarGanda = false;
+  for (let i = 0; i < bytes.length; i += 1) {
+    const b = bytes[i];
+    if (b === ESC) {
+      if (bytes[i + 1] === 0x57) lebarGanda = bytes[i + 2] === 1;
+      i += berparameter.has(bytes[i + 1]) ? 2 : 1;
+    } else if (b === LF) {
+      teks += "\n";
+    } else if (b >= 0x20) {
+      teks += String.fromCharCode(b) + (lebarGanda ? " " : "");
+    }
+  }
+  return teks.trimEnd();
 }

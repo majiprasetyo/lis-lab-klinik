@@ -41,7 +41,7 @@ import {
   setCetakOtomatisQris,
   useCetakOtomatisQris,
 } from "@/components/kasir/PemberitahuanQris";
-import { ukuranKwitansiTersimpan } from "@/components/kasir/CetakKwitansi";
+import { labelCetakKwitansi } from "@/components/kasir/CetakKwitansi";
 
 /** "220.000" → 220000 (hanya angka). */
 function keAngka(teks) {
@@ -109,7 +109,7 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
   const [pemberi, setPemberi] = useState("");
   const [instansiId, setInstansiId] = useState("");
   const [konfirmasi, setKonfirmasi] = useState(false);
-  const [ukuranKwitansi, setUkuranKwitansi] = useState("a5");
+  const [ukuranKwitansi, setUkuranKwitansi] = useState("A5");
   const uangRef = useRef(null);
   const terlihatQrisRef = useRef(null);
   const otomatisDipicuRef = useRef(false);
@@ -130,7 +130,7 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
   const { items: qrisItems, pembaca: qrisPembaca, siap: qrisSiap } = useQrisMasuk(modeQris);
 
   useEffect(() => {
-    setUkuranKwitansi(ukuranKwitansiTersimpan());
+    setUkuranKwitansi(labelCetakKwitansi());
   }, []);
 
   // Begitu notifikasi QRIS baru masuk dengan nominal sama persis, otomatis simpan & cetak kuitansi.
@@ -399,12 +399,8 @@ export function FormBayar({ data, busy, onSimpan, kasirNama = "" }) {
                 <span>
                   {cetakOtomatis
                     ? qrisPembaca?.aktif
-                      ? `Menunggu QRIS Rp ${rupiah(total)} masuk — otomatis simpan & cetak kuitansi (${
-                          ukuranKwitansi === "thermal" ? "Struk 80mm" : "A5"
-                        }).`
-                      : `Cetak kuitansi otomatis aktif setelah pembayaran QRIS disimpan (${
-                          ukuranKwitansi === "thermal" ? "Struk 80mm" : "A5"
-                        }).`
+                      ? `Menunggu QRIS Rp ${rupiah(total)} masuk — otomatis simpan & cetak kuitansi (${ukuranKwitansi}).`
+                      : `Cetak kuitansi otomatis aktif setelah pembayaran QRIS disimpan (${ukuranKwitansi}).`
                     : "Cetak kuitansi otomatis saat QRIS masuk nonaktif."}
                 </span>
               </span>

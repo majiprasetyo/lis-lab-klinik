@@ -31,10 +31,11 @@ import {
   resetCacheSertifikatQz,
   simpanPengaturanPrinter,
   statusDanPrinterQz,
+  tebakPrinterDotMatrix,
 } from "@/lib/qz-tray";
 import {
   buatKuitansiEscp,
-  logoUrlKeEscp,
+  siapkanLogoEscp,
   OPSI_KERTAS_ESCP,
 } from "@/lib/qz-escp";
 import { buatLabelZpl } from "@/lib/qz-zpl";
@@ -63,9 +64,7 @@ function unduhTeks(namaFile, isi, tipe = "text/plain;charset=utf-8") {
 function tebakPrinter(daftar = []) {
   const cari = (rx) => daftar.find((p) => rx.test(p)) || "";
   return {
-    kuitansi: cari(
-      /lq[\s-]?590|lq[\s-]?310|lx[\s-]?310|dot[\s-]?matrix|esc\/?p/i,
-    ),
+    kuitansi: tebakPrinterDotMatrix(daftar),
     label: cari(/zd[\s-]?230|zebra|zdesigner|xprinter|argox|tsc|barcode/i),
     dokumen: cari(
       /l3210|l3110|l3250|laserjet|inkjet|canon|brother|epson\s+l\d/i,
@@ -161,7 +160,7 @@ function PengaturanPrinterPage() {
         if (alive) setCertLoading(false);
       });
 
-    satuRecord("Setting", { kunci: "default" })
+    satuRecord("Setting", { kunci: "laboratorium" })
       .then(async (s) => {
         if (!alive) return;
         setSettingLab(s);
@@ -262,9 +261,7 @@ function PengaturanPrinterPage() {
     try {
       const logoBytes =
         cfg.kuitansiLogo && logoUrl
-          ? await logoUrlKeEscp(logoUrl, {
-              tinggiMaks: cfg.kuitansiKertas === "cf_95x55" ? 48 : 72,
-            })
+          ? (await siapkanLogoEscp(logoUrl, { kertas: cfg.kuitansiKertas, printer: nama }))?.bytes
           : null;
       const bytes = buatKuitansiEscp({
         setting: settingLab,

@@ -17,8 +17,14 @@ import { base44 } from "@/api/base44Client";
 import { catatCetakKwitansiFn } from "@/lib/server-fns";
 import { labelSalinan } from "@/lib/kasir";
 import { formatTanggalWaktu } from "@/lib/format";
-import { bacaPengaturanPrinter, cetakRawBytesQz } from "@/lib/qz-tray";
-import { buatKuitansiEscp, logoUrlKeEscp } from "@/lib/qz-escp";
+import { CetakCepatRaw } from "@/components/kasir/CetakCepatRaw";
+import {
+  bacaPengaturanPrinter,
+  cetakRawBytesQz,
+  kuitansiRawAktif,
+  simpanPengaturanPrinter,
+} from "@/lib/qz-tray";
+import { buatKuitansiEscp, escpKeTeks, siapkanLogoEscp } from "@/lib/qz-escp";
 
 /** Ukuran kertas terakhir disimpan per komputer (loket thermal tidak perlu memilih ulang). */
 const KUNCI_UKURAN = "lis.kwitansi.ukuran";
@@ -31,6 +37,12 @@ export function ukuranKwitansiTersimpan() {
   } catch {
     return "a5";
   }
+}
+
+/** Nama cara cetak kuitansi yang berlaku di komputer ini. */
+export function labelCetakKwitansi() {
+  if (kuitansiRawAktif()) return "dot matrix";
+  return { thermal: "Struk 80mm", cf_95x11: 'CF 9,5"×11"' }[ukuranKwitansiTersimpan()] || "A5";
 }
 
 /** Tunggu gambar logo termuat (maks. 1 detik) agar tidak hilang saat cetak otomatis. */
@@ -64,8 +76,15 @@ export function CetakKwitansi({
   const [ukuran, setUkuran] = useState("a5");
   const [cetak, setCetak] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Setelan printer komputer ini; null bila kuitansi tidak dikirim RAW ke dot matrix.
+  const [raw, setRaw] = useState(null);
+  const bacaRaw = useCallback(
+    () => setRaw(kuitansiRawAktif() ? bacaPengaturanPrinter() : null),
+    [],
+  );
   const [logoUrl, setLogoUrl] = useState("");
   const [logoSiap, setLogoSiap] = useState(false);
+  const [logoRaw, setLogoRaw] = useState(null);
   const autoDipicuRef = useRef("");
   const onDicetakRef = useRef(onDicetak);
   onDicetakRef.current = onDicetak;
@@ -74,7 +93,8 @@ export function CetakKwitansi({
 
   useEffect(() => {
     setUkuran(ukuranKwitansiTersimpan());
-  }, []);
+    bacaRaw();
+  }, [open, bacaRaw]);
 
   useEffect(() => {
     let alive = true;
@@ -100,6 +120,21 @@ export function CetakKwitansi({
       alive = false;
     };
   }, [setting?.logo]);
+
+  // Logo versi titik dot matrix untuk pratinjau (sama persis dengan yang dikirim ke printer).
+  useEffect(() => {
+    let alive = true;
+    setLogoRaw(null);
+    if (raw?.kuitansiLogo && logoUrl) {
+      siapkanLogoEscp(logoUrl, {
+        kertas: raw.kuitansiKertas,
+        printer: raw.printer.kuitansi,
+      }).then((l) => alive && setLogoRaw(l));
+    }
+    return () => {
+      alive = false;
+    };
+  }, [raw, logoUrl]);
 
   const jalankanCetak = useCallback(
     async (ukuranPakai, { otomatis = false } = {}) => {
@@ -136,7 +171,9 @@ export function CetakKwitansi({
     if (!payment?.id || !logoSiap) return;
     if (autoDipicuRef.current === payment.id) return;
     autoDipicuRef.current = payment.id;
-    jalankanCetak(ukuranKwitansiTersimpan(), { otomatis: true });
+    jalankanCetak(kuitansiRawAktif() ? "cf_95x11" : ukuranKwitansiTersimpan(), {
+      otomatis: true,
+    });
   }, [autoCetak, payment?.id, logoSiap, jalankanCetak]);
 
   if (!payment) return null;
@@ -164,7 +201,7 @@ export function CetakKwitansi({
   }
 
   function mulaiCetak() {
-    return jalankanCetak(ukuran, { otomatis: false });
+    return jalankanCetak(raw ? "cf_95x11" : ukuran, { otomatis: false });
   }
 
   return (
@@ -179,26 +216,28 @@ export function CetakKwitansi({
           </DialogHeader>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex overflow-hidden rounded border border-input">
-              {[
-                { value: "cf_95x11", label: 'CF 9,5"×11"' },
-                { value: "a5", label: "A5" },
-                { value: "thermal", label: "Struk 80mm" },
-              ].map((u) => (
-                <button
-                  key={u.value}
-                  type="button"
-                  onClick={() => pilihUkuran(u.value)}
-                  className={`px-3 py-1.5 text-[12px] font-semibold ${
-                    ukuran === u.value
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-white"
-                  }`}
-                >
-                  {u.label}
-                </button>
-              ))}
-            </div>
+            {raw ? null : (
+              <div className="inline-flex overflow-hidden rounded border border-input">
+                {[
+                  { value: "cf_95x11", label: 'CF 9,5"×11"' },
+                  { value: "a5", label: "A5" },
+                  { value: "thermal", label: "Struk 80mm" },
+                ].map((u) => (
+                  <button
+                    key={u.value}
+                    type="button"
+                    onClick={() => pilihUkuran(u.value)}
+                    className={`px-3 py-1.5 text-[12px] font-semibold ${
+                      ukuran === u.value
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-white"
+                    }`}
+                  >
+                    {u.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <Button size="sm" onClick={mulaiCetak} disabled={busy}>
               {busy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -208,6 +247,16 @@ export function CetakKwitansi({
               {salinan ? `Cetak ${salinan.toLowerCase()}` : "Cetak"}
             </Button>
           </div>
+          <CetakCepatRaw
+            aktif={Boolean(raw)}
+            printer={raw?.printer.kuitansi}
+            kertas={raw?.kuitansiKertas}
+            onKertas={(v) => {
+              simpanPengaturanPrinter({ ...bacaPengaturanPrinter(), kuitansiKertas: v });
+              bacaRaw();
+            }}
+            onAktif={bacaRaw}
+          />
 
           {salinan ? (
             <p className="rounded border border-yellow-300 bg-yellow-50 px-2.5 py-1.5 text-[12px] text-yellow-900">
@@ -240,14 +289,39 @@ export function CetakKwitansi({
 
           <div className="max-h-[60vh] overflow-auto rounded border border-border bg-slate-100 p-3">
             <div className="mx-auto w-fit bg-white shadow">
-              <Kwitansi
-                setting={setting}
-                payment={payment}
-                order={order}
-                logoUrl={logoUrl}
-                ukuran={ukuran}
-                salinanKe={berikutnya}
-              />
+              {raw ? (
+                <pre className="p-4 font-mono text-[12px] leading-[1.35] text-black">
+                  {logoRaw ? (
+                    <img
+                      src={logoRaw.gambar}
+                      alt="Logo"
+                      className="mx-auto"
+                      style={{
+                        width: `${logoRaw.lebarInci * 72}px`,
+                        height: `${logoRaw.tinggiInci * 72}px`,
+                      }}
+                    />
+                  ) : null}
+                  {escpKeTeks(
+                    buatKuitansiEscp({
+                      setting,
+                      payment,
+                      order,
+                      salinanKe: berikutnya,
+                      kertas: raw.kuitansiKertas,
+                    }),
+                  )}
+                </pre>
+              ) : (
+                <Kwitansi
+                  setting={setting}
+                  payment={payment}
+                  order={order}
+                  logoUrl={logoUrl}
+                  ukuran={ukuran}
+                  salinanKe={berikutnya}
+                />
+              )}
             </div>
           </div>
         </DialogContent>
@@ -261,9 +335,7 @@ export function CetakKwitansi({
           if (cfg.modeKuitansi !== "escp") return false;
           const logoBytes =
             cfg.kuitansiLogo && logoUrl
-              ? await logoUrlKeEscp(logoUrl, {
-                  tinggiMaks: cfg.kuitansiKertas === "cf_95x55" ? 48 : 72,
-                })
+              ? (await siapkanLogoEscp(logoUrl, { kertas: cfg.kuitansiKertas, printer }))?.bytes
               : null;
           const bytes = buatKuitansiEscp({
             setting,
