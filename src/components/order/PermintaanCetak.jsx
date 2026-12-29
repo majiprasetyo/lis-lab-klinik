@@ -1,12 +1,14 @@
+import { QrVerifikasi } from "@/components/common/QrVerifikasi";
 import { KopSurat } from "@/components/kasir/dokumen/KopSurat";
 import { alamatTinggal } from "@/lib/domisili";
 import { LABEL_PENJAMIN } from "@/lib/fktp-mitra";
 import { formatTanggal, formatTanggalWaktu } from "@/lib/format";
 import { LABEL_LAYANAN_BPJS } from "@/lib/frekuensi-bpjs";
-import { labelAsalPerujuk, metaSumber } from "@/lib/konsul";
+import { PENGIRIM_APS, labelAsalPerujuk, metaSumber } from "@/lib/konsul";
 import { samarkanNomor } from "@/lib/nik-samar";
 import { labelPrioritas } from "@/lib/order-meta";
 import { formatHp, namaBersapaan } from "@/lib/pasien";
+import { pernyataanPemohon } from "@/lib/tujuan-surat";
 
 const gabung = (...bagian) => bagian.filter(Boolean).join(" · ");
 
@@ -40,22 +42,13 @@ function perBagian(items) {
   return [...map.entries()];
 }
 
-function TandaTangan({ judul, nama }) {
-  return (
-    <div>
-      <p>{judul}</p>
-      <div className="h-[20mm]" />
-      <p className="font-semibold">{nama ? <u>{nama}</u> : "( ................................ )"}</p>
-    </div>
-  );
-}
-
 /** Formulir permintaan pemeriksaan laboratorium, dicetak A4. */
 export function PermintaanCetak({ data }) {
   if (!data) return null;
-  const { order, items, patient, setting, logoUrl } = data;
+  const { order, items, patient, setting, logoUrl, info, tautan } = data;
   const aps = order.sumber_permintaan === "aps";
   const pengantar = order.sumber_permintaan === "pengantar_luar";
+  const pernyataan = pernyataanPemohon(order);
   const spesimen = [...new Set(items.map((i) => i.jenis_spesimen).filter(Boolean))];
   const paket = [...new Set(items.map((i) => i.paket_nama).filter(Boolean))];
 
@@ -93,9 +86,11 @@ export function PermintaanCetak({ data }) {
         <table className="w-full self-start">
           <tbody>
             <Baris label="Tgl. permintaan">{formatTanggalWaktu(order.tgl_permintaan)}</Baris>
-            <Baris label="Sumber permintaan">{metaSumber(order.sumber_permintaan).label}</Baris>
-            <Baris label={aps ? "Peminta" : "Dokter pengirim"}>{order.pengirim_nama}</Baris>
-            <Baris label="Asal">{order.asal_ruang}</Baris>
+            <Baris label="Sumber permintaan">
+              {aps ? PENGIRIM_APS : metaSumber(order.sumber_permintaan).label}
+            </Baris>
+            {aps ? null : <Baris label="Dokter pengirim">{order.pengirim_nama}</Baris>}
+            {aps && !order.asal_ruang ? null : <Baris label="Asal">{order.asal_ruang}</Baris>}
             {pengantar ? (
               <>
                 <Baris label="Faskes perujuk">
@@ -134,9 +129,9 @@ export function PermintaanCetak({ data }) {
                 {gabung(order.diagnosis_icd10_kode, order.diagnosis_icd10_display)}
               </Baris>
             ) : null}
-            {order.obat_dikonsumsi ? (
+            {order.obat_dikonsumsi || info.tanyaObat ? (
               <Baris label="Obat dikonsumsi">
-                {gabung(order.obat_dikonsumsi, order.lama_konsumsi_obat)}
+                {gabung(order.obat_dikonsumsi || "Belum dicatat", order.lama_konsumsi_obat)}
               </Baris>
             ) : null}
             {order.info_tambahan ? (
@@ -171,16 +166,48 @@ export function PermintaanCetak({ data }) {
           <tbody>
             <Baris label="Jenis spesimen">{spesimen.join(", ")}</Baris>
             <Baris label="Lokasi pengambilan">{order.lokasi_pengambilan}</Baris>
+            <Baris label="Diterima lab">
+              {info.terima ? (
+                gabung(formatTanggalWaktu(info.terima.waktu), info.terima.oleh)
+              ) : (
+                <span className="font-normal">
+                  Tgl/jam .................................... oleh ........................................
+                </span>
+              )}
+            </Baris>
           </tbody>
         </table>
       </Bagian>
 
-      <div className="mt-6 grid break-inside-avoid grid-cols-2 gap-6 text-center">
-        <TandaTangan judul="Petugas pendaftaran" />
-        <TandaTangan
-          judul={aps ? "Pasien / yang meminta" : "Dokter yang meminta"}
-          nama={aps ? order.nama_pasien : order.pengirim_nama}
+      {pernyataan ? (
+        <Bagian judul="Pernyataan pemohon">
+          <p>&ldquo;{pernyataan}&rdquo;</p>
+          <p className="mt-1">
+            Disetujui oleh <b>{order.nama_pasien}</b>, dicatat petugas{" "}
+            <b>{order.aps_pernyataan_oleh || info.petugas}</b>
+            {order.aps_pernyataan_waktu
+              ? ` pada ${formatTanggalWaktu(order.aps_pernyataan_waktu)}`
+              : ""}
+            .
+          </p>
+        </Bagian>
+      ) : null}
+
+      <div className="mt-5 flex break-inside-avoid items-center gap-3 border-t border-black pt-2">
+        <QrVerifikasi
+          className="h-[26mm] w-[26mm] shrink-0"
+          teks={tautan}
+          alt="QR verifikasi formulir permintaan"
         />
+        <div>
+          <p>
+            Petugas pendaftaran: <b>{info.petugas || "—"}</b>
+          </p>
+          <p className="mt-1">
+            Dokumen elektronik, tanpa tanda tangan basah. Pindai QR untuk memeriksa keaslian
+            formulir ini.
+          </p>
+        </div>
       </div>
     </div>
   );

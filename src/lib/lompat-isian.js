@@ -26,6 +26,7 @@ const TUJUAN = {
   "asal ruang": { label: "Asal ruang / instansi" },
   "lokasi pengambilan": { label: "Lokasi pengambilan sampel" },
   "keperluan surat": { id: "isian-keperluan-surat" },
+  "obat yang diminum": { id: "isian-obat-surat" },
   "persetujuan pemohon surat": { id: "isian-persetujuan-surat" },
   "pemeriksaan Surat Bebas Narkoba": { id: "cari-pemeriksaan" },
   "pemeriksaan Surat Keterangan Sehat": { id: "cari-pemeriksaan" },

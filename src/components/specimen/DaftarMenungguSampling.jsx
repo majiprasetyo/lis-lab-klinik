@@ -12,8 +12,8 @@ import { infoTabung, perluPuasa, urutOrderOfDraw } from "@/lib/order-of-draw";
 import { PilihanTampilan, gayaBesar, useTampilan } from "@/components/common/PilihanTampilan";
 
 /** Bulatan warna tutup tabung + jenis spesimen, urut order of draw. */
-function ChipTabung({ jenis }) {
-  const t = infoTabung(jenis);
+function ChipTabung({ jenis, tes }) {
+  const t = infoTabung(jenis, tes);
   return (
     <span
       className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-1.5 py-px text-[11px]"
@@ -336,7 +336,7 @@ export function DaftarMenungguSampling({ onPilih, aktifId, segarkanKunci, onDimu
                   </span>
                   <span className="flex flex-wrap gap-1 text-[12px]">
                     {spesimen.map((s) => (
-                      <ChipTabung key={s.id} jenis={s.jenis_spesimen} />
+                      <ChipTabung key={s.id} jenis={s.jenis_spesimen} tes={tes} />
                     ))}
                   </span>
                   <span className="tnum text-[12px]">

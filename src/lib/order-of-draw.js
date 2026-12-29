@@ -63,10 +63,31 @@ export const TABUNG = [
 
 const NON_DARAH = { kunci: "lain", label: "Wadah non-darah", warna: "", hex: "", urut: 20 };
 
-/** Info tabung (warna tutup & urutan) dari nama jenis spesimen. */
-export function infoTabung(jenis) {
+/**
+ * Sitrat punya dua tabung yang tidak boleh tertukar karena perbandingan darah : sitratnya beda:
+ * hitam (4:1) untuk LED Westergren, biru muda (9:1) untuk koagulasi (PT, APTT, dll.).
+ */
+const POLA_LED = /laju endap|\bled\b|\besr\b|westergren/i;
+const POLA_KOAGULASI = /\bpt\b|\bptt\b|aptt|\binr\b|\btt\b|proth?rombin|tromboplastin|trombin|fibrinogen|d-?\s?dimer|koagulasi/i;
+
+function tabungSitrat(dasar, jenis, tes) {
+  const nama = tes.filter((t) => t.jenis_spesimen === jenis).map((t) => String(t.test_nama || ""));
+  const led = POLA_LED.test(jenis) || /hitam/i.test(jenis) || nama.some((n) => POLA_LED.test(n));
+  const koagulasi = nama.some((n) => POLA_KOAGULASI.test(n));
+  if (!led) return dasar;
+  return koagulasi
+    ? { ...dasar, label: "Sitrat LED dan koagulasi", warna: "Hitam (LED) + biru muda", hex: "#111827" }
+    : { ...dasar, label: "Sitrat LED", warna: "Hitam", hex: "#111827" };
+}
+
+/**
+ * Info tabung (warna tutup & urutan) dari nama jenis spesimen. `tes` = item pemeriksaan order,
+ * dipakai membedakan tabung sitrat LED dan koagulasi.
+ */
+export function infoTabung(jenis, tes = []) {
   const teks = String(jenis || "");
-  return TABUNG.find((t) => t.pola.test(teks)) || NON_DARAH;
+  const t = TABUNG.find((x) => x.pola.test(teks)) || NON_DARAH;
+  return t.kunci === "sitrat" ? tabungSitrat(t, teks, tes) : t;
 }
 
 /** Urutkan spesimen sesuai order of draw; jenis yang sama tetap urut dibuat. */

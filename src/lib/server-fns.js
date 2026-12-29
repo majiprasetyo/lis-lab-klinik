@@ -65,6 +65,7 @@ import {
   verifikasiHasil,
 } from "@/lib/hasil.server";
 import { catatCetak, muatCetak, verifikasiCetak } from "@/lib/cetak.server";
+import { siapkanPermintaan, verifikasiPermintaan } from "@/lib/permintaan.server";
 import { muatSurat, terbitkanSurat, verifikasiSurat } from "@/lib/surat.server";
 import { simpanPersetujuan } from "@/lib/persetujuan.server";
 import { serahkanHasil } from "@/lib/serah.server";
@@ -916,8 +917,16 @@ export const verifikasiCetakFn = createServerFn({ method: "GET" })
     if (hasil) return hasil;
     const surat = await verifikasiSurat(base44.asServiceRole, data.kode);
     if (surat) return surat;
-    return verifikasiKwitansi(base44.asServiceRole, data.kode);
+    const kwitansi = await verifikasiKwitansi(base44.asServiceRole, data.kode);
+    if (kwitansi) return kwitansi;
+    return verifikasiPermintaan(base44.asServiceRole, data.kode);
   });
+
+/** Kode QR & data pelengkap cetakan formulir permintaan. */
+export const siapkanPermintaanFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ order_id: z.string().min(1).max(80) }))
+  .handler(async ({ data, context }) => siapkanPermintaan(context.getBase44(), data));
 
 const JENIS_SURAT_ENUM = z.enum([
   "bebas_narkoba",

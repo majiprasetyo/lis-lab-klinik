@@ -102,6 +102,14 @@
       "type": "string",
       "title": "APS: petugas yang mencatat pernyataan"
     },
+    "pendaftar_nama": {
+      "type": "string",
+      "title": "Nama petugas yang mendaftarkan order"
+    },
+    "token_permintaan": {
+      "type": "string",
+      "title": "Kode verifikasi publik (QR) formulir permintaan"
+    },
     "penjamin": {
       "type": "string",
       "title": "Penjamin",

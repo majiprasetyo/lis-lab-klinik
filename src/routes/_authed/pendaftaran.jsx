@@ -33,6 +33,7 @@ import {
   labelTujuanSurat,
   paketSurat,
   suratTanpaTes,
+  wajibTanyaObat,
 } from "@/lib/tujuan-surat";
 import { LOKASI_DEFAULT, LOKASI_SAMPEL_KIRIMAN } from "@/lib/quicktext";
 import { WILAYAH_DEFAULT } from "@/lib/wilayah";
@@ -743,6 +744,9 @@ function PendaftaranPage() {
     if (form.penjamin === "fktp_mitra" && !form.fktp_mitra_id) arr.push("FKTP mitra");
     if (form.tujuan_surat.length) {
       if (String(form.keperluan_surat || "").trim().length < 3) arr.push("keperluan surat");
+      if (wajibTanyaObat(form.tujuan_surat) && !String(form.obat_dikonsumsi || "").trim()) {
+        arr.push("obat yang diminum");
+      }
       if (!form.aps_pernyataan) arr.push("persetujuan pemohon surat");
       // Jalur konsultasi: pemeriksaan dipilih dokter.
       if (form.sumber_permintaan && form.sumber_permintaan !== "konsul_dokter_jaga") {
@@ -1042,7 +1046,16 @@ function PendaftaranPage() {
               <CariPasienKunci
                 penjamin={form.penjamin}
                 patient={patient}
-                onClear={() => setPatient(null)}
+                onClear={() => {
+                  setPatient(null);
+                  // Obat & persetujuan milik pasien sebelumnya tidak boleh terbawa.
+                  setForm((f) => ({
+                    ...f,
+                    obat_dikonsumsi: "",
+                    lama_konsumsi_obat: "",
+                    aps_pernyataan: false,
+                  }));
+                }}
                 onNew={() => setSheetPasien(true)}
                 bolehCek={canCekPcare(user)}
                 onPilihPasien={pilihPasien}

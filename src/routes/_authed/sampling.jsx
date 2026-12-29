@@ -47,6 +47,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+/** Pilihan cepat lama puasa (jam); selain ini diketik. */
+const JAM_PUASA_CEPAT = [8, 10, 12, 14];
+
 export const Route = createFileRoute("/_authed/sampling")({
   component: SamplingPage,
   head: () => ({ meta: [{ title: "Sampling Spesimen · LIS Labkes Purwakarta" }] }),
@@ -84,8 +87,8 @@ function Langkah({ no, judul, selesai, aktif, children, keterangan }) {
   );
 }
 
-function ChipTutup({ jenis }) {
-  const t = infoTabung(jenis);
+function ChipTutup({ jenis, tes }) {
+  const t = infoTabung(jenis, tes);
   if (!t.hex) {
     return (
       <span className="rounded border border-border px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
@@ -162,7 +165,7 @@ function SamplingPage() {
   const [cari, setCari] = useState(false);
   const [pesan, setPesan] = useState("");
   const [hasil, setHasil] = useState(null);
-  const [namaTes, setNamaTes] = useState([]);
+  const [tesOrder, setTesOrder] = useState([]);
   const [menitLalu, setMenitLalu] = useState(0);
   const [lokasi, setLokasi] = useState("");
   const [volume, setVolume] = useState({});
@@ -187,14 +190,14 @@ function SamplingPage() {
     const items = await daftarAktif("OrderItem", { order_id: orderId }, { limit: 200 }).catch(
       () => []
     );
-    setNamaTes(items.map((i) => i.test_nama).filter(Boolean));
+    setTesOrder(items);
   }
 
   function terapkan(res) {
     setHasil(res);
     setTerakhir(null);
     setConsent(null);
-    setNamaTes([]);
+    setTesOrder([]);
     muatConsent(res.order.id);
     muatTes(res.order.id);
     setMenitLalu(0);
@@ -256,7 +259,7 @@ function SamplingPage() {
 
   const urut = useMemo(() => (hasil ? [...hasil.specimens].sort(urutOrderOfDraw) : []), [hasil]);
   const menunggu = urut.filter((s) => s.status === "menunggu_sampling");
-  const butuhPuasa = perluPuasa(namaTes);
+  const butuhPuasa = perluPuasa(tesOrder.map((t) => t.test_nama));
 
   const consentWajib = persetujuanWajib(menunggu);
   const consentMenolak = consent?.status === "menolak";
@@ -556,7 +559,7 @@ function SamplingPage() {
                             <span className="tnum flex h-5 w-5 items-center justify-center rounded bg-muted text-[11px] font-bold">
                               {i + 1}
                             </span>
-                            <ChipTutup jenis={sp.jenis_spesimen} />
+                            <ChipTutup jenis={sp.jenis_spesimen} tes={tesOrder} />
                             <span className="text-[13px] font-semibold">{sp.jenis_spesimen}</span>
                             <span className="tnum text-[11px] text-muted-foreground">
                               {sp.barcode}
@@ -669,9 +672,31 @@ function SamplingPage() {
                           {l}
                         </button>
                       ))}
+                      {/* Satu ketukan: langsung puasa + lama jamnya. */}
+                      {puasa.status !== "tidak"
+                        ? JAM_PUASA_CEPAT.map((j) => {
+                            const dipilih = puasa.status === "ya" && Number(puasa.jam) === j;
+                            return (
+                              <button
+                                key={j}
+                                type="button"
+                                aria-pressed={dipilih}
+                                onClick={() => setPuasa({ status: "ya", jam: String(j) })}
+                                className={cn(
+                                  "rounded border px-2.5 py-1 text-[12px] font-semibold",
+                                  dipilih
+                                    ? "border-primary bg-primary/10 text-primary"
+                                    : "border-border bg-white hover:bg-muted"
+                                )}
+                              >
+                                {j} jam
+                              </button>
+                            );
+                          })
+                        : null}
                       {puasa.status === "ya" ? (
                         <label className="flex items-center gap-1.5 text-[12px]">
-                          sudah
+                          atau
                           <Input
                             className="h-8 w-[70px]"
                             inputMode="numeric"
@@ -682,7 +707,8 @@ function SamplingPage() {
                                 jam: e.target.value.replace(/\D/g, "").slice(0, 2),
                               }))
                             }
-                            placeholder="10"
+                            placeholder="…"
+                            aria-label="Lama puasa (jam)"
                           />
                           jam
                         </label>

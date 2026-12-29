@@ -154,7 +154,7 @@ export function CetakKwitansi({
         });
         onDicetakRef.current?.();
       } catch (err) {
-        toast.error(err?.message || "Gagal mencatat cetak kwitansi.");
+        toast.error(err?.message || "Gagal mencatat cetak kuitansi.");
         if (otomatis) onAutoSelesaiRef.current?.();
       } finally {
         setBusy(false);
@@ -211,7 +211,7 @@ export function CetakKwitansi({
           <DialogHeader>
             <DialogTitle>Kuitansi {payment.no_kwitansi}</DialogTitle>
             <DialogDescription>
-              Pratinjau kwitansi. Pilihan ukuran kertas diingat di komputer ini.
+              Pratinjau kuitansi. Pilihan ukuran kertas diingat di komputer ini.
             </DialogDescription>
           </DialogHeader>
 
@@ -275,7 +275,7 @@ export function CetakKwitansi({
             <p className="flex items-start gap-1.5 rounded border border-border bg-muted/50 px-2.5 py-1.5 text-[12px] text-muted-foreground">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
-                Kop kwitansi belum lengkap ({kopKurang.join(", ")}). Lengkapi di{" "}
+                Kop kuitansi belum lengkap ({kopKurang.join(", ")}). Lengkapi di{" "}
                 <Link
                   to="/pengaturan"
                   className="font-semibold text-primary underline"

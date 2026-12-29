@@ -31,6 +31,7 @@ import {
 } from "@/lib/hasil";
 import { autoLanjutHasilAktif, setAutoLanjutHasil } from "@/lib/worklist";
 import { formatTanggalWaktu } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { usiaTeks } from "@/lib/waktu";
 import { daftarAktif } from "@/lib/lab-api";
 import {
@@ -40,6 +41,15 @@ import {
   statusQcFn,
   verifikasiHasilFn,
 } from "@/lib/server-fns";
+
+const SEMUA = "semua";
+const bagianItem = (it) => it.bagian || "Lain-lain";
+
+/** Sudah ada nilainya di form (termasuk nilai bawaan & hasil tersimpan). */
+function sudahTerisi(it, v = {}) {
+  const nilai = it.test?.tipe_hasil === "kualitatif" ? v.teks : v.angka;
+  return String(nilai ?? "").trim() !== "";
+}
 
 export function FormHasilOrder({
   orderId,
@@ -194,7 +204,74 @@ export function FormHasilOrder({
     return { kritis, abnormal, delta };
   }, [data, form]);
 
+  // Tab per bagian (Hematologi, Urinalisis, …). Isian semua tab tetap satu form: menyimpan &
+  // memverifikasi mencakup seluruh order, bukan hanya tab yang tampil.
+  const [tab, setTab] = useState("");
+  const [tabDibuka, setTabDibuka] = useState(() => new Set());
+  const daftarTab = useMemo(() => {
+    const peta = new Map();
+    for (const it of data?.items || []) {
+      const b = bagianItem(it);
+      const t = peta.get(b) || { nama: b, total: 0, terisi: 0, kritis: false, galat: false };
+      const v = form[it.id] || {};
+      t.total += 1;
+      if (sudahTerisi(it, v)) {
+        t.terisi += 1;
+        const flag =
+          it.hasil?.status === "divalidasi"
+            ? it.hasil.flag
+            : hitungFlag({
+                test: it.test,
+                angka: v.angka,
+                teks: v.teks,
+                rujukan: it.rujukan,
+                kritis: it.kritis,
+              }).flag;
+        if (isKritisFlag(flag)) t.kritis = true;
+      }
+      if (errors[it.id]) t.galat = true;
+      peta.set(b, t);
+    }
+    return [...peta.values()];
+  }, [data, form, errors]);
+  const pakaiTab = daftarTab.length > 1;
+  const tabAktif =
+    tab === SEMUA || daftarTab.some((t) => t.nama === tab) ? tab : daftarTab[0]?.nama;
+  const itemTampil = (data?.items || []).filter(
+    (it) => !pakaiTab || tabAktif === SEMUA || bagianItem(it) === tabAktif,
+  );
+
+  const fokusSetelahTab = useRef(false);
+  const bukaTab = useCallback((nama, { fokus = false } = {}) => {
+    fokusSetelahTab.current = fokus;
+    setTab(nama);
+    setTabDibuka((s) => new Set(s).add(nama));
+  }, []);
+
   const tbodyRef = useRef(null);
+  const wadahRef = useRef(null);
+  const tabRef = useRef(null);
+  useEffect(() => {
+    wadahRef.current?.scrollTo({ top: 0 });
+    tabRef.current
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (!fokusSetelahTab.current) return;
+    fokusSetelahTab.current = false;
+    const el = tbodyRef.current?.querySelector(
+      '[data-hasil-nilai="1"]:not(:disabled)',
+    );
+    el?.focus();
+    if (el?.tagName === "INPUT") el.select?.();
+  }, [tab]);
+
+  /** Enter di baris terakhir sebuah tab melanjutkan ke tab berikutnya. */
+  const tabBerikut =
+    pakaiTab && tabAktif !== SEMUA
+      ? daftarTab[daftarTab.findIndex((t) => t.nama === tabAktif) + 1]?.nama
+      : undefined;
+  const tabBerikutRef = useRef();
+  tabBerikutRef.current = tabBerikut;
   const fokusOrderRef = useRef("");
 
   const pindahBaris = useCallback((elSekarang, arah) => {
@@ -206,11 +283,27 @@ export function FormHasilOrder({
     const idx = daftar.indexOf(elSekarang);
     if (idx < 0) return;
     const target = daftar[idx + arah];
-    if (!target) return;
+    if (!target) {
+      if (arah > 0 && tabBerikutRef.current) {
+        bukaTab(tabBerikutRef.current, { fokus: true });
+      }
+      return;
+    }
     target.focus();
     if (target.tagName === "INPUT") target.select?.();
     target.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, []);
+  }, [bukaTab]);
+
+  // Order baru: buka tab pertama yang masih punya isian kosong. Setelah simpan, tab tetap.
+  const tabOrderRef = useRef("");
+  useEffect(() => {
+    if (loading || !data?.items?.length || tabOrderRef.current === orderId) return;
+    tabOrderRef.current = orderId;
+    const kosong = data.items.find((it) => !it.hasil && !it.test?.nilai_bawaan);
+    const nama = bagianItem(kosong || data.items[0]);
+    setTab(nama);
+    setTabDibuka(new Set([nama]));
+  }, [loading, data, orderId]);
 
   // Fokus otomatis ke kotak nilai kosong pertama saat order baru selesai dimuat.
   useEffect(() => {
@@ -277,11 +370,19 @@ export function FormHasilOrder({
   const bisaVerifikasi =
     bolehInput && (ringkas.diperiksa > 0 || kirimSekarang.length > 0);
 
+  /** Isian bermasalah bisa berada di tab lain: tampilkan tabnya. */
+  function bukaTabGalat(galat) {
+    if (itemTampil.some((it) => galat[it.id])) return;
+    const it = data.items.find((i) => galat[i.id]);
+    if (it) bukaTab(bagianItem(it));
+  }
+
   async function simpanSemua() {
     const { kirim, galat } = kumpulkan();
     setErrors(galat);
     if (Object.keys(galat).length) {
       toast.error("Periksa kembali nilai yang ditandai.");
+      bukaTabGalat(galat);
       return;
     }
     if (!kirim.length) {
@@ -312,6 +413,19 @@ export function FormHasilOrder({
       (it) => baru.has(it.id) || it.hasil?.status === "diperiksa",
     );
     const daftar = [];
+    // Hasil di tab yang belum pernah dibuka ikut terverifikasi: jangan sampai tanpa dilihat.
+    if (pakaiTab && !tabDibuka.has(SEMUA)) {
+      for (const { nama } of daftarTab) {
+        if (tabDibuka.has(nama)) continue;
+        const n = target.filter((it) => bagianItem(it) === nama).length;
+        if (n) {
+          daftar.push({
+            jenis: "Belum dilihat",
+            teks: `Tab ${nama} belum dibuka, padahal ${n} hasilnya ikut diverifikasi.`,
+          });
+        }
+      }
+    }
     for (const it of target) {
       const k = baru.get(it.id);
       const angka = k ? k.nilai_angka : it.hasil?.nilai_angka;
@@ -388,6 +502,7 @@ export function FormHasilOrder({
     setErrors(galat);
     if (Object.keys(galat).length) {
       toast.error("Periksa kembali nilai yang ditandai.");
+      bukaTabGalat(galat);
       return;
     }
     setMemverifikasi(true);
@@ -544,7 +659,68 @@ export function FormHasilOrder({
         </p>
       ) : null}
 
-      <div className="max-h-[65vh] overflow-auto rounded-lg border border-border">
+      {pakaiTab ? (
+        <div
+          ref={tabRef}
+          role="tablist"
+          aria-label="Bagian pemeriksaan"
+          className="flex gap-1.5 overflow-x-auto pb-1"
+        >
+          {[
+            ...daftarTab,
+            {
+              nama: SEMUA,
+              label: "Semua",
+              total: data.items.length,
+              terisi: daftarTab.reduce((n, t) => n + t.terisi, 0),
+            },
+          ].map((t) => {
+            const dipilih = t.nama === tabAktif;
+            return (
+              <button
+                key={t.nama}
+                type="button"
+                role="tab"
+                aria-selected={dipilih}
+                onClick={() => bukaTab(t.nama)}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-semibold",
+                  dipilih
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-white hover:bg-muted",
+                )}
+              >
+                {t.label || t.nama}
+                <span
+                  className={cn(
+                    "tnum rounded px-1 text-[11px]",
+                    dipilih
+                      ? "bg-white/20"
+                      : t.terisi === t.total
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-slate-100 text-slate-600",
+                  )}
+                  title={`${t.terisi} dari ${t.total} terisi`}
+                >
+                  {t.terisi}/{t.total}
+                </span>
+                {t.kritis || t.galat ? (
+                  <span
+                    className="h-2 w-2 rounded-full bg-red-600 ring-1 ring-white"
+                    role="img"
+                    aria-label={t.galat ? "Ada isian bermasalah" : "Ada nilai kritis"}
+                  />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <div
+        ref={wadahRef}
+        className="max-h-[65vh] overflow-auto rounded-lg border border-border"
+      >
         <table className="w-full text-[12px]">
           <thead className="sticky top-0 z-10 bg-slate-100/95 backdrop-blur">
             <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
@@ -558,7 +734,7 @@ export function FormHasilOrder({
             </tr>
           </thead>
           <tbody ref={tbodyRef}>
-            {data.items.map((it) => {
+            {itemTampil.map((it) => {
               const ubahBoleh = bisaUbah(it);
               const status = it.hasil ? metaHasilStatus(it.hasil.status) : null;
               return (
@@ -668,6 +844,11 @@ export function FormHasilOrder({
           ) : null}
         </div>
 
+        {pakaiTab && adaYangBisaDiubah ? (
+          <p className="text-[11px] text-muted-foreground">
+            Simpan dan verifikasi mencakup semua tab, bukan hanya yang sedang dibuka.
+          </p>
+        ) : null}
         <p className="text-[11px] text-muted-foreground">
           {bolehInput && !adaYangBisaDiubah
             ? "Semua hasil sudah diverifikasi atau divalidasi, jadi tidak bisa diubah di sini."

@@ -8,7 +8,12 @@ import { catatKontakFaskes } from "@/lib/faskes.server";
 import { pastikanPasien } from "@/lib/pasien.server";
 import { kirimPendaftaranKunjungan } from "@/lib/pcare-bridging.server";
 import { PENGIRIM_APS } from "@/lib/konsul";
-import { keteranganSurat, labelTujuanSurat, suratTanpaTes } from "@/lib/tujuan-surat";
+import {
+  keteranganSurat,
+  labelTujuanSurat,
+  suratTanpaTes,
+  wajibTanyaObat,
+} from "@/lib/tujuan-surat";
 
 const WAJIB_PENGANTAR = [
   ["asal_perujuk", "asal perujuk"],
@@ -90,6 +95,9 @@ async function simpanOrder(
     if (order.aps_pernyataan !== true) {
       throw new Error("Pemohon belum menyetujui pemeriksaan untuk pembuatan surat.");
     }
+    if (wajibTanyaObat(tujuan) && !String(order.obat_dikonsumsi || "").trim()) {
+      throw new Error('Isi obat yang dikonsumsi pemohon, atau "Tidak ada".');
+    }
     // Jalur konsultasi: pemeriksaan dipilih dokter setelah order dibuat.
     if (!konsul) {
       const hasil = await svc.entities.Test.filter(
@@ -167,6 +175,7 @@ async function simpanOrder(
         ...order,
         pengirim_nama,
         no_lab: nomor,
+        pendaftar_nama: String(me.full_name || "").trim() || me.email,
         tgl_order: tanggalJakarta(now),
         tgl_permintaan: now.toISOString(),
         usia_teks: usiaTeks(order.tgl_lahir, now),

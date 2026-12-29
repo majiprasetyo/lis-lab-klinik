@@ -7,7 +7,7 @@ import {
   labelMetode,
   labelSalinan,
   namaKasirCetak,
-  terbilang,
+  terbilangKapital,
 } from "@/lib/kasir";
 import { LABEL_PENJAMIN } from "@/lib/fktp-mitra";
 
@@ -414,7 +414,7 @@ export function buatKuitansiEscp({
   for (const c of catatan) for (const b of bungkusTeks(c)) baris(b);
 
   for (const b of bungkusTeks(
-    `Terbilang : ${terbilang(payment?.total || 0)}`,
+    `Terbilang : ${terbilangKapital(payment?.total || 0)}`,
   )) {
     baris(b);
   }

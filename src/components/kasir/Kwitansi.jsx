@@ -1,5 +1,5 @@
 import { formatTanggal, formatTanggalWaktu, rupiah } from "@/lib/format";
-import { labelJenis, labelMetode, labelSalinan, namaKasirCetak, terbilang } from "@/lib/kasir";
+import { labelJenis, labelMetode, labelSalinan, namaKasirCetak, terbilangKapital } from "@/lib/kasir";
 import { LABEL_PENJAMIN } from "@/lib/fktp-mitra";
 import { QrVerifikasi } from "@/components/common/QrVerifikasi";
 import { cn } from "@/lib/utils";
@@ -43,7 +43,7 @@ export function Kwitansi({ setting, payment, order, logoUrl, ukuran = "a5", sali
     <div className={cn("flex items-center gap-2", a5 ? "" : "flex-col text-center")}>
       <QrVerifikasi teks={qr} className={a5 ? "h-[22mm] w-[22mm]" : "h-[26mm] w-[26mm]"} />
       <p className={cn("leading-snug", a5 ? "max-w-[46mm] text-[8.5px]" : "text-[8.5px]")}>
-        Pindai untuk cek keaslian kwitansi (nomor, total, status).
+        Pindai untuk cek keaslian kuitansi (nomor, total, status).
       </p>
     </div>
   ) : (
@@ -183,7 +183,14 @@ export function Kwitansi({ setting, payment, order, logoUrl, ukuran = "a5", sali
         </tfoot>
       </table>
 
-      <p className="mt-1 italic">Terbilang: {terbilang(payment.total)}</p>
+      <p className="mt-1 italic">Terbilang: {terbilangKapital(payment.total)}</p>
+
+      {/* Kuitansi batal sudah memakai cap BATAL melintang. */}
+      {a5 && cap && !batal ? (
+        <p className="float-right ml-3 mt-1 border-2 border-black px-3 py-0.5 text-[14px] font-black tracking-[0.2em]">
+          {cap}
+        </p>
+      ) : null}
 
       <div className="mt-1 space-y-0.5">
         <p>
@@ -225,18 +232,19 @@ export function Kwitansi({ setting, payment, order, logoUrl, ukuran = "a5", sali
       </div>
 
       {a5 ? (
-        <div className="mt-3 flex items-end justify-between gap-4">
+        <div className="clear-both flex items-end justify-between gap-4 pt-3">
           {blokQr}
           <div className="min-w-[48mm] text-center">
             <p>
               {kota}, {formatTanggal(payment.waktu_bayar)}
             </p>
             <p>Kasir</p>
-            <div className="h-12" />
+            {/* Ruang tanda tangan & stempel */}
+            <div className="h-16" />
             <p className="border-t border-black px-2 pt-0.5 font-semibold">
               {kasir || "(.................................)"}
             </p>
-            <p className="tnum text-[10px]">NIP {nip || "—"}</p>
+            {nip ? <p className="tnum text-[10px]">NIP {nip}</p> : null}
           </div>
         </div>
       ) : (
