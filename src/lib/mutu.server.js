@@ -1,6 +1,7 @@
 // Modul Mutu & Keselamatan: indikator mutu, dasbor, ringkasan periode,
 // dan rekap bukti akreditasi. Semua penulisan lewat helper audit.
 import { auditedWrite } from "@/lib/lab.server";
+import { ambilSemua, ambilSemuaPerKunci } from "@/lib/ambil-semua.server";
 import { laporanTat } from "@/lib/tat.server";
 import { formatTanggal, formatTanggalWaktu } from "@/lib/format";
 
@@ -74,31 +75,23 @@ export async function hitungOtomatis(base44, indikator, periode) {
       return { numerator: dinilai.filter((r) => r.memenuhi).length, denominator: dinilai.length };
     }
     case "penolakan_spesimen": {
-      const rows = daftar(
-        await svc.entities.Specimen.filter(
-          { ...aktif, created_date: { $gte: mulai, $lte: selesai } },
-          { limit: 3000 }
-        )
-      );
+      const rows = await ambilSemua(svc.entities.Specimen, {
+        ...aktif,
+        created_date: { $gte: mulai, $lte: selesai },
+      });
       return {
         numerator: rows.filter((r) => r.status === "ditolak").length,
         denominator: rows.length,
       };
     }
     case "lapor_kritis": {
-      const laporan = daftar(
-        await svc.entities.CriticalReport.filter(
-          { ...aktif, waktu_lapor: { $gte: mulai, $lte: selesai } },
-          { limit: 2000 }
-        )
-      );
+      const laporan = await ambilSemua(svc.entities.CriticalReport, {
+        ...aktif,
+        waktu_lapor: { $gte: mulai, $lte: selesai },
+      });
       if (!laporan.length) return { numerator: 0, denominator: 0 };
       const ids = [...new Set(laporan.map((l) => l.result_id).filter(Boolean))];
-      const hasil = ids.length
-        ? daftar(
-            await svc.entities.Result.filter({ id: { $in: ids }, ...aktif }, { limit: 2000 })
-          )
-        : [];
+      const hasil = await ambilSemuaPerKunci(svc.entities.Result, "id", ids, aktif);
       const peta = new Map(hasil.map((h) => [h.id, h]));
       let numerator = 0;
       let denominator = 0;
@@ -112,12 +105,10 @@ export async function hitungOtomatis(base44, indikator, periode) {
       return { numerator, denominator };
     }
     case "identifikasi": {
-      const rows = daftar(
-        await svc.entities.Specimen.filter(
-          { ...aktif, waktu_ambil: { $gte: mulai, $lte: selesai } },
-          { limit: 3000 }
-        )
-      );
+      const rows = await ambilSemua(svc.entities.Specimen, {
+        ...aktif,
+        waktu_ambil: { $gte: mulai, $lte: selesai },
+      });
       return {
         numerator: rows.filter((r) => Array.isArray(r.identitas_dicek) && r.identitas_dicek.length >= 2)
           .length,
@@ -125,36 +116,30 @@ export async function hitungOtomatis(base44, indikator, periode) {
       };
     }
     case "qc_diterima": {
-      const rows = daftar(
-        await svc.entities.QcRun.filter(
-          { ...aktif, waktu: { $gte: mulai, $lte: selesai } },
-          { limit: 3000 }
-        )
-      );
+      const rows = await ambilSemua(svc.entities.QcRun, {
+        ...aktif,
+        waktu: { $gte: mulai, $lte: selesai },
+      });
       return {
         numerator: rows.filter((r) => r.status === "diterima").length,
         denominator: rows.length,
       };
     }
     case "pme": {
-      const rows = daftar(
-        await svc.entities.EqaCycle.filter(
-          { ...aktif, tanggal_kirim: { $gte: from, $lte: to } },
-          { limit: 1000 }
-        )
-      );
+      const rows = await ambilSemua(svc.entities.EqaCycle, {
+        ...aktif,
+        tanggal_kirim: { $gte: from, $lte: to },
+      });
       return {
         numerator: rows.filter((r) => r.kategori === "memuaskan").length,
         denominator: rows.length,
       };
     }
     case "skm": {
-      const rows = daftar(
-        await svc.entities.SkmResponse.filter(
-          { ...aktif, tanggal: { $gte: from, $lte: to } },
-          { limit: 2000 }
-        )
-      );
+      const rows = await ambilSemua(svc.entities.SkmResponse, {
+        ...aktif,
+        tanggal: { $gte: from, $lte: to },
+      });
       // IKM Permenpan RB 14/2017 = (Σ skor U1..U9 / (9 × n)) × 25 = (Σ skor / (36 × n)) × 100.
       let totalSkor = 0;
       let totalUnsur = 0;
@@ -328,9 +313,18 @@ export async function ringkasanPeriode(base44, { periode }) {
   const [indikator, nilai, qc, pme, insiden, keluhan, tindakan] = await Promise.all([
     svc.entities.QualityIndicator.filter({ ...aktif }, { sort: "kode", limit: 200 }),
     svc.entities.IndicatorValue.filter({ ...aktif, periode }, { limit: 500 }),
-    svc.entities.QcRun.filter({ ...aktif, waktu: { $gte: mulai, $lte: selesai } }, { limit: 3000 }),
-    svc.entities.EqaCycle.filter({ ...aktif, tanggal_kirim: { $gte: from, $lte: to } }, { limit: 500 }),
-    svc.entities.Incident.filter({ ...aktif, tanggal_kejadian: { $gte: from, $lte: to } }, { limit: 500 }),
+    ambilSemua(svc.entities.QcRun, {
+      ...aktif,
+      waktu: { $gte: mulai, $lte: selesai },
+    }),
+    svc.entities.EqaCycle.filter(
+      { ...aktif, tanggal_kirim: { $gte: from, $lte: to } },
+      { limit: 500 }
+    ),
+    svc.entities.Incident.filter(
+      { ...aktif, tanggal_kejadian: { $gte: from, $lte: to } },
+      { limit: 500 }
+    ),
     svc.entities.Complaint.filter({ ...aktif, tanggal: { $gte: from, $lte: to } }, { limit: 500 }),
     svc.entities.CorrectiveAction.filter({ ...aktif, status: "terbuka" }, { limit: 500 }),
   ]);
@@ -402,15 +396,15 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
   const aktif = { is_deleted: { $ne: true } };
   const bagian = [];
   const tambah = (judul, kolom, baris, lebar) => bagian.push({ judul, kolom, baris, lebar });
-  const ambil = async (tabel, query, opsi = { limit: 1000 }) =>
-    daftar(await svc.entities[tabel].filter(query, opsi));
+  const ambil = (tabel, query, opsi) => ambilSemua(svc.entities[tabel], query, opsi);
+
 
   switch (modul) {
     case "identitas": {
       const sp = await ambil(
         "Specimen",
         { ...aktif, waktu_ambil: { $gte: mulai, $lte: selesai } },
-        { sort: "waktu_ambil", limit: 800 }
+        { sort: "waktu_ambil" }
       );
       tambah(
         "Pencocokan identitas saat sampling",
@@ -433,7 +427,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       const ho = await ambil(
         "Handover",
         { ...aktif, waktu_serah: { $gte: mulai, $lte: selesai } },
-        { sort: "-waktu_serah", limit: 800 }
+        { sort: "-waktu_serah" }
       );
       tambah(
         "Verifikasi identitas saat serah hasil",
@@ -458,7 +452,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       break;
     }
     case "nilai_kritis": {
-      const nilai = await ambil("CriticalValue", { ...aktif }, { limit: 500 });
+      const nilai = await ambil("CriticalValue", { ...aktif });
       tambah(
         "Master nilai kritis",
         [
@@ -480,7 +474,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       const lapor = await ambil(
         "CriticalReport",
         { ...aktif, waktu_lapor: { $gte: mulai, $lte: selesai } },
-        { sort: "-waktu_lapor", limit: 800 }
+        { sort: "-waktu_lapor" }
       );
       tambah(
         "Pelaporan nilai kritis",
@@ -510,7 +504,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       const rows = await ambil(
         "Complaint",
         { ...aktif, tanggal: { $gte: from, $lte: to } },
-        { sort: "-tanggal", limit: 800 }
+        { sort: "-tanggal" }
       );
       tambah(
         "Keluhan dan tindak lanjut",
@@ -532,15 +526,14 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
         })),
         [22, 22, 22, 60, 44, 20]
       );
-      const semuaIndikator = await ambil("QualityIndicator", { ...aktif }, { limit: 200 });
+      const semuaIndikator = await ambil("QualityIndicator", { ...aktif });
       const kepuasan = semuaIndikator.filter((k) =>
         String(k.nama || "").toLowerCase().includes("kepuasan")
       );
       if (kepuasan.length) {
         const nilai = await ambil(
           "IndicatorValue",
-          { ...aktif, indicator_id: { $in: kepuasan.map((k) => k.id) }, periode: { $gte: `${from.slice(0, 4)}-01`, $lte: `${from.slice(0, 4)}-12` } },
-          { limit: 100 }
+          { ...aktif, indicator_id: { $in: kepuasan.map((k) => k.id) }, periode: { $gte: `${from.slice(0, 4)}-01`, $lte: `${from.slice(0, 4)}-12` } }
         );
         tambah(
           "Indikator kepuasan pelanggan",
@@ -565,8 +558,8 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
     }
     case "indikator": {
       const [indikator, nilai] = await Promise.all([
-        ambil("QualityIndicator", { ...aktif }, { sort: "kode", limit: 200 }),
-        ambil("IndicatorValue", { ...aktif, periode: { $gte: from.slice(0, 7), $lte: to.slice(0, 7) } }, { limit: 500 }),
+        ambil("QualityIndicator", { ...aktif }, { sort: "kode" }),
+        ambil("IndicatorValue", { ...aktif, periode: { $gte: from.slice(0, 7), $lte: to.slice(0, 7) } }),
       ]);
       tambah(
         "Capaian indikator mutu",
@@ -602,7 +595,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       break;
     }
     case "risiko": {
-      const rows = await ambil("Risk", { ...aktif }, { sort: "-skor", limit: 500 });
+      const rows = await ambil("Risk", { ...aktif }, { sort: "-skor" });
       tambah(
         "Register risiko",
         [
@@ -631,7 +624,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       const rows = await ambil(
         "Incident",
         { ...aktif, tanggal_kejadian: { $gte: from, $lte: to } },
-        { sort: "-tanggal_kejadian", limit: 800 }
+        { sort: "-tanggal_kejadian" }
       );
       tambah(
         "Laporan insiden",
@@ -656,7 +649,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       break;
     }
     case "dokumen": {
-      const rows = await ambil("ControlledDocument", { ...aktif }, { sort: "nomor_dokumen", limit: 500 });
+      const rows = await ambil("ControlledDocument", { ...aktif }, { sort: "nomor_dokumen" });
       tambah(
         "Daftar dokumen terkendali",
         [
@@ -679,7 +672,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
         })),
         [34, 54, 22, 14, 22, 24, 22]
       );
-      const ack = await ambil("DocumentAcknowledgement", { ...aktif }, { limit: 1000 });
+      const ack = await ambil("DocumentAcknowledgement", { ...aktif });
       const perDokumen = {};
       ack.forEach((a) => {
         perDokumen[a.document_id] = (perDokumen[a.document_id] || 0) + 1;
@@ -704,7 +697,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       const rows = await ambil(
         "Specimen",
         { ...aktif, status: "ditolak", waktu_tolak: { $gte: mulai, $lte: selesai } },
-        { sort: "-waktu_tolak", limit: 800 }
+        { sort: "-waktu_tolak" }
       );
       tambah(
         "Spesimen ditolak",
@@ -727,7 +720,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       break;
     }
     case "rujukan": {
-      const rows = await ambil("ReferenceRange", { ...aktif }, { sort: "test_kode", limit: 800 });
+      const rows = await ambil("ReferenceRange", { ...aktif }, { sort: "test_kode" });
       tambah(
         "Nilai rujukan",
         [
@@ -778,7 +771,9 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
         [60, 40, 40, 42]
       );
       tambah(
-        "Rincian waktu tunggu hasil",
+        rows.length > 400
+          ? `Rincian waktu tunggu hasil (400 dari ${rows.length} pemeriksaan)`
+          : "Rincian waktu tunggu hasil",
         [
           { key: "no_lab", label: "No. lab" },
           { key: "test", label: "Pemeriksaan" },
@@ -801,7 +796,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       const rows = await ambil(
         "TemperatureLog",
         { ...aktif, tanggal: { $gte: from, $lte: to } },
-        { sort: "-waktu", limit: 800 }
+        { sort: "-waktu" }
       );
       tambah(
         "Pemantauan suhu dan kelembapan",
@@ -828,7 +823,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       break;
     }
     case "alat": {
-      const alat = await ambil("Instrument", { ...aktif }, { sort: "nama_alat", limit: 300 });
+      const alat = await ambil("Instrument", { ...aktif }, { sort: "nama_alat" });
       tambah(
         "Inventaris alat",
         [
@@ -850,7 +845,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       const log = await ambil(
         "InstrumentLog",
         { ...aktif, tanggal: { $gte: from, $lte: to } },
-        { sort: "-tanggal", limit: 800 }
+        { sort: "-tanggal" }
       );
       tambah(
         "Pemeliharaan dan kalibrasi",
@@ -875,7 +870,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       break;
     }
     case "reagen": {
-      const rows = await ambil("Reagent", { ...aktif }, { sort: "nama", limit: 500 });
+      const rows = await ambil("Reagent", { ...aktif }, { sort: "nama" });
       tambah(
         "Reagen dan bahan",
         [
@@ -901,7 +896,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       break;
     }
     case "sdm": {
-      const staf = await ambil("Staff", { ...aktif }, { sort: "nama", limit: 300 });
+      const staf = await ambil("Staff", { ...aktif }, { sort: "nama" });
       tambah(
         "Data staf",
         [
@@ -923,7 +918,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       const latih = await ambil(
         "Training",
         { ...aktif, tanggal_mulai: { $gte: from, $lte: to } },
-        { sort: "-tanggal_mulai", limit: 500 }
+        { sort: "-tanggal_mulai" }
       );
       tambah(
         "Pelatihan dan pengembangan kompetensi",
@@ -949,7 +944,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       const rows = await ambil(
         "EqaCycle",
         { ...aktif, tanggal_kirim: { $gte: from, $lte: to } },
-        { sort: "-tanggal_kirim", limit: 500 }
+        { sort: "-tanggal_kirim" }
       );
       tambah(
         "Hasil pemantapan mutu eksternal",
@@ -979,7 +974,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       const rows = await ambil(
         "ComparisonStudy",
         { ...aktif, tanggal: { $gte: from, $lte: to } },
-        { sort: "-tanggal", limit: 300 }
+        { sort: "-tanggal" }
       );
       tambah(
         "Uji banding antar alat/metode",
@@ -1011,7 +1006,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       const rows = await ambil(
         "QcRun",
         { ...aktif, waktu: { $gte: mulai, $lte: selesai } },
-        { sort: "-waktu", limit: 800 }
+        { sort: "-waktu" }
       );
       tambah(
         "Pemantapan mutu internal",
@@ -1035,7 +1030,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
         })),
         [24, 30, 16, 22, 20, 24, 46]
       );
-      const tindakan = await ambil("CorrectiveAction", { ...aktif }, { sort: "-tanggal", limit: 500 });
+      const tindakan = await ambil("CorrectiveAction", { ...aktif }, { sort: "-tanggal" });
       tambah(
         "Tindakan perbaikan",
         [
@@ -1060,7 +1055,7 @@ export async function rekapAkreditasi(base44, { modul, from, to }) {
       const rows = await ambil(
         "ManagementReview",
         { ...aktif, tanggal: { $gte: from, $lte: to } },
-        { sort: "-tanggal", limit: 200 }
+        { sort: "-tanggal" }
       );
       tambah(
         "Tinjauan manajemen",

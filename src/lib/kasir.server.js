@@ -1,6 +1,7 @@
 // Modul kasir: tagihan per order, pembayaran, pembatalan, setoran harian,
 // dan tagihan instansi. Semua penulisan lewat auditedWrite (AuditLog).
 import { auditedWrite } from "@/lib/lab.server";
+import { ambilSemua } from "@/lib/ambil-semua.server";
 import { denganKunci, denganTransaksi, nomorBerikutnya } from "@/lib/nomor.server";
 import { tanggalJakarta } from "@/lib/waktu";
 import { kodeDicover, pisahCakupan } from "@/lib/fktp-mitra";
@@ -755,11 +756,10 @@ export async function rekapKas(base44, { tanggal, kasir_email }) {
   const mulai = new Date(`${tanggal}T00:00:00+07:00`).toISOString();
   const akhir = new Date(`${tanggal}T23:59:59.999+07:00`).toISOString();
 
-  const rows = daftar(
-    await svc.entities.Payment.filter(
-      { waktu_bayar: { $gte: mulai, $lte: akhir }, is_deleted: { $ne: true } },
-      { sort: "-waktu_bayar", limit: 500 }
-    )
+  const rows = await ambilSemua(
+    svc.entities.Payment,
+    { waktu_bayar: { $gte: mulai, $lte: akhir }, is_deleted: { $ne: true } },
+    { sort: "-waktu_bayar" }
   );
   const kasir = kasir_email ? rows.filter((r) => r.kasir_email === kasir_email) : rows;
 
@@ -914,17 +914,16 @@ async function prosesTagihanInstansi(base44, { instansi_id, periode }) {
     Date.UTC(tahun, bulan, 0, 23, 59, 59, 999) - 7 * 3600 * 1000
   ).toISOString();
 
-  const rows = daftar(
-    await svc.entities.Payment.filter(
-      {
-        instansi_id,
-        jenis_bayar: "tagihan_instansi",
-        status: "ditagihkan",
-        is_deleted: { $ne: true },
-        waktu_bayar: { $gte: mulai, $lte: akhir },
-      },
-      { sort: "waktu_bayar", limit: 2000 }
-    )
+  const rows = await ambilSemua(
+    svc.entities.Payment,
+    {
+      instansi_id,
+      jenis_bayar: "tagihan_instansi",
+      status: "ditagihkan",
+      is_deleted: { $ne: true },
+      waktu_bayar: { $gte: mulai, $lte: akhir },
+    },
+    { sort: "waktu_bayar" }
   );
   const belum = rows.filter((r) => !r.tagihan_instansi_id);
   if (!belum.length)

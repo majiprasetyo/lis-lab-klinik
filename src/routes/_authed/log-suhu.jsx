@@ -19,7 +19,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { Field, Input, Textarea } from "@/components/common/Field";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
-import { daftarAktif } from "@/lib/lab-api";
+import { daftarAktif, daftarAktifSemua } from "@/lib/lab-api";
 import { canInputQc } from "@/lib/roles";
 import { hariIniJakarta, formatTanggal, formatJam, angka } from "@/lib/format";
 import { diLuarBatas, lokasiSuhu, teksBatas } from "@/lib/suhu";
@@ -57,10 +57,10 @@ function LogSuhuPage() {
       const [y, m] = bulan.split("-").map(Number);
       const awal = `${bulan}-01`;
       const akhir = `${bulan}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
-      const rows = await daftarAktif(
+      const rows = await daftarAktifSemua(
         "TemperatureLog",
         { tanggal: { $gte: awal, $lte: akhir } },
-        { sort: "-waktu", limit: 1000 }
+        { sort: "-waktu" }
       );
       setLogs(rows);
     } finally {

@@ -21,6 +21,7 @@ import { rekapKasFn, tutupKasFn } from "@/lib/server-fns";
 import { formatTanggalWaktu, hariIniJakarta, rupiah } from "@/lib/format";
 import { labelJenis, labelMetode, metaBayar } from "@/lib/kasir";
 import { unduhExcel } from "@/lib/unduh";
+import { daftarAktifSemua } from "@/lib/lab-api";
 import { base44 } from "@/api/base44Client";
 
 export const Route = createFileRoute("/_authed/kasir/rekap")({
@@ -122,11 +123,11 @@ function RekapKasPage() {
       Date.UTC(tahun, bulan, 0, 23, 59, 59, 999) - 7 * 3600 * 1000
     ).toISOString();
     try {
-      const res = await base44.entities.Payment.filter(
-        { waktu_bayar: { $gte: mulai, $lte: akhir }, is_deleted: { $ne: true } },
-        { sort: "waktu_bayar", limit: 2000 }
+      const rows = await daftarAktifSemua(
+        "Payment",
+        { waktu_bayar: { $gte: mulai, $lte: akhir } },
+        { sort: "waktu_bayar" }
       );
-      const rows = Array.isArray(res) ? res : res?.items || [];
       unduhExcel(
         `rekap-kas-bulanan-${tanggal.slice(0, 7)}`,
         `Rekap Kas Bulanan ${tanggal.slice(0, 7)}`,

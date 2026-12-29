@@ -1,6 +1,7 @@
 // Rekap klaim BPJS non kapitasi (kerja sama langsung BPJS Kesehatan KC Karawang).
 // Sumber: Order penjamin BPJS yang tidak batal + OrderItem tes yang dijamin BPJS.
 // Frekuensi klaim memakai aturan yang sama dengan form pendaftaran (tahap 1).
+import { ambilSemua } from "@/lib/ambil-semua.server";
 import { periksaFrekuensiBpjs } from "@/lib/frekuensi-bpjs";
 
 const daftar = (res) => (Array.isArray(res) ? res : res?.items || []);
@@ -53,15 +54,16 @@ export async function rekapKlaimBpjs(base44, { periode, jenis_layanan }) {
     setting,
   };
 
-  const ordersPeriode = daftar(
-    await svc.entities.Order.filter(
+  const ordersPeriode = (
+    await ambilSemua(
+      svc.entities.Order,
       {
         penjamin: "bpjs",
         tgl_order: { $gte: `${periode}-01`, $lte: `${periode}-31` },
         status: { $ne: "batal" },
         is_deleted: { $ne: true },
       },
-      { sort: "tgl_order", limit: 1000 }
+      { sort: "tgl_order" }
     )
   ).filter((o) => jenis_layanan === "semua" || o.jenis_layanan_bpjs === jenis_layanan);
 
@@ -70,32 +72,29 @@ export async function rekapKlaimBpjs(base44, { periode, jenis_layanan }) {
   // Riwayat seluruh order BPJS pasien terkait (untuk cek frekuensi klaim).
   const pids = [...new Set(ordersPeriode.map((o) => o.patient_id).filter(Boolean))];
   const orderMap = new Map(ordersPeriode.map((o) => [o.id, o]));
-  await perBagian(pids, 100, async (bagian) => {
-    const rows = daftar(
-      await svc.entities.Order.filter(
-        {
-          patient_id: { $in: bagian },
-          penjamin: "bpjs",
-          status: { $ne: "batal" },
-          is_deleted: { $ne: true },
-        },
-        { sort: "tgl_order", limit: 1000 }
-      )
-    );
-    rows.forEach((o) => orderMap.set(o.id, o));
-  });
+  const orderRiwayat = await perBagian(pids, 100, (bagian) =>
+    ambilSemua(
+      svc.entities.Order,
+      {
+        patient_id: { $in: bagian },
+        penjamin: "bpjs",
+        status: { $ne: "batal" },
+        is_deleted: { $ne: true },
+      },
+      { sort: "tgl_order" }
+    )
+  );
+  orderRiwayat.forEach((o) => orderMap.set(o.id, o));
 
   const semuaOrder = [...orderMap.values()].sort((a, b) =>
     String(tanggalOrder(a)).localeCompare(String(tanggalOrder(b)))
   );
 
-  const semuaItem = await perBagian([...orderMap.keys()], 100, async (bagian) =>
-    daftar(
-      await svc.entities.OrderItem.filter(
-        { order_id: { $in: bagian }, is_deleted: { $ne: true } },
-        { limit: 500 }
-      )
-    )
+  const semuaItem = await perBagian([...orderMap.keys()], 100, (bagian) =>
+    ambilSemua(svc.entities.OrderItem, {
+      order_id: { $in: bagian },
+      is_deleted: { $ne: true },
+    })
   );
 
   const [tests, pasien] = await Promise.all([

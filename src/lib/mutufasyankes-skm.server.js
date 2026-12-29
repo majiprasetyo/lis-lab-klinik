@@ -4,6 +4,7 @@
 // `tools/lis-ke-mutufasyankes-skm.user.js` menarik responden belum terkirim dari
 // `/api/ekspor-mutufasyankes`, menginputkan ke form resmi memakai sesi login petugas,
 // lalu menandai responden sudah tersinkron di sini agar tidak pernah terkirim ganda.
+import { ambilSemua } from "@/lib/ambil-semua.server";
 import { auditedWrite } from "@/lib/lab.server";
 import { isAdmin } from "@/lib/roles";
 import {
@@ -57,10 +58,11 @@ export async function ambilAntreanSkmMutuFasyankes(base44, { bulan, semua = fals
   const { bulan: periode, from, to } = rentangBulanSkm(bulan);
   const svc = base44.asServiceRole;
 
-  const semuaRows = daftar(
-    await svc.entities.SkmResponse.filter(
+  const semuaRows = (
+    await ambilSemua(
+      svc.entities.SkmResponse,
       { tanggal: { $gte: from, $lte: to }, is_deleted: { $ne: true } },
-      { sort: "waktu_survei", limit: 2000 }
+      { sort: "waktu_survei" }
     )
   ).filter(
     (r) =>

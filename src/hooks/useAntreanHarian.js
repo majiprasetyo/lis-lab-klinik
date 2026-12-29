@@ -55,7 +55,7 @@ function useAntreanState() {
           ),
         ),
         aman(
-          daftarAktif("Order", { status: "selesai" }, { limit: 500, fields: ["id"] }),
+          daftarAktif("Order", { status: "selesai" }, { limit: 5000, fields: ["id"] }),
         ),
         aman(
           daftarAktif(

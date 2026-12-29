@@ -6,7 +6,7 @@ import { Field, Input, Select } from "@/components/common/Field";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { GrafikLj } from "@/components/qc/GrafikLj";
-import { daftarAktif } from "@/lib/lab-api";
+import { daftarAktif, daftarAktifSemua } from "@/lib/lab-api";
 import { angka, formatTanggal, hariIniJakarta } from "@/lib/format";
 import { bulat, metaStatusQc, statistik } from "@/lib/qc";
 import { unduhGambar } from "@/lib/gambar";
@@ -54,10 +54,10 @@ function GrafikQcPage() {
     }
     setLoading(true);
     try {
-      const r = await daftarAktif(
+      const r = await daftarAktifSemua(
         "QcRun",
         { qc_material_id: pilih, tanggal: { $gte: from, $lte: to } },
-        { sort: "waktu", limit: 500 }
+        { sort: "waktu" }
       );
       setRuns(r);
     } finally {
