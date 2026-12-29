@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { Readable } from "node:stream";
 import pg from "pg";
 import { SqlBuilder, badQuery, matches, orderExpr, whereExpr } from "./query.js";
 
@@ -816,6 +817,19 @@ export async function openSignedFile(params) {
   const stat = await fsp.stat(file).catch(() => null);
   if (!stat) throw notFound("Berkas");
   return { file, size: stat.size, mime: rows[0]?.mime || mimeOf(key), name: rows[0]?.name || path.basename(key) };
+}
+
+/**
+ * Isi berkas untuk `new Response(...)`. Jangan memberi ReadStream Node langsung ke Response: bila klien memutus
+ * koneksi di tengah unduhan, undici melempar ERR_INVALID_STATE yang tidak tertangkap dan proses mati.
+ * `signal` (request.signal) menutup berkas bila koneksi putus sebelum respons sempat dibaca; tanpa itu bocor.
+ * Jangan memakai opsi `signal` milik createReadStream: AbortError-nya tidak tertangkap dan juga mematikan proses.
+ */
+export function fileStream(file, signal) {
+  if (signal?.aborted) return null;
+  const source = fs.createReadStream(file);
+  signal?.addEventListener("abort", () => source.destroy(), { once: true });
+  return Readable.toWeb(source);
 }
 
 /**

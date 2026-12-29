@@ -10,10 +10,8 @@
 //   POST /api/entities/:Nama                                buat data
 //   PUT  /api/entities/:Nama/:id                            ubah sebagian kolom
 // Aktif hanya bila BRIDGE_API_KEY dan BRIDGE_USER_EMAIL diisi; berjalan sebagai akun itu (aturan akses berlaku).
-import fs from "node:fs";
-import { Readable } from "node:stream";
 import {
-  PlatformError, changePassword, entityHandler, initDatabase, login, openSignedFile, passwordStatus,
+  PlatformError, changePassword, entityHandler, fileStream, initDatabase, login, openSignedFile, passwordStatus,
   register, saveFile, signFileUrl, tokenFromRequest, userFromApiKey, userFromToken,
 } from "./core.js";
 
@@ -167,8 +165,7 @@ export async function handlePlatform(request, { ip = "" } = {}) {
     }
     if (p === "/api/_platform/files/get" && method === "GET") {
       const f = await openSignedFile(url.searchParams);
-      const stream = Readable.toWeb(fs.createReadStream(f.file));
-      return new Response(stream, {
+      return new Response(fileStream(f.file, request.signal), {
         headers: {
           "content-type": f.mime,
           "content-length": String(f.size),

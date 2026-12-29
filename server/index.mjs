@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { serve } from "@hono/node-server";
-import { closeDb, mimeOf, openAppIcon } from "lis-platform/core";
+import { closeDb, fileStream, mimeOf, openAppIcon } from "lis-platform/core";
 import { ensureInit, handlePlatform } from "lis-platform/http";
 import { mulaiPembacaQris } from "./qris-gmail.mjs";
 
@@ -17,7 +17,7 @@ const { default: app } = await import(pathToFileURL(path.join(root, "dist", "ser
 const port = Number(process.env.PORT || 3000);
 const host = process.env.HOST || "0.0.0.0";
 
-function staticFile(pathname) {
+function staticFile(pathname, signal) {
   if (pathname === "/" || pathname.includes("\0")) return null;
   let decoded;
   try {
@@ -34,7 +34,7 @@ function staticFile(pathname) {
   const type = { ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
     ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".map": "application/json", ".html": "text/html; charset=utf-8",
     ".webmanifest": "application/manifest+json" }[ext] || mimeOf(file);
-  return new Response(fs.createReadStream(file), {
+  return new Response(fileStream(file, signal), {
     headers: {
       "content-type": type,
       "content-length": String(stat.size),
@@ -44,10 +44,10 @@ function staticFile(pathname) {
 }
 
 // Base44 menyisipkan logo aplikasi sebagai ikon tab; di sini /favicon.ico memakai logo dari Pengaturan.
-async function favicon() {
+async function favicon(signal) {
   const icon = await openAppIcon().catch(() => null);
   if (!icon) return new Response(null, { status: 204, headers: { "cache-control": "public, max-age=300" } });
-  return new Response(fs.createReadStream(icon.file), {
+  return new Response(fileStream(icon.file, signal), {
     headers: { "content-type": icon.mime, "content-length": String(icon.size), "cache-control": "public, max-age=3600" },
   });
 }
@@ -59,15 +59,17 @@ const SECURITY_HEADERS = {
 };
 
 async function handle(request, env) {
+  // Harus dibaca di awal: @hono/node-server hanya membatalkan signal yang sudah dibuat sebelum koneksi putus.
+  const { signal } = request;
   const url = new URL(request.url);
   if (url.pathname.endsWith(".map")) return new Response("Not found", { status: 404 });
   if (url.pathname === "/healthz") return new Response("ok");
-  if (url.pathname === "/favicon.ico") return favicon();
+  if (url.pathname === "/favicon.ico") return favicon(signal);
   const ip = env?.incoming?.socket?.remoteAddress || "";
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   const res =
     (await handlePlatform(request, { ip: forwarded || ip })) ??
-    (request.method === "GET" || request.method === "HEAD" ? staticFile(url.pathname) : null) ??
+    (request.method === "GET" || request.method === "HEAD" ? staticFile(url.pathname, signal) : null) ??
     (await app.fetch(request));
   try {
     // Halaman selalu ditanyakan ulang ke server, agar tidak menunjuk berkas versi lama yang sudah dihapus.
