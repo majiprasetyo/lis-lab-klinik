@@ -655,6 +655,13 @@ function PendaftaranPage() {
   const surat = form.tujuan_surat.length > 0;
   // Tanpa pengantar & dokter: cukup isian permohonan surat (tes lab tambahan boleh dicentang).
   const suratSaja = surat && aps;
+  // Paket NAPZA dipilih tanpa surat: tawarkan suratnya (surat tidak dijamin BPJS, jadi tidak ditawarkan).
+  const paketNapza = paketSurat("bebas_narkoba", paketMaster, petaTest);
+  const tawarkanSkbn =
+    !!paketNapza &&
+    !!paketDipilih[paketNapza.kode || paketNapza.id] &&
+    !form.tujuan_surat.includes("bebas_narkoba") &&
+    form.penjamin !== "bpjs";
 
   /** FKTP mitra: pisah tagihan tes yang ditanggung FKTP dan yang dibayar pasien. */
   const cakupanFktp = useMemo(() => {
@@ -1230,6 +1237,26 @@ function PendaftaranPage() {
                     seringPaketKode={seringPaketKode}
                     onToggleTest={toggleTest}
                     onTogglePaket={togglePaket}
+                    tawaran={
+                      tawarkanSkbn ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-sky-200 bg-sky-50 px-2.5 py-2 text-[12px] text-sky-900">
+                          <span>
+                            Pasien juga perlu <b>{TUJUAN_SURAT.bebas_narkoba.label}</b>? Tarif tetap,
+                            cukup isi keperluannya.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              pilihSurat("bebas_narkoba");
+                              fokusKe("isian-keperluan-surat");
+                            }}
+                            className="h-8 shrink-0 rounded border border-sky-300 bg-white px-2.5 text-[12px] font-semibold hover:bg-sky-100"
+                          >
+                            Ya, sekalian surat
+                          </button>
+                        </div>
+                      ) : null
+                    }
                   />
                   {tesGanda.length ? (
                     <div className="rounded border border-amber-300 bg-amber-50 px-2.5 py-2 text-[12px] text-amber-900">

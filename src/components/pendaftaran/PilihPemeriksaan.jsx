@@ -3,7 +3,8 @@ import { AlertTriangle, Info, LayoutGrid, List, Lock, Search, Star } from "lucid
 import { toast } from "sonner";
 import { Input } from "@/components/common/Field";
 import { ChipPaket } from "@/components/pendaftaran/ChipPaket";
-import { kelompokkanPaket, namaDasarPaket } from "@/lib/paket-grup";
+import { kelompokkanPaket, namaDasarPaket, singkatanIsiPaket } from "@/lib/paket-grup";
+import { kataKunciNapza } from "@/lib/katalog-napza";
 import { rupiah } from "@/lib/format";
 import { ikonBagian } from "@/lib/ikon-bagian";
 import { cn } from "@/lib/utils";
@@ -27,12 +28,34 @@ const CADANGAN_SERING = ["GDS", "GDP", "Kolesterol Total", "Asam Urat", "HbA1c",
 /** Cocokkan kata kunci dengan nama, kode, spesimen, dan kode eksternal (sinonim). */
 function cocokKata(t, kata) {
   if (!kata) return true;
-  return [t.nama, t.kode, t.jenis_spesimen, t.kode_elabkesda, t.loinc_code, t.loinc_display].some(
-    (v) =>
-      String(v || "")
-        .toLowerCase()
-        .includes(kata)
+  return [
+    t.nama,
+    t.nama_en,
+    t.kode,
+    t.jenis_spesimen,
+    t.kode_elabkesda,
+    t.loinc_code,
+    t.loinc_display,
+    kataKunciNapza(t),
+  ].some((v) =>
+    String(v || "")
+      .toLowerCase()
+      .includes(kata)
   );
+}
+
+/**
+ * Cocokkan paket: namanya, atau isinya yang hanya bisa dipesan lewat paket (mis. "kokain" →
+ * Tes NAPZA). Tes yang bisa dipesan satuan sudah muncul sendiri di hasil pencarian.
+ */
+function cocokPaket(p, kata, petaTes) {
+  if (!kata) return true;
+  const nama = `${p.nama || ""} ${namaDasarPaket(p)}`.toLowerCase();
+  if (nama.includes(kata)) return true;
+  return (Array.isArray(p.test_kode) ? p.test_kode : []).some((kode) => {
+    const t = petaTes.get(kode);
+    return t && t.dapat_dipesan === false && cocokKata(t, kata);
+  });
 }
 
 /** Checklist cepat pemeriksaan (paket + satuan) seperti formulir permintaan lab kertas. */
@@ -49,6 +72,7 @@ export function PilihPemeriksaan({
   seringPaketKode = [],
   onToggleTest,
   onTogglePaket,
+  tawaran = null,
 }) {
   const [q, setQ] = useState("");
   const [hanyaDijamin, setHanyaDijamin] = useState(false);
@@ -148,18 +172,10 @@ export function PilihPemeriksaan({
     return semua
       .map((g) => ({
         grup: g.grup,
-        dasar: g.dasar.filter(
-          (d) =>
-            d.nama.toLowerCase().includes(kata) ||
-            d.varian.some((p) =>
-              String(p.nama || "")
-                .toLowerCase()
-                .includes(kata)
-            )
-        ),
+        dasar: g.dasar.filter((d) => d.varian.some((p) => cocokPaket(p, kata, petaTes))),
       }))
       .filter((g) => g.dasar.length);
-  }, [paket, petaBagian, kata]);
+  }, [paket, petaBagian, kata, petaTes]);
 
   /** Paket/varian yang paling sering dipakai (90 hari terakhir). */
   const seringPaketTampil = useMemo(() => {
@@ -167,14 +183,8 @@ export function PilihPemeriksaan({
     return (seringPaketKode || [])
       .map((kode) => petaKode.get(kode))
       .filter(Boolean)
-      .filter(
-        (p) =>
-          !kata ||
-          String(p.nama || "")
-            .toLowerCase()
-            .includes(kata)
-      );
-  }, [seringPaketKode, paket, kata]);
+      .filter((p) => cocokPaket(p, kata, petaTes));
+  }, [seringPaketKode, paket, kata, petaTes]);
 
   /** Paket yang sudah tampil di "Paket sering dipakai" tidak diulang di grupnya. */
   const grupPaketSisa = useMemo(() => {
@@ -187,6 +197,8 @@ export function PilihPemeriksaan({
       }))
       .filter((g) => g.dasar.length);
   }, [grupPaketTampil, seringPaketTampil]);
+
+  const paketCocok = kata ? paket.filter((p) => cocokPaket(p, kata, petaTes)) : [];
 
   const hasil = useMemo(
     () =>
@@ -372,7 +384,16 @@ export function PilihPemeriksaan({
       setSorot(0);
       return;
     }
-    if (!urutTampil.length) return;
+    if (!urutTampil.length) {
+      // Hanya paket yang cocok: Enter memilih paket itu bila memang cuma satu.
+      if (e.key === "Enter" && kata) {
+        e.preventDefault();
+        if (paketCocok.length !== 1) return;
+        if (!paketDipilih[paketCocok[0].kode || paketCocok[0].id]) pilihVarian(paketCocok[0]);
+        setQ("");
+      }
+      return;
+    }
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setSorot((i) => Math.min(i + 1, urutTampil.length - 1));
@@ -474,6 +495,7 @@ export function PilihPemeriksaan({
                     onPilihVarian={pilihVarian}
                     kartu
                     ikon={ikonPaket(p)}
+                    isiSingkat={singkatanIsiPaket(p, petaTes)}
                   />
                 );
               })}
@@ -490,6 +512,7 @@ export function PilihPemeriksaan({
                       onPilihVarian={pilihVarian}
                       kartu
                       ikon={ikonPaket(d.varian[0])}
+                      isiSingkat={singkatanIsiPaket(aktif || d.varian[0], petaTes)}
                     />
                   );
                 })
@@ -525,6 +548,7 @@ export function PilihPemeriksaan({
                         onPilihVarian={pilihVarian}
                         kartu={kartu}
                         ikon={ikonPaket(p)}
+                        isiSingkat={singkatanIsiPaket(p, petaTes)}
                       />
                     );
                   })}
@@ -557,6 +581,7 @@ export function PilihPemeriksaan({
                         onPilihVarian={pilihVarian}
                         kartu={kartu}
                         ikon={ikonPaket(d.varian[0])}
+                        isiSingkat={singkatanIsiPaket(aktif || d.varian[0], petaTes)}
                       />
                     );
                   })}
@@ -565,6 +590,8 @@ export function PilihPemeriksaan({
             ))}
           </div>
         ) : null}
+
+        {tawaran}
 
         <div>
           <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
@@ -603,7 +630,11 @@ export function PilihPemeriksaan({
         </p>
       ) : !hasil.length ? (
         <p className="rounded border border-dashed border-border px-2 py-2 text-[12px] text-muted-foreground">
-          Tidak ada pemeriksaan yang cocok.
+          {!paketCocok.length
+            ? "Tidak ada pemeriksaan yang cocok."
+            : paketCocok.length === 1
+              ? "Tersedia sebagai paket di atas. Klik paketnya, atau tekan Enter."
+              : "Tersedia sebagai paket di atas. Klik paketnya untuk memilih."}
         </p>
       ) : null}
 
