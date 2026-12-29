@@ -110,7 +110,7 @@ function TindakanPage() {
     <div>
       <PageHeader
         title="Tindakan Perbaikan"
-        description="Tindakan korektif dari QC, PME, keluhan, dan insiden — bukti PM 1.6"
+        description="Tindakan korektif dari QC, PME, keluhan, dan insiden"
         actions={
           boleh ? (
             <Button

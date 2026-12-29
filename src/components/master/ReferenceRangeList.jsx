@@ -22,7 +22,7 @@ export function ReferenceRangeList({ rows, bolehUbah, onTambah, onEdit, onHapus 
         <div>
           <h2 className="text-[13px] font-semibold text-foreground">Nilai rujukan</h2>
           <p className="text-[11px] text-muted-foreground">
-            {rows.length} rentang · sumber SK Kadinkes
+            {rows.length} rentang
           </p>
         </div>
         {bolehUbah ? (

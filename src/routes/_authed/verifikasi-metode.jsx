@@ -132,7 +132,7 @@ function VerifikasiPage() {
     <div>
       <PageHeader
         title="Verifikasi Metode"
-        description="PM 1.3 — CV% presisi dan bias% akurasi dihitung otomatis dari data mentah"
+        description="CV% presisi dan bias% akurasi dihitung otomatis dari data mentah"
         actions={
           boleh ? (
             <Button size="sm" className="h-8 gap-1.5 text-[12px]" onClick={() => setOpen(true)}>

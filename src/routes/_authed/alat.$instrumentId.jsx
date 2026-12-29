@@ -161,7 +161,7 @@ function KartuAlatPage() {
       </div>
 
       <div className="grid gap-3 lg:grid-cols-[1.3fr_1fr]">
-        <Panel title="Identitas alat" description="MFK 4.1 — inventaris dan identifikasi alat">
+        <Panel title="Identitas alat" description="Inventaris dan identifikasi alat">
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             <Baris label="Merek" nilai={alat.merek} />
             <Baris label="Tipe / model" nilai={alat.tipe} />

@@ -125,7 +125,7 @@ function KeluhanPage() {
     <div>
       <PageHeader
         title="Keluhan Pelanggan"
-        description="Pencatatan keluhan pasien, pengirim, dan instansi beserta tindak lanjutnya (TKK 3.1)"
+        description="Pencatatan keluhan pasien, pengirim, dan instansi beserta tindak lanjutnya"
         actions={
           boleh ? (
             <Button

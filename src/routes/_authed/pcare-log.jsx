@@ -147,7 +147,7 @@ function LogPcarePage() {
     <div>
       <PageHeader
         title="Log PCare"
-        description="Riwayat panggilan Bridging PCare — tanpa header, secret, atau respons mentah"
+        description="Riwayat pengiriman dan pengecekan data ke PCare"
       />
 
       <div className="mb-3 flex flex-wrap items-end gap-2 rounded border border-border bg-card p-2">

@@ -103,7 +103,7 @@ export function FormVerifikasi({ open, onOpenChange, tests = [], onSaved }) {
         <SheetHeader className="border-b border-border px-4 py-3">
           <SheetTitle className="text-[15px]">Verifikasi / validasi metode</SheetTitle>
           <p className="text-[11px] text-muted-foreground">
-            PM 1.3 — CV% presisi dan bias% akurasi dihitung otomatis
+            CV% presisi dan bias% akurasi dihitung otomatis
           </p>
         </SheetHeader>
 

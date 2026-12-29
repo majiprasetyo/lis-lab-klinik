@@ -153,7 +153,7 @@ function LogSuhuPage() {
     <div>
       <PageHeader
         title="Log Suhu & Kelembapan"
-        description="Pemantauan suhu kulkas, freezer, dan ruang laboratorium · MFK 4.4"
+        description="Pemantauan suhu kulkas, freezer, dan ruang laboratorium"
         actions={
           <>
             <Button variant="outline" size="sm" className="h-8 gap-1.5 text-[12px]" onClick={unduh}>

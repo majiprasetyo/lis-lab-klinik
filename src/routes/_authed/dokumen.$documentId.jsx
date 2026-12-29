@@ -192,7 +192,7 @@ function DokumenDetailPage() {
 
         <Panel
           title="Bukti sosialisasi"
-          description="Daftar staf yang sudah membaca dokumen ini (MI 1.1)"
+          description="Daftar staf yang sudah membaca dokumen ini"
         >
           {!bolehKelola ? (
             <p className="text-[11px] leading-snug text-muted-foreground">

@@ -460,7 +460,7 @@ function PengaturanPage() {
       <div className="mt-3">
         <Panel
           title="Penguncian hasil pasien"
-          description="PM 1.7 — hasil numerik hanya dapat disimpan bila QC alat tersebut diterima"
+          description="Hasil numerik hanya dapat disimpan bila QC alat tersebut diterima"
         >
           <div className="flex items-start gap-2.5">
             <Switch
@@ -500,7 +500,7 @@ function PengaturanPage() {
       <div className="mt-3">
         <Panel
           title="Lokasi & batas suhu"
-          description="MFK 4.4 — batas suhu dan kelembapan tiap lokasi pemantauan"
+          description="Batas suhu dan kelembapan tiap lokasi pemantauan"
           actions={
             <Button
               variant="outline"

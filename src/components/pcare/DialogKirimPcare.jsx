@@ -74,7 +74,7 @@ export function DialogKirimPcare({ orderId, open, onOpenChange, onSelesai }) {
         <DialogHeader>
           <DialogTitle>Kirim ke PCare</DialogTitle>
           <DialogDescription>
-            Pratinjau payload (dry run) — tidak ada data yang dikirim sebelum tombol kirim ditekan.
+            Pratinjau data. Belum ada yang dikirim sebelum tombol kirim ditekan.
           </DialogDescription>
         </DialogHeader>
 

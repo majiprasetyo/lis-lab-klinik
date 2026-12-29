@@ -124,7 +124,7 @@ function KualitatifPage() {
     <div>
       <PageHeader
         title="QC Kualitatif"
-        description="Urinalisis dan serologi (PM 8, PM 9) — ketidaksesuaian wajib tindakan perbaikan"
+        description="Urinalisis dan serologi — ketidaksesuaian wajib tindakan perbaikan"
       />
 
       <div className="grid gap-3 lg:grid-cols-[380px_1fr]">

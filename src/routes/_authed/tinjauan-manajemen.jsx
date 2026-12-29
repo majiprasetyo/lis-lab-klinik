@@ -103,7 +103,7 @@ function TinjauanPage() {
     <div>
       <PageHeader
         title="Tinjauan Manajemen"
-        description="Rapat tinjauan mutu berkala beserta keputusan dan tindak lanjutnya (TKK 9)"
+        description="Rapat tinjauan mutu berkala beserta keputusan dan tindak lanjutnya"
         actions={
           boleh ? (
             <Button
