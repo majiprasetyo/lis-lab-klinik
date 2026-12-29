@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { BellRing, CheckCircle2, Loader2, Megaphone, RotateCcw, SkipForward } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
+import { TombolSuaraPanggilan } from "@/components/pendaftaran/TombolSuaraPanggilan";
 import { Field, Input } from "@/components/common/Field";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/AuthContext";
@@ -12,6 +13,7 @@ import { canRegister } from "@/lib/roles";
 import { formatJam } from "@/lib/format";
 import { LOKET_ANTREAN_STORAGE, ringkasAntreanLoket } from "@/lib/antrean";
 import { mulaiPollingTerlihat } from "@/lib/polling";
+import { useSuaraPanggilan } from "@/lib/useSuaraPanggilan";
 import { daftarAntreanFn, panggilAntreanFn, ubahStatusAntreanFn } from "@/lib/server-fns";
 
 export const Route = createFileRoute("/_authed/antrean")({
@@ -34,6 +36,7 @@ function AntreanPage() {
   const daftarFn = useServerFn(daftarAntreanFn);
   const panggilFn = useServerFn(panggilAntreanFn);
   const ubahFn = useServerFn(ubahStatusAntreanFn);
+  const { aktif: suaraAktif, ubah: ubahSuara, denganSuara } = useSuaraPanggilan();
 
   const [loket, setLoket] = useState(
     () =>
@@ -86,13 +89,13 @@ function AntreanPage() {
   const panggilBerikut = () =>
     jalankan(
       "berikut",
-      () => panggilFn({ data: { loket: loket.trim() } }),
+      () => denganSuara(() => panggilFn({ data: { loket: loket.trim() } })),
       (r) => `Memanggil ${r.nomor}`
     );
   const panggil = (a) =>
     jalankan(
       `p-${a.id}`,
-      () => panggilFn({ data: { loket: loket.trim(), id: a.id } }),
+      () => denganSuara(() => panggilFn({ data: { loket: loket.trim(), id: a.id } })),
       (r) => `Memanggil ${r.nomor}`
     );
   const ubah = (a, status) =>
@@ -131,6 +134,13 @@ function AntreanPage() {
               placeholder="Loket 1"
             />
           </Field>
+
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[12px] text-muted-foreground">
+              Suara panggilan dari komputer ini, di samping suara layar TV.
+            </p>
+            <TombolSuaraPanggilan aktif={suaraAktif} onUbah={ubahSuara} className="shrink-0" />
+          </div>
 
           <div className="rounded-lg border border-border bg-muted/40 p-4 text-center">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
