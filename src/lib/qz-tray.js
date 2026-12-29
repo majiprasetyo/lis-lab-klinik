@@ -65,6 +65,35 @@ export function printerQzUntuk(jenis = "dokumen") {
   return String(p.printer?.[jenis] || "").trim();
 }
 
+/** Kuitansi di komputer ini dikirim RAW ESC/P2 ke dot matrix (cepat), bukan lewat dialog/PDF. */
+export function kuitansiRawAktif() {
+  return Boolean(printerQzUntuk("kuitansi")) && bacaPengaturanPrinter().modeKuitansi === "escp";
+}
+
+/** Nama printer dot matrix di daftar printer Windows (kosong bila tidak ada yang cocok). */
+export function tebakPrinterDotMatrix(daftar = []) {
+  // Bukan sekadar "ESC/P": driver inkjet Epson bernama "ESC/P-R".
+  return (
+    daftar.find((p) => /\b(lq|lx|fx|plq)[\s-]?\d{3}/i.test(p)) ||
+    daftar.find((p) => /dot[\s-]?matrix|esc\/?p\s?2/i.test(p)) ||
+    ""
+  );
+}
+
+/** Pasang printer dot matrix untuk kuitansi RAW di komputer ini. */
+export function aktifkanKuitansiRaw(namaPrinter) {
+  const p = bacaPengaturanPrinter();
+  // Logo memakai grafis 24-pin; printer 9-pin (LX/FX) mencetaknya sebagai karakter acak.
+  const sembilanPin = /\b(lx|fx)[\s-]?\d{3}/i.test(namaPrinter);
+  simpanPengaturanPrinter({
+    ...p,
+    aktif: true,
+    modeKuitansi: "escp",
+    kuitansiLogo: sembilanPin ? false : p.kuitansiLogo,
+    printer: { ...p.printer, kuitansi: namaPrinter },
+  });
+}
+
 let qzMod = null;
 let securityTerpasang = false;
 let certCache = null;

@@ -377,12 +377,35 @@ export function buatKuitansiEscp({
     baris(
       kiriKanan(
         `Metode : ${labelMetode(payment?.metode)}`,
-        payment?.referensi_bayar ? `Ref : ${payment.referensi_bayar}` : "",
+        `Ref : ${payment?.no_referensi || "belum dicatat"}`,
       ),
     );
   } else {
     baris(`Jenis  : ${labelJenis(payment?.jenis_bayar)}`);
   }
+  const catatan = [];
+  if (payment?.jenis_bayar === "dibebaskan") {
+    catatan.push(
+      `Alasan : ${payment.alasan_pembebasan_nama || "-"}${
+        payment.keterangan_bebas ? `, ${payment.keterangan_bebas}` : ""
+      }${payment.pemberi_persetujuan ? ` (disetujui ${payment.pemberi_persetujuan})` : ""}`,
+    );
+  }
+  if (payment?.jenis_bayar === "tagihan_instansi") {
+    catatan.push(
+      `Ditagihkan ke ${payment.instansi_nama || "-"}${
+        payment.instansi_no_pks ? `, PKS ${payment.instansi_no_pks}` : ""
+      }`,
+    );
+  }
+  if (batal) {
+    catatan.push(
+      `Dibatalkan : ${payment.batal_alasan || "-"}${
+        payment.refund ? `, refund Rp ${rupiah(payment.refund)}` : ""
+      }`,
+    );
+  }
+  for (const c of catatan) for (const b of bungkusTeks(c)) baris(b);
 
   for (const b of bungkusTeks(
     `Terbilang : ${terbilang(payment?.total || 0)}`,
@@ -413,4 +436,23 @@ export function buatKuitansiEscp({
   }
 
   return new Uint8Array(out);
+}
+
+/** Isi teks dari byte ESC/P2 (perintah printer dibuang) — untuk pratinjau di layar, tanpa logo. */
+export function escpKeTeks(bytes) {
+  const berparameter = new Set([0x78, 0x57, 0x33, 0x6c, 0x43]); // x W 3 l C : 1 parameter
+  let teks = "";
+  let lebarGanda = false;
+  for (let i = 0; i < bytes.length; i += 1) {
+    const b = bytes[i];
+    if (b === ESC) {
+      if (bytes[i + 1] === 0x57) lebarGanda = bytes[i + 2] === 1;
+      i += berparameter.has(bytes[i + 1]) ? 2 : 1;
+    } else if (b === LF) {
+      teks += "\n";
+    } else if (b >= 0x20) {
+      teks += String.fromCharCode(b) + (lebarGanda ? " " : "");
+    }
+  }
+  return teks.trimEnd();
 }
