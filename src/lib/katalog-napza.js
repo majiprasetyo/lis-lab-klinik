@@ -65,6 +65,21 @@ const rapi = (s) =>
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
 
+/** Sebutan lain yang biasa diketik petugas saat mencari parameter NAPZA. */
+const SEBUTAN = { MET: "sabu shabu", THC: "cimeng mariyuana", MOP: "opiat opiate heroin putaw" };
+
+/** Kata kunci pencarian tambahan untuk tes narkoba (kosong bila bukan tes narkoba). */
+export function kataKunciNapza(t) {
+  if (!t?.tes_narkoba) return "";
+  const def = KATALOG_NAPZA.find((d) => cariTesNapza([t], d));
+  return [
+    "tes narkoba napza narkotika drug toksikologi surat bebas narkoba skbn",
+    ...(def ? [...def.alias, def.singkatan, SEBUTAN[def.singkatan] || ""] : []),
+  ]
+    .join(" ")
+    .toLowerCase();
+}
+
 /** Cari tes NAPZA urine yang sudah ada: kode, atau nama/alias dengan atau tanpa singkatan. */
 export function cariTesNapza(tests, def) {
   const nama = new Set();

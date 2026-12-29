@@ -19,7 +19,7 @@ function RingkasVarian({ paket }) {
 }
 
 /** Isi kartu paket: ikon, nama, jumlah tes, tarif, tanda centang. */
-function IsiKartu({ ikon: Ikon = Package, judul, paket, aktif, jumlahVarian = 0 }) {
+function IsiKartu({ ikon: Ikon = Package, judul, paket, aktif, jumlahVarian = 0, isiSingkat }) {
   const isi = Array.isArray(paket?.test_kode) ? paket.test_kode.length : 0;
   return (
     <>
@@ -33,6 +33,9 @@ function IsiKartu({ ikon: Ikon = Package, judul, paket, aktif, jumlahVarian = 0 
       <span className="text-[11px] text-muted-foreground">
         {jumlahVarian > 1 && !aktif ? `${jumlahVarian} varian` : `${isi} pemeriksaan`}
       </span>
+      {isiSingkat ? (
+        <span className="text-[10px] leading-tight text-muted-foreground">{isiSingkat}</span>
+      ) : null}
       {paket?.tarif ? (
         <span className="tnum text-[14px] font-bold text-primary">Rp {rupiah(paket.tarif)}</span>
       ) : null}
@@ -46,7 +49,16 @@ const KARTU_AKTIF = "border-primary bg-sky-50 ring-1 ring-primary";
 const KARTU_PASIF = "border-border bg-card hover:border-sky-300 hover:bg-sky-50/40";
 
 /** Satu chip paket: chip biasa, atau chip bergrup varian dengan popover pilihan. `kartu` = tampil sebagai kartu besar. */
-export function ChipPaket({ dasar, varian = [], aktifKode, onToggle, onPilihVarian, kartu, ikon }) {
+export function ChipPaket({
+  dasar,
+  varian = [],
+  aktifKode,
+  onToggle,
+  onPilihVarian,
+  kartu,
+  ikon,
+  isiSingkat = "",
+}) {
   const [buka, setBuka] = useState(false);
 
   if (kartu && varian.length === 1) {
@@ -60,7 +72,7 @@ export function ChipPaket({ dasar, varian = [], aktifKode, onToggle, onPilihVari
         title={p.nama}
         className={cn(KARTU, aktif ? KARTU_AKTIF : KARTU_PASIF)}
       >
-        <IsiKartu ikon={ikon} judul={dasar} paket={p} aktif={aktif} />
+        <IsiKartu ikon={ikon} judul={dasar} paket={p} aktif={aktif} isiSingkat={isiSingkat} />
       </button>
     );
   }
@@ -74,7 +86,7 @@ export function ChipPaket({ dasar, varian = [], aktifKode, onToggle, onPilihVari
         type="button"
         onClick={() => onToggle(p)}
         aria-pressed={aktif}
-        title={`${p.nama}${p.tarif ? ` · Rp ${rupiah(p.tarif)}` : ""}`}
+        title={`${p.nama}${isiSingkat ? ` · ${isiSingkat}` : ""}${p.tarif ? ` · Rp ${rupiah(p.tarif)}` : ""}`}
         className={cn(CHIP, aktif ? AKTIF : PASIF)}
       >
         <span className="font-semibold">{dasar}</span>

@@ -39,6 +39,15 @@ export function labelVarian(p) {
   return sisa.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
 }
 
+/** Singkatan isi paket, mis. "COC · AMP · MET", bila semua tes punya singkatan di akhir namanya. */
+export function singkatanIsiPaket(p, petaTes) {
+  const kode = Array.isArray(p?.test_kode) ? p.test_kode : [];
+  const singkat = kode.map((k) => /\(([A-Z0-9]{2,5})\)\s*$/.exec(petaTes?.get?.(k)?.nama || "")?.[1]);
+  return singkat.length > 1 && singkat.length <= 8 && singkat.every(Boolean)
+    ? singkat.join(" · ")
+    : "";
+}
+
 /** Grup paket: override master, atau kategori mayoritas isi paket (>50%), selain itu Lainnya. */
 export function grupPaket(p, petaBagian) {
   const override = String(p?.grup_paket || "").trim();
