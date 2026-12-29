@@ -582,6 +582,11 @@ const DataOrder = z.object({
     .optional(),
   sumber_permintaan: z.enum(["pengantar_luar", "konsul_dokter_jaga", "aps"]),
   aps_pernyataan: z.boolean().optional(),
+  tujuan_surat: z
+    .array(z.enum(["bebas_narkoba", "sehat_jasmani"]))
+    .max(2)
+    .optional(),
+  keperluan_surat: z.string().trim().max(200).optional(),
   penjamin: z.enum(["umum", "bpjs", "fktp_mitra"]).optional(),
   fktp_mitra_id: z.string().max(80).optional(),
   fktp_mitra_nama: z.string().max(200).optional(),

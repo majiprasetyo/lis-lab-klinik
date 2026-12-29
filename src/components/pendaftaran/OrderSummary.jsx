@@ -7,6 +7,7 @@ import { rupiah } from "@/lib/format";
 import { namaBersapaan } from "@/lib/pasien";
 import { LABEL_LAYANAN_BPJS } from "@/lib/frekuensi-bpjs";
 import { metaPcare } from "@/lib/pcare";
+import { labelTujuanSurat } from "@/lib/tujuan-surat";
 import { lompatKeIsian } from "@/lib/lompat-isian";
 import { cn } from "@/lib/utils";
 
@@ -89,7 +90,7 @@ export function OrderSummary({
             {konsul
               ? "Pemeriksaan ditentukan dokter"
               : aps
-                ? "Tanpa dokter pengirim"
+                ? labelTujuanSurat(form.tujuan_surat) || "Tanpa dokter pengirim"
                 : form.pengirim_telp || ""}
           </p>
         </div>
