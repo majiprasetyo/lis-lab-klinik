@@ -178,6 +178,7 @@ const KAMUS_TES = Object.fromEntries(
     ["Morfin", "Morphine"],
     ["Ganja", "Cannabis (THC)"],
     ["Ganja / THC", "Cannabis (THC)"],
+    ["Ganja (THC)", "Cannabis (THC)"],
     ["Morfin (MOP)", "Morphine (MOP)"],
     ["Amfetamin (AMP)", "Amphetamine (AMP)"],
     ["Metamfetamin (MET)", "Methamphetamine (MET)"],
