@@ -76,6 +76,12 @@ export function terbilang(nilai) {
   if (n === 0) return "nol rupiah";
   return `${ucap(n).trim()} rupiah`;
 }
+
+/** Terbilang berawalan huruf besar untuk kuitansi. */
+export function terbilangKapital(nilai) {
+  const t = terbilang(nilai);
+  return t[0].toUpperCase() + t.slice(1);
+}
 /**
  * Nominal cepat uang tunai: uang pas + pembulatan ke atas (50 rb, 100 rb, lalu pecahan besar).
  * Contoh total 220.000 → [220.000, 250.000, 300.000, 500.000].
