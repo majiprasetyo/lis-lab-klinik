@@ -67,22 +67,29 @@ export async function buatOrderLengkap(
     order.no_rujukan = "";
   }
 
-  // Permohonan surat: dicatat sebagai APS; keterangan klinis disusun dari keperluan surat.
-  const tujuan = aps ? [...new Set(order.tujuan_surat || [])] : [];
+  // Permohonan surat, sendiri (APS) atau bersama pemeriksaan lab jalur pengantar/konsultasi.
+  const tujuan = [...new Set(order.tujuan_surat || [])];
   order.tujuan_surat = tujuan;
   if (tujuan.length) {
     if (String(order.keperluan_surat || "").trim().length < 3) {
       throw new Error("Isi keperluan surat.");
     }
-    const hasil = await svc.entities.Test.filter(
-      { kode: { $in: items.map((i) => i.test_kode) }, is_deleted: { $ne: true } },
-      { limit: 500 }
-    );
-    const kurang = suratTanpaTes(tujuan, Array.isArray(hasil) ? hasil : hasil?.items || []);
-    if (kurang.length) {
-      throw new Error(`Pilih pemeriksaan untuk ${labelTujuanSurat(kurang)}.`);
+    if (order.aps_pernyataan !== true) {
+      throw new Error("Pemohon belum menyetujui pemeriksaan untuk pembuatan surat.");
     }
-    order.diagnosis_klinis = keteranganSurat(tujuan, order.keperluan_surat);
+    // Jalur konsultasi: pemeriksaan dipilih dokter setelah order dibuat.
+    if (!konsul) {
+      const hasil = await svc.entities.Test.filter(
+        { kode: { $in: items.map((i) => i.test_kode) }, is_deleted: { $ne: true } },
+        { limit: 500 }
+      );
+      const kurang = suratTanpaTes(tujuan, Array.isArray(hasil) ? hasil : hasil?.items || []);
+      if (kurang.length) {
+        throw new Error(`Pilih pemeriksaan untuk ${labelTujuanSurat(kurang)}.`);
+      }
+    }
+    // Surat saja: tidak ada diagnosis pengirim, jadi keterangan klinis disusun dari keperluan.
+    if (aps) order.diagnosis_klinis = keteranganSurat(tujuan, order.keperluan_surat);
   } else {
     order.keperluan_surat = "";
   }
@@ -107,9 +114,12 @@ export async function buatOrderLengkap(
       surat_pengantar: "",
       surat_pengantar_nama: "",
       pengantar_klarifikasi: false,
-      aps_pernyataan_waktu: now.toISOString(),
-      aps_pernyataan_oleh: String(me.full_name || "").trim() || me.email,
     };
+  }
+  // Pernyataan pasien berlaku untuk APS dan permohonan surat.
+  if (aps || tujuan.length) {
+    order.aps_pernyataan_waktu = now.toISOString();
+    order.aps_pernyataan_oleh = String(me.full_name || "").trim() || me.email;
   } else {
     order.aps_pernyataan = false;
   }
