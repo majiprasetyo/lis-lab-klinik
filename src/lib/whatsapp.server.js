@@ -39,7 +39,7 @@ function konfigurasiGateway() {
   return { url, key, siap: Boolean(url && key) };
 }
 
-async function panggilGateway(path, { method = "GET", body = null, timeoutMs = 25000 } = {}) {
+export async function panggilGateway(path, { method = "GET", body = null, timeoutMs = 25000 } = {}) {
   const { url, key, siap } = konfigurasiGateway();
   if (!siap) {
     throw Object.assign(
@@ -118,7 +118,7 @@ function normalisasiPengaturan(rec) {
   };
 }
 
-async function catatLogWa(svc, payload) {
+export async function catatLogWa(svc, payload) {
   return svc.entities.WhatsappLog.create({
     waktu: new Date().toISOString(),
     order_id: payload.order_id || "",

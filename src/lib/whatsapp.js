@@ -36,6 +36,7 @@ export const LABEL_JENIS_WA = {
   serah_hasil: "Serah hasil",
   manual: "Kirim manual",
   tes: "Uji kirim",
+  eksternal: "Aplikasi lain",
 };
 
 /** Normalisasi nomor HP Indonesia ke format internasional digit murni (mis. 62812xxx). */
