@@ -19,7 +19,7 @@
     },
     "jenis": {
       "type": "string",
-      "enum": ["hasil_valid", "serah_hasil", "manual", "tes"],
+      "enum": ["hasil_valid", "serah_hasil", "manual", "tes", "eksternal"],
       "title": "Jenis notifikasi"
     },
     "pemicu": {
@@ -51,7 +51,7 @@
     },
     "pengirim_email": {
       "type": "string",
-      "title": "Email petugas / pemicu"
+      "title": "Email petugas / nama aplikasi pengirim"
     },
     "is_deleted": {
       "type": "boolean",

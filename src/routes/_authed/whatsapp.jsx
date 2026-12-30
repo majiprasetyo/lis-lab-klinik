@@ -583,7 +583,7 @@ function WhatsappPage() {
                         <td className="whitespace-nowrap px-2.5 py-1.5">
                           {LABEL_JENIS_WA[l.jenis] || l.jenis}
                           <span className="ml-1 text-[10.5px] text-muted-foreground">
-                            ({l.pemicu})
+                            ({l.jenis === "eksternal" ? l.pengirim_email : l.pemicu})
                           </span>
                         </td>
                         <td className="tnum whitespace-nowrap px-2.5 py-1.5">

@@ -44,4 +44,19 @@ dari LIS Lab Klinik UPTD Labkes Purwakarta.
 | `/send-text` | `POST` | Kirim pesan teks (`{ "phone": "628...", "text": "..." }`) |
 | `/send-document` | `POST` | Unggah E2EE & kirim dokumen PDF (`{ "phone", "filename", "mimetype", "caption", "data_base64" }`) |
 
+## Dipakai Aplikasi Lain (e-Labkes Lingkungan)
+
+Gateway tetap tertutup dari internet. Aplikasi lain mengirim lewat LIS, di
+`POST https://<DOMAIN>/api/wa-eksternal/sessions/elabkes-lingkungan/messages/{send-text|send-document}`
+(format OpenWA, header `X-API-Key`). Kunci ini hanya bisa mengirim pesan teks dan PDF (maks. 10 MB) ke nomor pribadi.
+
+1. Isi `WA_EKSTERNAL_KEY` di `.env` (`openssl rand -hex 32`), lalu `docker compose up -d --force-recreate app`.
+2. Di Secrets aplikasi e-Labkes Lingkungan isi:
+   - `OPENWA_BASE_URL` = `https://<DOMAIN>/api/wa-eksternal`
+   - `OPENWA_API_KEY` = nilai `WA_EKSTERNAL_KEY`
+   - `OPENWA_SESSION_ID` = `elabkes-lingkungan`
+
+Kiriman diproses satu per satu dengan jeda 2 detik. Yang menunggu lebih dari 20 detik dibatalkan dan dilaporkan gagal.
+Riwayatnya tampil di menu Integrasi WhatsApp. Untuk mematikan, kosongkan `WA_EKSTERNAL_KEY`.
+
 > **Catatan**: `oxidezap/whatsapp-rust` adalah klien WhatsApp Web tidak resmi. Gunakan nomor khusus operasional laboratorium dan hindari pengiriman massal beruntun tanpa jeda agar akun tidak dibatasi oleh WhatsApp.
