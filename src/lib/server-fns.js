@@ -476,6 +476,7 @@ export const kontakBroadcastFn = createServerFn({ method: "POST" })
       min_kunjungan: z.number().int().min(1).max(100),
       maks: z.number().int().min(1).max(1000),
       hanya_setuju: z.boolean(),
+      tanpa_biotek: z.boolean().default(false),
       ekspor: z.boolean(),
     }),
   )
