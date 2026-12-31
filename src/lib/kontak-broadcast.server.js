@@ -57,13 +57,47 @@ function urut(a, b) {
   );
 }
 
+const TES_BIOTEK = ["Gula Darah Sewaktu (Biotek)", "Gula Darah Setelah Minum Obat (Biotek)"];
+
+/**
+ * ID pasien program Biotek (HbA1c gratis, berulang tiap 3 bulan). Kontrol lanjutannya tercatat sebagai
+ * HbA1c biasa, jadi dikenali dari pernah-tidaknya ia menjalani tes berlabel Biotek, tanpa batas periode.
+ */
+export async function pasienBiotek(svc) {
+  const biotek = { $regex: "biotek", $options: "i" };
+  const [lama, item, kolektif] = await Promise.all([
+    ambilSemua(
+      svc.entities.RiwayatLama,
+      { $or: TES_BIOTEK.flatMap((nama) => [{ bagian: nama }, { hasil: { nama } }]), ...AKTIF },
+      { fields: ["patient_id"] }
+    ),
+    ambilSemua(
+      svc.entities.OrderItem,
+      { $or: [{ test_nama: biotek }, { paket_nama: biotek }], ...AKTIF },
+      { fields: ["order_id"] }
+    ),
+    ambilSemua(svc.entities.Order, { kolektif_nama: biotek, ...AKTIF }, { fields: ["patient_id"] }),
+  ]);
+  const order = await ambilSemuaPerKunci(
+    svc.entities.Order,
+    "id",
+    item.map((i) => i.order_id),
+    AKTIF,
+    { fields: ["patient_id"] }
+  );
+  return new Set([...lama, ...kolektif, ...order].map((r) => r.patient_id));
+}
+
 /** `ekspor: false` hanya memberi jumlah & contoh tersamar; daftar lengkap selalu tercatat di log audit. */
-export async function kontakBroadcast(base44, { bulan, min_kunjungan, maks, hanya_setuju, ekspor, me }) {
+export async function kontakBroadcast(
+  base44,
+  { bulan, min_kunjungan, maks, hanya_setuju, tanpa_biotek, ekspor, me }
+) {
   if (ekspor) wajibPetugas(me);
   const svc = base44.asServiceRole;
   const sejak = mundurBulan(tanggalJakarta(), bulan);
 
-  const [order, lama] = await Promise.all([
+  const [order, lama, biotek] = await Promise.all([
     ambilSemua(
       svc.entities.Order,
       { tgl_order: { $gte: sejak }, status: { $ne: "batal" }, ...AKTIF },
@@ -75,6 +109,7 @@ export async function kontakBroadcast(base44, { bulan, min_kunjungan, maks, hany
       { tgl_order: { $gte: new Date(`${sejak}T00:00:00+07:00`).toISOString() }, ...AKTIF },
       { fields: ["patient_id", "tgl_order"] }
     ),
+    tanpa_biotek ? pasienBiotek(svc) : new Set(),
   ]);
 
   const tanggalPerPasien = new Map();
@@ -86,7 +121,8 @@ export async function kontakBroadcast(base44, { bulan, min_kunjungan, maks, hany
   for (const o of order) catat(o.patient_id, String(o.tgl_order || "").slice(0, 10));
   for (const r of lama) catat(r.patient_id, tanggalJakarta(r.tgl_order));
 
-  const sering = [...tanggalPerPasien].filter(([, t]) => t.size >= min_kunjungan).map(([id]) => id);
+  const cukupSering = [...tanggalPerPasien].filter(([, t]) => t.size >= min_kunjungan).map(([id]) => id);
+  const sering = cukupSering.filter((id) => !biotek.has(id));
   const pasien = await ambilSemuaPerKunci(svc.entities.Patient, "id", sering, AKTIF, {
     fields: ["nama", "no_hp", "tgl_lahir", "jenis_kelamin", "status_perkawinan", "setuju_kirim_wa"],
   });
@@ -99,6 +135,7 @@ export async function kontakBroadcast(base44, { bulan, min_kunjungan, maks, hany
     cocok: semua.length,
     setuju: setuju.length,
     tanpa_nomor: tanpaNomor,
+    biotek: cukupSering.length - sering.length,
     jumlah: kontak.length,
   };
 
@@ -116,7 +153,7 @@ export async function kontakBroadcast(base44, { bulan, min_kunjungan, maks, hany
     data_baru: {
       keterangan: "Ekspor kontak broadcast WhatsApp",
       jumlah: kontak.length,
-      saringan: { bulan, min_kunjungan, maks, hanya_setuju },
+      saringan: { bulan, min_kunjungan, maks, hanya_setuju, tanpa_biotek },
     },
     user_email: me?.email || "",
     petugas: me?.petugas,

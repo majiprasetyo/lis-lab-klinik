@@ -60,6 +60,7 @@ export function KontakBroadcastDialog() {
     min_kunjungan: 2,
     maks: 256,
     hanya_setuju: false,
+    tanpa_biotek: true,
   });
   const [info, setInfo] = useState(null);
   const [galat, setGalat] = useState("");
@@ -168,6 +169,22 @@ export function KontakBroadcastDialog() {
             </span>
           </label>
 
+          <label className="flex cursor-pointer items-start gap-2 text-[12px]">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 accent-primary"
+              checked={saring.tanpa_biotek}
+              disabled={sibuk}
+              onChange={(e) => ubah("tanpa_biotek")(e.target.checked)}
+            />
+            <span>
+              Kecualikan pasien program Biotek (HbA1c gratis)
+              <span className="block text-[11px] text-muted-foreground">
+                Pasien yang pernah menjalani tes berlabel Biotek, termasuk bila ia juga periksa lain.
+              </span>
+            </span>
+          </label>
+
           <div className="min-h-[150px] rounded border border-border p-2.5 text-[12px]" aria-live="polite">
             {galat ? (
               <p className="text-red-700">{galat}</p>
@@ -185,6 +202,7 @@ export function KontakBroadcastDialog() {
                 <p className="text-[11px] text-muted-foreground">
                   Kunjungan sejak {formatTanggal(info.sejak)} · {info.tanpa_nomor} pasien dilewati
                   karena nomor HP kosong atau tidak valid
+                  {info.biotek ? ` · ${info.biotek} pasien Biotek dikecualikan` : ""}
                 </p>
                 {info.contoh.length ? (
                   <table className="mt-2 w-full text-[11.5px]">
