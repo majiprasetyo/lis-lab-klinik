@@ -104,7 +104,7 @@ export async function rekamMedis(base44, { patient_id }) {
     icd10: "",
     anamnesis: "",
     obat: "",
-    hasil: (r.hasil || []).map((h) => ({ ...h, angka: null, satuan: "", rujukan: "", kritis: false, catatan: "" })),
+    hasil: (r.hasil || []).map((h) => ({ satuan: "", rujukan: "", ...h, angka: null, kritis: false, catatan: "" })),
     belum: (r.bagian || []).filter((b) => !(r.hasil || []).some((h) => h.bagian === b)),
   }));
 

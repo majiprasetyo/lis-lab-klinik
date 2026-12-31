@@ -22,6 +22,11 @@
       "title": "Sumber",
       "default": "e-Labkesda"
     },
+    "asal": {
+      "type": "string",
+      "title": "Asal impor",
+      "description": "laporan = Laporan Harian .xlsx; backup = backup database Infokes. Kosong = laporan"
+    },
     "no_erm": {
       "type": "string",
       "title": "No. eRM lama"
@@ -87,6 +92,12 @@
           },
           "abnormal": {
             "type": "boolean"
+          },
+          "satuan": {
+            "type": "string"
+          },
+          "rujukan": {
+            "type": "string"
           }
         }
       }

@@ -150,6 +150,7 @@ export function kelompokkanPasien(orders) {
       pemeriksa: o.pemeriksa,
       bagian: o.bagian,
       hasil: o.hasil,
+      ...(o.lab_id ? { lab_id: o.lab_id } : {}),
     });
     peta.set(o.no_erm, p);
   }

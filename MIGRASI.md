@@ -222,7 +222,11 @@ boleh beberapa sekaligus. Ringkasan pencocokan tampil dulu; data baru ditulis se
   dan SATUSEHAT tidak terpengaruh. Tampil di detail pasien, detail order, input hasil, dan konsultasi dokter.
 - Pasien dicocokkan lewat NIK, lalu nama + tanggal lahir + jenis kelamin; selain itu didaftarkan sebagai pasien baru.
 - Aman diulang: kunci = No. eRM + waktu order. Berkas yang lebih baru memperbarui hasil yang berubah.
-- Berkas laporan berisi data pasien: jangan disimpan di repo.
+- Bisa juga memakai **backup database dari Infokes** (`.sql.gz` hasil dekripsi, satu berkas per tahun). Pilih berkas
+  **semua tahun sekaligus**: data pasien hanya ada di berkas tahun pertama kali ia terdaftar. Backup memuat satuan &
+  nilai rujukan. Yang diambil hanya kunjungan yang punya pemeriksaan laboratorium; SQL-nya tidak pernah dijalankan.
+- Kunjungan yang sudah masuk dari `.xlsx` tidak digandakan oleh backup, dan sebaliknya (hari sama & hasil sama).
+- Berkas laporan dan backup berisi data pasien: jangan disimpan di repo.
 
 ## Menu Rekam Medis
 
