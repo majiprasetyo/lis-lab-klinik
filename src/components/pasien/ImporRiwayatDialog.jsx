@@ -15,7 +15,8 @@ import { angka, formatTanggal } from "@/lib/format";
 import { imporRiwayatLamaFn } from "@/lib/server-fns";
 
 const PER_KIRIM = 40;
-const KOSONG = { langkah: "pilih", pasien: [], dilewati: [], kembar: [], info: null, hasil: [], maju: 0 };
+const AKHIRAN_BACKUP = /\.sql(\.gz)?$/i;
+const KOSONG = { langkah: "pilih", pasien: [], dilewati: [], kembar: [], asal: "laporan", info: null, hasil: [], maju: 0 };
 
 function ringkas(hasil) {
   const jml = (k) => hasil.reduce((n, h) => n + h[k], 0);
@@ -60,7 +61,36 @@ function DaftarNama({ judul, items }) {
   );
 }
 
-/** Alat admin: impor Laporan Harian e-Labkesda (.xlsx) sebagai riwayat pemeriksaan pasien. */
+async function bacaBerkasLaporan(files) {
+  const [{ bacaXlsx }, { bacaLaporan }] = await Promise.all([
+    import("@/lib/xlsx-baca"),
+    import("@/lib/riwayat-lama"),
+  ]);
+  const orders = [];
+  for (const f of files) {
+    try {
+      orders.push(...bacaLaporan(await bacaXlsx(await f.arrayBuffer())));
+    } catch (err) {
+      throw new Error(`${f.name}: ${err?.message || "gagal dibaca"}`);
+    }
+  }
+  return { orders, dilewati: [] };
+}
+
+async function bacaBerkasBackup(files) {
+  const { bacaSql, uraiSql, bacaBackup } = await import("@/lib/epus-backup");
+  const isi = [];
+  for (const f of files) {
+    try {
+      isi.push(uraiSql(await bacaSql(await f.arrayBuffer())));
+    } catch (err) {
+      throw new Error(`${f.name}: ${err?.message || "gagal dibaca"}`);
+    }
+  }
+  return bacaBackup(isi);
+}
+
+/** Alat admin: impor Laporan Harian (.xlsx) atau backup database (.sql.gz) e-Labkesda sebagai riwayat pemeriksaan pasien. */
 export function ImporRiwayatDialog({ onDone }) {
   const kirim = useServerFn(imporRiwayatLamaFn);
   const [open, setOpen] = useState(false);
@@ -68,11 +98,11 @@ export function ImporRiwayatDialog({ onDone }) {
   const sibuk = ["baca", "cek", "simpan"].includes(s.langkah);
   const set = (patch) => setS((x) => ({ ...x, ...patch }));
 
-  async function proses(pasien, simpan) {
+  async function proses(pasien, simpan, asal) {
     const hasil = [];
     for (let i = 0; i < pasien.length; i += PER_KIRIM) {
       const bagian = pasien.slice(i, i + PER_KIRIM);
-      hasil.push(...(await kirim({ data: { simpan, pasien: bagian } })));
+      hasil.push(...(await kirim({ data: { simpan, asal, pasien: bagian } })));
       set({ maju: Math.round((Math.min(i + PER_KIRIM, pasien.length) / pasien.length) * 100) });
     }
     return hasil;
@@ -84,24 +114,23 @@ export function ImporRiwayatDialog({ onDone }) {
     if (!files.length) return;
     setS({ ...KOSONG, langkah: "baca" });
     try {
-      const [{ bacaXlsx }, { bacaLaporan, kelompokkanPasien }] = await Promise.all([
-        import("@/lib/xlsx-baca"),
-        import("@/lib/riwayat-lama"),
-      ]);
-      const orders = [];
-      for (const f of files) {
-        try {
-          orders.push(...bacaLaporan(await bacaXlsx(await f.arrayBuffer())));
-        } catch (err) {
-          throw new Error(`${f.name}: ${err?.message || "gagal dibaca"}`);
-        }
+      if (files.some((f) => /\.gpg$/i.test(f.name))) {
+        throw new Error("Berkas .gpg masih terenkripsi. Dekripsi dulu dengan PGPTool, lalu pilih hasilnya (.sql.gz).");
       }
+      const jumlahBackup = files.filter((f) => AKHIRAN_BACKUP.test(f.name)).length;
+      if (jumlahBackup && jumlahBackup !== files.length) {
+        throw new Error("Pilih berkas .xlsx atau .sql.gz saja, jangan dicampur.");
+      }
+      const asal = jumlahBackup ? "backup" : "laporan";
+      const { kelompokkanPasien } = await import("@/lib/riwayat-lama");
+      const terbaca = await (jumlahBackup ? bacaBerkasBackup(files) : bacaBerkasLaporan(files));
+      const { orders } = terbaca;
       const { pasien, dilewati, kembar } = kelompokkanPasien(orders);
       if (!pasien.length) throw new Error("Tidak ada order di berkas ini.");
       const tgl = orders.map((o) => o.tgl_order).filter(Boolean).sort();
       const info = { berkas: files.length, order: orders.length, dari: tgl[0], sampai: tgl.at(-1) };
-      set({ langkah: "cek", pasien, dilewati, kembar, info });
-      set({ langkah: "tinjau", hasil: await proses(pasien, false) });
+      set({ langkah: "cek", asal, pasien, dilewati: [...terbaca.dilewati, ...dilewati], kembar, info });
+      set({ langkah: "tinjau", hasil: await proses(pasien, false, asal) });
     } catch (err) {
       setS(KOSONG);
       toast.error(err?.message || "Berkas gagal diperiksa");
@@ -111,7 +140,7 @@ export function ImporRiwayatDialog({ onDone }) {
   async function simpan() {
     set({ langkah: "simpan", maju: 0 });
     try {
-      const hasil = await proses(s.pasien, true);
+      const hasil = await proses(s.pasien, true, s.asal);
       set({ langkah: "selesai", hasil });
       toast.success("Riwayat pemeriksaan lama tersimpan");
     } catch (err) {
@@ -146,16 +175,16 @@ export function ImporRiwayatDialog({ onDone }) {
           <DialogHeader>
             <DialogTitle className="text-[15px]">Impor riwayat pemeriksaan lama</DialogTitle>
             <DialogDescription className="text-[12px]">
-              Berkas: Laporan Harian Pelayanan Laboratorium dari e-Labkesda (.xlsx), boleh beberapa
-              sekaligus. Data diperiksa dulu; belum ada yang disimpan sebelum Anda menekan Simpan.
+              Berkas: Laporan Harian Pelayanan Laboratorium dari e-Labkesda (.xlsx) atau backup
+              database dari Infokes (.sql.gz hasil dekripsi). Pilih semua tahun backup sekaligus. Data diperiksa dulu; belum ada yang disimpan sebelum Anda menekan Simpan.
             </DialogDescription>
           </DialogHeader>
 
           {s.langkah === "pilih" ? (
             <label className="flex cursor-pointer flex-col items-center gap-1 rounded border border-dashed border-border bg-muted/50 px-3 py-6 text-[12px] font-semibold focus-within:ring-2 focus-within:ring-ring hover:border-primary/50">
               <FileUp className="h-5 w-5 text-primary" />
-              Pilih berkas .xlsx
-              <input type="file" accept=".xlsx" multiple className="sr-only" onChange={pilih} />
+              Pilih berkas .xlsx atau .sql.gz
+              <input type="file" accept=".xlsx,.sql,.gz,.gpg" multiple className="sr-only" onChange={pilih} />
             </label>
           ) : null}
 

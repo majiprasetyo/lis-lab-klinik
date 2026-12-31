@@ -508,6 +508,7 @@ const orderLamaSchema = z.object({
   penanggung_jawab: teksLama,
   pemeriksa: teksLama,
   bagian: z.array(teksLama).max(50),
+  lab_id: z.string().regex(/^\d{0,20}$/).optional(),
   hasil: z
     .array(
       z.object({
@@ -516,6 +517,8 @@ const orderLamaSchema = z.object({
         nama: teksLama,
         nilai: z.string().min(1).max(5000),
         abnormal: z.boolean(),
+        satuan: teksLama.optional(),
+        rujukan: teksLama.optional(),
       }),
     )
     .max(500),
@@ -527,6 +530,7 @@ export const imporRiwayatLamaFn = createServerFn({ method: "POST" })
   .validator(
     z.object({
       simpan: z.boolean(),
+      asal: z.enum(["laporan", "backup"]).default("laporan"),
       pasien: z
         .array(
           z.object({

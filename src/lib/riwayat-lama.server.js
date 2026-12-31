@@ -63,12 +63,29 @@ export function cocokkanPasien(p, calon) {
   };
 }
 
-export function imporRiwayatLama(base44, { me, pasien = [], simpan = false } = {}) {
-  if (simpan) wajibPetugas(me);
-  return denganKunci("RiwayatLama:impor", () => prosesBatch(base44, { me, pasien, simpan }));
+const kunciHasil = (h) => `${kunciNama(h.nama)}|${String(h.nilai).replace(/\s+/g, "").toLowerCase()}`;
+
+/**
+ * Laporan .xlsx dan backup database memuat kunjungan yang sama, tetapi waktu ordernya bisa berbeda.
+ * Dianggap sama bila di hari yang sama dan sedikitnya setengah hasilnya sama persis. Bila keduanya tanpa
+ * hasil cukup ada pemeriksaan yang sama; bila hanya satu, waktunya berselisih paling lama 2 menit.
+ */
+export function kunjunganSama(a, b) {
+  const [ta, tb] = [Date.parse(a.tgl_order), Date.parse(b.tgl_order)];
+  if (tanggalJakarta(new Date(ta)) !== tanggalJakarta(new Date(tb))) return false;
+  const [ha, hb] = [a, b].map((x) => new Set((x.hasil || []).map(kunciHasil)));
+  if (!ha.size && !hb.size && (a.bagian || []).some((x) => b.bagian?.includes(x))) return true;
+  if (!ha.size || !hb.size) return Math.abs(ta - tb) <= 120000;
+  const sama = [...ha].filter((k) => hb.has(k)).length;
+  return sama >= Math.min(ha.size, hb.size) / 2;
 }
 
-async function prosesBatch(base44, { me, pasien, simpan }) {
+export function imporRiwayatLama(base44, { me, pasien = [], simpan = false, asal = "laporan" } = {}) {
+  if (simpan) wajibPetugas(me);
+  return denganKunci("RiwayatLama:impor", () => prosesBatch(base44, { me, pasien, simpan, asal }));
+}
+
+async function prosesBatch(base44, { me, pasien, simpan, asal }) {
   const svc = base44.asServiceRole;
   const nilaiUnik = (k) => [...new Set(pasien.map((p) => p[k]).filter(Boolean))];
 
@@ -80,7 +97,13 @@ async function prosesBatch(base44, { me, pasien, simpan }) {
   );
   const lama = daftar(
     await svc.entities.RiwayatLama.filter(
-      { no_erm: { $in: nilaiUnik("no_erm") }, ...AKTIF },
+      {
+        $or: [
+          { no_erm: { $in: nilaiUnik("no_erm") } },
+          { patient_id: { $in: calon.map((c) => c.id) } },
+        ],
+        ...AKTIF,
+      },
       { limit: 10000 }
     )
   );
@@ -129,23 +152,35 @@ async function prosesBatch(base44, { me, pasien, simpan }) {
 
     const milikLis = temu.pasien ? orderLis.filter((o) => o.patient_id === temu.pasien.id) : [];
     const tulis = [];
-    for (const o of p.orders) {
+    const lamaPasien = temu.pasien ? lama.filter((r) => r.patient_id === temu.pasien.id) : [];
+    for (const { lab_id, ...o } of p.orders) {
       const kunci_impor = `${p.no_erm}|${o.tgl_order}`;
       const isi = { ...o, no_erm: p.no_erm, nama: p.nama };
       const sidik = sidikIsi(isi);
-      const ada = lamaPerKunci.get(kunci_impor);
+      const ada =
+        lamaPerKunci.get(kunci_impor) ||
+        lamaPasien.find((r) => (r.asal || "laporan") !== asal && kunjunganSama(r, o));
+      if (ada && (ada.asal || "laporan") !== asal && (ada.hasil?.length || 0) >= o.hasil.length) {
+        // Sudah masuk dari jenis berkas lain dan sama lengkapnya: jangan ditimpa.
+        baris.sama += 1;
+        continue;
+      }
       if (ada) {
         if (ada.sidik === sidik && ada.patient_id === temu.pasien?.id) baris.sama += 1;
         else {
           baris.diperbarui += 1;
-          tulis.push({ id: ada.id, ...isi, sidik });
+          tulis.push({ id: ada.id, ...isi, asal, sidik });
         }
         continue;
       }
       // Order yang sudah masuk LIS lewat impor otomatis e-Labkesda punya waktu permintaan yang sama.
       const waktu = Date.parse(o.tgl_order);
       if (
-        milikLis.some((x) => x.elabkesda_id && Math.abs(Date.parse(x.tgl_permintaan) - waktu) <= 120000)
+        milikLis.some(
+          (x) =>
+            x.elabkesda_id &&
+            (x.elabkesda_id === lab_id || Math.abs(Date.parse(x.tgl_permintaan) - waktu) <= 120000)
+        )
       ) {
         baris.sudah_di_lis += 1;
         continue;
@@ -155,7 +190,7 @@ async function prosesBatch(base44, { me, pasien, simpan }) {
         baris.mungkin_ganda += 1;
       }
       baris.baru += 1;
-      tulis.push({ kunci_impor, sumber: "e-Labkesda", ...isi, sidik });
+      tulis.push({ kunci_impor, sumber: "e-Labkesda", ...isi, asal, sidik });
     }
     if (!simpan || !tulis.length) continue;
 
@@ -189,7 +224,7 @@ async function prosesBatch(base44, { me, pasien, simpan }) {
         record_id: null,
         aksi: tambah.length ? "create" : "update",
         data_baru: {
-          keterangan: "Impor riwayat e-Labkesda",
+          keterangan: `Impor riwayat e-Labkesda (${asal})`,
           ditambah: tambah.length,
           diperbarui: ubah.length,
           kunci: [...tambah, ...ubah].map((t) => `${t.no_erm}|${t.tgl_order}`),

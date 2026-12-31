@@ -58,6 +58,14 @@ function Kunjungan({ r, terbuka }) {
                       }`}
                     >
                       {h.nilai}
+                      {h.satuan ? (
+                        <span className="font-normal text-muted-foreground"> {h.satuan}</span>
+                      ) : null}
+                      {h.rujukan ? (
+                        <span className="block text-[11px] font-normal text-muted-foreground">
+                          Rujukan: {h.rujukan}
+                        </span>
+                      ) : null}
                     </td>
                   </tr>
                 ))}
@@ -134,8 +142,8 @@ export function RiwayatLama({ patientId, orderId, ringkas = false, className = "
     <>
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
         <p className="min-w-0 flex-1 text-[11px] text-muted-foreground">
-          Nilai ditampilkan apa adanya dari e-Labkesda, tanpa satuan & nilai rujukan. Tanda * =
-          ditandai di e-Labkesda.
+          Nilai ditampilkan apa adanya dari e-Labkesda. Tanda * = ditandai di e-Labkesda.
+          Satuan & rujukan hanya ada pada data dari backup.
         </p>
         <input
           value={cari}
