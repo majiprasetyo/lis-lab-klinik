@@ -26,6 +26,7 @@ import {
   saranJalanDesa,
 } from "@/lib/pasien.server";
 import { seragamkanPasien } from "@/lib/pasien-seragam.server";
+import { kontakBroadcast } from "@/lib/kontak-broadcast.server";
 import { rekamMedis } from "@/lib/rekam-medis.server";
 import { canLihatRekamMedis } from "@/lib/roles";
 import { imporRiwayatLama } from "@/lib/riwayat-lama.server";
@@ -464,6 +465,26 @@ export const seragamkanPasienFn = createServerFn({ method: "POST" })
       );
     }
     return seragamkanPasien(context.getBase44(), { me });
+  });
+
+/** Admin: kontak pelanggan yang sering berkunjung, untuk broadcast WhatsApp Business. */
+export const kontakBroadcastFn = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      bulan: z.number().int().min(1).max(24),
+      min_kunjungan: z.number().int().min(1).max(100),
+      maks: z.number().int().min(1).max(1000),
+      hanya_setuju: z.boolean(),
+      ekspor: z.boolean(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const me = context.user;
+    if (!(me?.role === "admin" || me?.lab_role === "admin")) {
+      throw Object.assign(new Error("Hanya admin dapat mengekspor kontak pasien"), { status: 403 });
+    }
+    return kontakBroadcast(context.getBase44(), { ...data, me });
   });
 
 /** Rekam medis satu pasien: kunjungan LIS + e-Labkesda. */
