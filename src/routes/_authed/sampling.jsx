@@ -470,7 +470,7 @@ function SamplingPage() {
                       {consentMenolak
                         ? `Pasien menolak tindakan · ${formatJamMenit(consent.waktu)}`
                         : consent
-                          ? `Persetujuan ditandatangani ${formatJamMenit(consent.waktu)} oleh ${consent.nama_penandatangan}`
+                          ? `Persetujuan ${consent.metode_persetujuan === "klik" ? "diklik" : "ditandatangani"} ${formatJamMenit(consent.waktu)} oleh ${consent.nama_penandatangan}`
                           : consentWajib
                             ? "Persetujuan tindakan belum diisi"
                             : "Persetujuan tertulis tidak wajib"}
@@ -485,7 +485,7 @@ function SamplingPage() {
                                 : ""
                             }${consent.sumber_consent_id ? " · memakai persetujuan kunjungan ini" : ""}`
                           : consentWajib
-                            ? "Jelaskan tindakan ke pasien, lalu minta tanda tangan sebelum sampel diambil."
+                            ? "Jelaskan tindakan ke pasien, lalu minta persetujuannya (klik atau tanda tangan) sebelum sampel diambil."
                             : "Semua spesimen ditampung sendiri oleh pasien (urine/feses)."}
                     </p>
                   </div>
@@ -497,11 +497,12 @@ function SamplingPage() {
                       onClick={async () => {
                         let url = "";
                         try {
-                          url = (
-                            await base44.integrations.Core.CreateFileSignedUrl({
-                              file_uri: consent.tanda_tangan,
-                            })
-                          ).signed_url;
+                          if (consent.tanda_tangan)
+                            url = (
+                              await base44.integrations.Core.CreateFileSignedUrl({
+                                file_uri: consent.tanda_tangan,
+                              })
+                            ).signed_url;
                         } catch {
                           url = "";
                         }

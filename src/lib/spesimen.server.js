@@ -128,7 +128,7 @@ export async function simpanSampling(
     throw new Error("Pasien menolak tindakan — sampling tidak dapat disimpan.");
   }
   if (!persetujuan && persetujuanWajib(tunggu)) {
-    throw new Error("Persetujuan tindakan belum ditandatangani pasien/wali.");
+    throw new Error("Persetujuan tindakan belum diberikan pasien/wali.");
   }
 
   // Tabung tanpa status dianggap terambil (kompatibel dengan klien lama).

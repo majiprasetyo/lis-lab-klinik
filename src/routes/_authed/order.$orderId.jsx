@@ -853,6 +853,8 @@ function OrderDetail() {
                       alt="Tanda tangan penandatangan"
                       className="h-12 rounded border border-border bg-white object-contain"
                     />
+                  ) : consent.metode_persetujuan === "klik" ? (
+                    <p className="font-semibold">Klik di layar (tanpa TTD)</p>
                   ) : (
                     <p className="text-[11px] text-muted-foreground">
                       Memuat tanda tangan…

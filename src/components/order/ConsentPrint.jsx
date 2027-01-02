@@ -117,6 +117,14 @@ export function ConsentPrint({ order, consent, ttdUrl }) {
                 alt="Tanda tangan"
                 className="max-h-[22mm] max-w-full object-contain"
               />
+            ) : consent?.metode_persetujuan === "klik" ? (
+              <p className="px-1 text-[10.5px] leading-snug">
+                <b>{menolak ? "DITOLAK" : "DISETUJUI"} SECARA ELEKTRONIK</b>
+                <br />
+                melalui klik di layar, tanpa tanda tangan
+                <br />
+                {formatTanggalWaktu(consent.waktu)}
+              </p>
             ) : null}
           </div>
           <p className="mt-1 font-semibold underline">{consent?.nama_penandatangan}</p>

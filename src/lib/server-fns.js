@@ -910,6 +910,7 @@ export const simpanPersetujuanFn = createServerFn({ method: "POST" })
       identitas_wali: z.string().max(60).optional(),
       saksi: z.string().max(160).optional(),
       alasan_menolak: z.string().max(300).optional(),
+      metode_persetujuan: z.enum(["ttd", "klik"]).optional(),
       tanda_tangan: z.string().max(500).optional(),
     }),
   )
