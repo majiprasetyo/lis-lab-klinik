@@ -38,6 +38,12 @@
       "type": "string",
       "title": "Tanda tangan (file_uri)"
     },
+    "metode_persetujuan": {
+      "type": "string",
+      "title": "Cara persetujuan (tanda tangan / klik di layar)",
+      "enum": ["ttd", "klik"],
+      "default": "ttd"
+    },
     "saksi": {
       "type": "string",
       "title": "Saksi"

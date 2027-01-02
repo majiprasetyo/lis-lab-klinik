@@ -5,6 +5,7 @@ import {
   Ban,
   Check,
   Copy,
+  Hand,
   Loader2,
   Maximize2,
   Minimize2,
@@ -42,6 +43,53 @@ import {
   tindakanOrder,
   umurTahun,
 } from "@/lib/persetujuan";
+
+// Cara pasien menyatakan keputusan: klik tombol (bawaan) atau tanda tangan di layar.
+// Pilihan terakhir diingat per perangkat.
+const KUNCI_METODE = "lis.persetujuan.metode";
+
+function metodeTersimpan() {
+  try {
+    return localStorage.getItem(KUNCI_METODE) === "ttd" ? "ttd" : "klik";
+  } catch {
+    return "klik";
+  }
+}
+
+/** Tombol besar yang diklik pasien/wali sebagai pengganti tanda tangan. */
+function TombolKlik({ menolak, dipilih, disabled, nama, onKlik, besar }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={dipilih}
+      disabled={disabled}
+      onClick={onKlik}
+      className={cn(
+        "flex w-full flex-col items-center justify-center gap-1 rounded-lg border-2 px-4 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        besar ? "min-h-0 flex-1 py-4" : "min-h-[96px] py-4",
+        dipilih
+          ? menolak
+            ? "border-red-600 bg-red-600 text-white"
+            : "border-emerald-600 bg-emerald-600 text-white"
+          : menolak
+            ? "border-red-500 bg-red-50 text-red-800"
+            : "border-emerald-500 bg-emerald-50 text-emerald-900",
+      )}
+    >
+      <span
+        className={cn("flex items-center gap-2 font-bold", besar ? "text-[24px]" : "text-[17px]")}
+      >
+        {dipilih ? <Check className="h-6 w-6" /> : <Hand className="h-6 w-6" />}
+        {menolak ? "Saya MENOLAK" : "Saya SETUJU"}
+      </span>
+      <span className={besar ? "text-[15px]" : "text-[12px]"}>
+        {dipilih
+          ? `Sudah diklik atas nama ${nama || "—"} · klik lagi untuk membatalkan`
+          : "Klik di sini setelah membaca pernyataan di atas"}
+      </span>
+    </button>
+  );
+}
 
 function awalForm({ order, consent, specimens }) {
   const perlu = tindakanOrder(specimens || []);
@@ -93,6 +141,10 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
   const padRef = useRef(null);
   const [form, setForm] = useState(() => awalForm({ order, consent, specimens }));
   const [ttd, setTtd] = useState({ kosong: true, cukup: false });
+  const [metode, setMetode] = useState(metodeTersimpan);
+  // Isi pernyataan yang sudah diklik pasien; batal sendiri bila isi/penandatangan berubah.
+  const [klikUntuk, setKlikUntuk] = useState("");
+  const waktuKlik = useRef(0);
   const [penuh, setPenuh] = useState(false);
   const [putar, setPutar] = useState(false);
   const [goresanAwal, setGoresanAwal] = useState(null);
@@ -105,6 +157,8 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
     if (!open) return;
     setForm(awalForm({ order, consent, specimens }));
     setTtd({ kosong: true, cukup: false });
+    setMetode(metodeTersimpan());
+    setKlikUntuk("");
     setPenuh(false);
     setPutar(false);
     setGoresanAwal(null);
@@ -123,15 +177,17 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
     daftarAktif(
       "Consent",
       { patient_id: order.patient_id, waktu: { $gte: mulai } },
-      { sort: "-waktu", limit: 10 }
+      { sort: "-waktu", limit: 10 },
     )
       .then((rows) => {
         if (!hidup) return;
         setLainHariIni(
           rows.filter(
             (c) =>
-              c.order_id !== order.id && (c.status || "setuju") === "setuju" && !c.sumber_consent_id
-          )
+              c.order_id !== order.id &&
+              (c.status || "setuju") === "setuju" &&
+              !c.sumber_consent_id,
+          ),
         );
       })
       .catch(() => hidup && setLainHariIni([]));
@@ -145,7 +201,7 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
   const umur = umurTahun(order?.tgl_lahir);
   const paragraf = useMemo(
     () => teksPernyataan({ kode: form.jenis_tindakan_kode, menolak, wali }),
-    [form.jenis_tindakan_kode, menolak, wali]
+    [form.jenis_tindakan_kode, menolak, wali],
   );
   const perluOrder = useMemo(() => new Set(tindakanOrder(specimens || [])), [specimens]);
   const poinLengkap = POIN_PENJELASAN.every((p) => form.poin.includes(p.kode));
@@ -158,8 +214,40 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
     menolak && form.alasan_menolak.trim().length < 3 && "alasan penolakan",
   ].filter(Boolean);
 
-  const kurang = [...kurangData, !ttd.cukup && "tanda tangan"].filter(Boolean);
-  const siapLayarTtd = kurangData.length === 0 && !ttd.cukup;
+  const pakaiKlik = metode === "klik";
+  const isiPernyataan = JSON.stringify([
+    paragraf,
+    form.nama_penandatangan.trim(),
+    form.hubungan_dengan_pasien,
+  ]);
+  const sudahKlik = klikUntuk === isiPernyataan;
+  const sudahMenyatakan = pakaiKlik ? sudahKlik : ttd.cukup;
+  const kurang = [
+    ...kurangData,
+    !sudahMenyatakan &&
+      (pakaiKlik ? `klik "Saya ${menolak ? "MENOLAK" : "SETUJU"}"` : "tanda tangan"),
+  ].filter(Boolean);
+  const siapLayarTtd = kurangData.length === 0 && !sudahMenyatakan;
+
+  function klikPernyataan() {
+    // Ketukan ganda tak sengaja (stylus/jari) jangan langsung membatalkan.
+    if (sudahKlik && Date.now() - waktuKlik.current < 1000) return;
+    waktuKlik.current = Date.now();
+    setKlikUntuk(sudahKlik ? "" : isiPernyataan);
+  }
+
+  function gantiMetode(v) {
+    if (v === metode) return;
+    setMetode(v);
+    setTtd({ kosong: true, cukup: false });
+    setGoresanAwal(null);
+    setKlikUntuk("");
+    try {
+      localStorage.setItem(KUNCI_METODE, v);
+    } catch {
+      // Penyimpanan browser diblokir: pilihan berlaku untuk formulir ini saja.
+    }
+  }
 
   function set(key, value) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -191,7 +279,7 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
   }
 
   // Ada isian yang hilang bila ditutup: tanda tangan sudah digores atau poin sudah dicentang.
-  const adaIsian = !ttd.kosong || form.poin.length > 0;
+  const adaIsian = !ttd.kosong || sudahKlik || form.poin.length > 0;
   function mintaTutup(v) {
     if (v) return onOpenChange(true);
     if (saving) return;
@@ -226,18 +314,20 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
       toast.error(`Lengkapi: ${kurang.join(", ")}`);
       return;
     }
-    setSaving(true);
     let fileUri = "";
-    try {
-      const blob = await padRef.current.ambilBlob();
-      const file = new File([blob], `ttd-${order.no_lab}.png`, { type: "image/png" });
-      fileUri = (await base44.integrations.Core.UploadPrivateFile({ file })).file_uri;
-    } catch (err) {
+    if (!pakaiKlik) {
+      setSaving(true);
+      try {
+        const blob = await padRef.current.ambilBlob();
+        const file = new File([blob], `ttd-${order.no_lab}.png`, { type: "image/png" });
+        fileUri = (await base44.integrations.Core.UploadPrivateFile({ file })).file_uri;
+      } catch (err) {
+        setSaving(false);
+        toast.error(err?.message || "Gagal mengunggah tanda tangan");
+        return;
+      }
       setSaving(false);
-      toast.error(err?.message || "Gagal mengunggah tanda tangan");
-      return;
     }
-    setSaving(false);
     await kirim(
       {
         status: form.status,
@@ -248,13 +338,36 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
         identitas_wali: wali ? form.identitas_wali.trim() : "",
         saksi: form.saksi.trim(),
         alasan_menolak: menolak ? form.alasan_menolak.trim() : "",
+        metode_persetujuan: metode,
         tanda_tangan: fileUri,
       },
-      menolak ? "Penolakan tindakan tercatat" : "Persetujuan tindakan tersimpan"
+      menolak ? "Penolakan tindakan tercatat" : "Persetujuan tindakan tersimpan",
     );
   }
 
   const labelTindakan = infoTindakan(form.jenis_tindakan_kode).label;
+
+  const tombolKlik = (besar) => (
+    <TombolKlik
+      besar={besar}
+      menolak={menolak}
+      dipilih={sudahKlik}
+      disabled={saving || (!sudahKlik && kurangData.length > 0)}
+      nama={form.nama_penandatangan.trim()}
+      onKlik={klikPernyataan}
+    />
+  );
+
+  const klikRingkas = (
+    <div className="space-y-1">
+      {tombolKlik(false)}
+      <p className="text-[11px] text-muted-foreground">
+        {kurangData.length
+          ? `Lengkapi dulu: ${kurangData.join(", ")}.`
+          : "Diklik oleh pasien/wali sendiri. Nama, waktu, dan petugas tercatat sebagai bukti."}
+      </p>
+    </div>
+  );
 
   const padRingkas = (
     <div>
@@ -299,13 +412,13 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
             "flex w-full flex-col gap-0 p-0",
             penuh
               ? "left-0 top-0 h-[100dvh] max-w-none translate-x-0 translate-y-0 overflow-hidden border-0 sm:rounded-none"
-              : "max-h-[100dvh] overflow-hidden sm:max-h-[92dvh] sm:max-w-[640px]"
+              : "max-h-[100dvh] overflow-hidden sm:max-h-[92dvh] sm:max-w-[640px]",
           )}
         >
           <DialogHeader
             className={cn(
               "shrink-0 border-b border-border px-4",
-              penuh ? "bg-white py-2.5 pr-12" : "py-3 pr-12"
+              penuh ? "bg-white py-2.5 pr-12" : "py-3 pr-12",
             )}
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-left">
@@ -324,10 +437,7 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
           {penuh ? (
             <div className="min-h-0 flex-1 overflow-hidden bg-slate-50/70 p-2">
               <div
-                className={cn(
-                  "flex h-full min-h-0 w-full flex-col gap-2",
-                  putar && "rotate-180"
-                )}
+                className={cn("flex h-full min-h-0 w-full flex-col gap-2", putar && "rotate-180")}
               >
                 {/* Penjelasan bisa digulir (disembunyikan di layar pendek, mis. HP mendatar); kalimat
                     persetujuan selalu tampak. Sisa layar untuk kotak tanda tangan. */}
@@ -340,45 +450,56 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
                   {paragraf[paragraf.length - 1]}
                 </p>
 
-                <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-slate-200 bg-white p-2">
-                  <div className="mb-1 flex shrink-0 flex-wrap items-baseline justify-between gap-2">
-                    <span id="ttd-label" className="text-[14px] font-bold text-foreground">
-                      {menolak ? "Tanda tangan penolakan" : "Tanda tangan pasien / wali"}
-                      <span className="ml-0.5 text-red-600">*</span>
-                    </span>
-                    <span className="text-[13px] text-slate-600">
-                      Penandatangan:{" "}
+                {pakaiKlik ? (
+                  <>
+                    <p className="shrink-0 px-1 text-[13px] text-slate-600">
+                      Yang menyatakan:{" "}
                       <b className="text-slate-900">{form.nama_penandatangan || "—"}</b> (
                       {form.hubungan_dengan_pasien})
-                    </span>
+                    </p>
+                    {tombolKlik(true)}
+                  </>
+                ) : (
+                  <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-slate-200 bg-white p-2">
+                    <div className="mb-1 flex shrink-0 flex-wrap items-baseline justify-between gap-2">
+                      <span id="ttd-label" className="text-[14px] font-bold text-foreground">
+                        {menolak ? "Tanda tangan penolakan" : "Tanda tangan pasien / wali"}
+                        <span className="ml-0.5 text-red-600">*</span>
+                      </span>
+                      <span className="text-[13px] text-slate-600">
+                        Penandatangan:{" "}
+                        <b className="text-slate-900">{form.nama_penandatangan || "—"}</b> (
+                        {form.hubungan_dengan_pasien})
+                      </span>
+                    </div>
+                    <div className="relative flex min-h-0 flex-1 flex-col">
+                      <SignaturePad
+                        key={padKunci}
+                        ref={padRef}
+                        labelId="ttd-label"
+                        fill
+                        awal={goresanAwal}
+                        terbalik={putar}
+                        onUbah={setTtd}
+                      />
+                      {!poinLengkap ? (
+                        <div className="absolute inset-0 top-9 flex flex-col items-center justify-center gap-2 rounded-lg bg-white/90 px-4 text-center">
+                          <p className="max-w-sm text-[13px] font-semibold text-muted-foreground">
+                            Centang semua poin penjelasan di formulir sebelum pasien menandatangani.
+                          </p>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => ubahPenuh(false)}
+                          >
+                            Kembali ke formulir
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
-                  <div className="relative flex min-h-0 flex-1 flex-col">
-                    <SignaturePad
-                      key={padKunci}
-                      ref={padRef}
-                      labelId="ttd-label"
-                      fill
-                      awal={goresanAwal}
-                      terbalik={putar}
-                      onUbah={setTtd}
-                    />
-                    {!poinLengkap ? (
-                      <div className="absolute inset-0 top-9 flex flex-col items-center justify-center gap-2 rounded-lg bg-white/90 px-4 text-center">
-                        <p className="max-w-sm text-[13px] font-semibold text-muted-foreground">
-                          Centang semua poin penjelasan di formulir sebelum pasien menandatangani.
-                        </p>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => ubahPenuh(false)}
-                        >
-                          Kembali ke formulir
-                        </Button>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
+                )}
               </div>
             </div>
           ) : (
@@ -390,7 +511,7 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
 
               {lainHariIni.length ? (
                 <div className="space-y-1.5 rounded border border-sky-200 bg-sky-50 p-2.5 text-[12px] text-sky-900">
-                  <p className="font-semibold">Pasien sudah menandatangani persetujuan hari ini</p>
+                  <p className="font-semibold">Pasien sudah memberi persetujuan hari ini</p>
                   {lainHariIni.slice(0, 3).map((c) => {
                     const cocok = persetujuanMencakup(c.jenis_tindakan_kode, specimens || []);
                     return (
@@ -408,7 +529,7 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
                             onClick={() =>
                               kirim(
                                 { sumber_consent_id: c.id },
-                                `Persetujuan ${formatJamMenit(c.waktu)} dipakai untuk order ini`
+                                `Persetujuan ${formatJamMenit(c.waktu)} dipakai untuk order ini`,
                               )
                             }
                           >
@@ -430,7 +551,7 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
                 <p className="rounded border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[12px] text-amber-900">
                   Tersimpan: {consent.status === "menolak" ? "penolakan" : "persetujuan"}{" "}
                   {formatTanggalWaktu(consent.waktu)} oleh {consent.nama_penandatangan}. Mengubah
-                  berarti menjelaskan ulang dan meminta tanda tangan ulang.
+                  berarti menjelaskan ulang dan meminta persetujuan ulang.
                 </p>
               ) : null}
 
@@ -466,7 +587,7 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
                     "mb-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded border px-3 py-2 text-[13px] font-semibold",
                     poinLengkap
                       ? "border-emerald-400 bg-emerald-50 text-emerald-800"
-                      : "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
+                      : "border-primary bg-primary text-primary-foreground hover:bg-primary/90",
                   )}
                 >
                   {poinLengkap
@@ -481,7 +602,7 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
                         "flex cursor-pointer items-center gap-2 rounded border px-2.5 py-1.5 text-[12px]",
                         form.poin.includes(p.kode)
                           ? "border-teal-500 bg-teal-50 font-semibold"
-                          : "border-border"
+                          : "border-border",
                       )}
                     >
                       <input
@@ -515,7 +636,7 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
                         ? o.v === "menolak"
                           ? "bg-red-600 text-white"
                           : "bg-primary text-primary-foreground"
-                        : "bg-white"
+                        : "bg-white",
                     )}
                   >
                     {o.v === "menolak" ? <Ban className="h-3.5 w-3.5" /> : null}
@@ -583,7 +704,33 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
                 <Pernyataan paragraf={paragraf} />
               </div>
 
-              {padRingkas}
+              <div>
+                <span className="mb-1 block text-[12px] font-semibold text-foreground">
+                  Cara menyatakan {menolak ? "penolakan" : "persetujuan"}
+                </span>
+                <div className="grid grid-cols-2 overflow-hidden rounded border border-input">
+                  {[
+                    { v: "klik", l: "Klik saja", Ikon: Hand },
+                    { v: "ttd", l: "Tanda tangan", Ikon: PenLine },
+                  ].map(({ v, l, Ikon }) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={metode === v}
+                      disabled={saving}
+                      onClick={() => gantiMetode(v)}
+                      className={cn(
+                        "inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[13px] font-semibold",
+                        metode === v ? "bg-primary text-primary-foreground" : "bg-white",
+                      )}
+                    >
+                      <Ikon className="h-3.5 w-3.5" /> {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {pakaiKlik ? klikRingkas : padRingkas}
             </div>
           )}
 
@@ -651,7 +798,12 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
                   className="gap-1.5"
                   onClick={() => ubahPenuh(true)}
                 >
-                  <PenLine className="h-3.5 w-3.5" /> Layar TTD
+                  {pakaiKlik ? (
+                    <Maximize2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <PenLine className="h-3.5 w-3.5" />
+                  )}
+                  {pakaiKlik ? "Layar pasien" : "Layar TTD"}
                 </Button>
                 <Button
                   type="button"
@@ -676,7 +828,9 @@ export function ConsentForm({ open, onOpenChange, order, consent, specimens, onS
             <AlertDialogDescription className="text-[13px]">
               {!ttd.kosong
                 ? "Tanda tangan dan centang penjelasan belum disimpan. Kalau ditutup sekarang, pasien harus menandatangani ulang."
-                : "Centang penjelasan belum disimpan. Kalau ditutup sekarang, isian itu hilang."}
+                : sudahKlik
+                  ? "Pernyataan pasien belum disimpan. Kalau ditutup sekarang, pasien harus mengklik ulang."
+                  : "Centang penjelasan belum disimpan. Kalau ditutup sekarang, isian itu hilang."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

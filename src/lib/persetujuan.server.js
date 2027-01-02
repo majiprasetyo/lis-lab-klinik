@@ -26,8 +26,8 @@ async function petugas(svc, me) {
   const st = daftar(
     await svc.entities.Staff.filter(
       { user_email: me.email, is_deleted: { $ne: true } },
-      { limit: 1 }
-    )
+      { limit: 1 },
+    ),
   )[0];
   const dariUser = String(me.full_name || "").trim();
   return {
@@ -66,12 +66,12 @@ export async function simpanPersetujuan(base44, data) {
       throw new Error("Persetujuan hanya dapat dipakai ulang pada kunjungan hari yang sama.");
     }
     const spesimen = daftar(
-      await svc.entities.Specimen.filter({ order_id: order.id }, { limit: 200 })
+      await svc.entities.Specimen.filter({ order_id: order.id }, { limit: 200 }),
     );
     if (!persetujuanMencakup(sumber.jenis_tindakan_kode, spesimen)) {
       throw new Error(
         `Persetujuan sumber untuk "${sumber.jenis_tindakan || "tindakan lain"}" tidak mencakup ` +
-          "tindakan order ini. Isi persetujuan baru."
+          "tindakan order ini. Isi persetujuan baru.",
       );
     }
     isi = {
@@ -85,7 +85,8 @@ export async function simpanPersetujuan(base44, data) {
       hubungan_dengan_pasien: sumber.hubungan_dengan_pasien,
       identitas_wali: sumber.identitas_wali || "",
       saksi: sumber.saksi || "",
-      tanda_tangan: sumber.tanda_tangan,
+      metode_persetujuan: sumber.metode_persetujuan || "ttd",
+      tanda_tangan: sumber.tanda_tangan || "",
       alasan_menolak: "",
       sumber_consent_id: sumber.id,
       waktu: sumber.waktu,
@@ -100,7 +101,7 @@ export async function simpanPersetujuan(base44, data) {
     const kurang = POIN_PENJELASAN.filter((p) => !poin.includes(p.kode));
     if (kurang.length) {
       throw new Error(
-        `Penjelasan belum lengkap: ${kurang.map((p) => p.label.toLowerCase()).join(", ")}.`
+        `Penjelasan belum lengkap: ${kurang.map((p) => p.label.toLowerCase()).join(", ")}.`,
       );
     }
     const nama = String(data.nama_penandatangan || "").trim();
@@ -116,7 +117,10 @@ export async function simpanPersetujuan(base44, data) {
     if (status === "menolak" && String(data.alasan_menolak || "").trim().length < 3) {
       throw new Error("Alasan penolakan wajib diisi.");
     }
-    if (!String(data.tanda_tangan || "").trim()) throw new Error("Tanda tangan wajib diisi.");
+    // "klik": pasien/wali menekan tombol setuju/menolak di layar, tanpa gambar tanda tangan.
+    const metode = data.metode_persetujuan === "klik" ? "klik" : "ttd";
+    if (metode === "ttd" && !String(data.tanda_tangan || "").trim())
+      throw new Error("Tanda tangan wajib diisi.");
     isi = {
       status,
       jenis_tindakan: tindakan.label,
@@ -128,7 +132,8 @@ export async function simpanPersetujuan(base44, data) {
       hubungan_dengan_pasien: hubungan,
       identitas_wali: wali ? String(data.identitas_wali).trim() : "",
       saksi: String(data.saksi || "").trim(),
-      tanda_tangan: String(data.tanda_tangan).trim(),
+      metode_persetujuan: metode,
+      tanda_tangan: metode === "ttd" ? String(data.tanda_tangan).trim() : "",
       alasan_menolak: status === "menolak" ? String(data.alasan_menolak).trim() : "",
       sumber_consent_id: "",
       waktu,
